@@ -12,6 +12,8 @@
 
 - [在线课程入口](https://noname4me.github.io/learn-ai-notebook/courses/dsh/)
 - [专题目录](courses/dsh/)
+- [DSH 工程化进阶（11–15）](courses/dsh/engineering-next.md)
+- [DSH 高级架构、框架对比与 Mini Harness](courses/dsh/architecture-and-practice.md)
 - [上游项目](https://github.com/deepseek-ai/deepseek-harness)
 
 ### 02 · Knowledge Systems：知识库工程与 RAG
