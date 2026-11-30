@@ -1,0 +1,124 @@
+{
+  "id": "dsh",
+  "title": "DeepSeek Harness",
+  "upstream": "https://github.com/deepseek-ai/deepseek-harness",
+  "researchBaseline": "2026-11-30",
+  "chapters": [
+    {
+      "id": "00",
+      "title": "Harness 心智模型",
+      "path": "chapters/00-mental-model.html",
+      "status": "existing"
+    },
+    {
+      "id": "01",
+      "title": "Cordis 插件内核",
+      "path": "chapters/01-cordis.html",
+      "status": "existing"
+    },
+    {
+      "id": "02",
+      "title": "Profile、Bundle 与 Patch",
+      "path": "chapters/02-composition.html",
+      "status": "existing"
+    },
+    {
+      "id": "03",
+      "title": "Agent Loop",
+      "path": "chapters/03-agent-loop.html",
+      "status": "existing"
+    },
+    {
+      "id": "04",
+      "title": "工具系统",
+      "path": "chapters/04-tools.html",
+      "status": "existing"
+    },
+    {
+      "id": "05",
+      "title": "Session Event Sourcing",
+      "path": "chapters/05-session.html",
+      "status": "existing"
+    },
+    {
+      "id": "06",
+      "title": "Capability Seams",
+      "path": "chapters/06-capabilities.html",
+      "status": "existing"
+    },
+    {
+      "id": "07",
+      "title": "源码实战",
+      "path": "chapters/07-source-lab.html",
+      "status": "existing"
+    },
+    {
+      "id": "08",
+      "title": "Runtime Internals",
+      "path": "chapters/08-runtime-internals.html",
+      "status": "existing"
+    },
+    {
+      "id": "09",
+      "title": "Tool Registry 与 Loader",
+      "path": "chapters/09-tool-registry-loader.html",
+      "status": "existing"
+    },
+    {
+      "id": "10",
+      "title": "Prompt Assembly 与 Context Admission",
+      "path": "chapters/10-prompt-context-admission.html",
+      "status": "existing"
+    },
+    {
+      "id": "11",
+      "title": "Agent 端到端执行链路",
+      "path": "chapters/11-end-to-end-execution.html",
+      "status": "published"
+    },
+    {
+      "id": "12",
+      "title": "Session、History 与 Memory",
+      "path": "chapters/12-session-memory.html",
+      "status": "published"
+    },
+    {
+      "id": "13",
+      "title": "Tool Runtime 安全与权限",
+      "path": "chapters/13-tool-security.html",
+      "status": "published"
+    },
+    {
+      "id": "14",
+      "title": "Agent Observability 与调试",
+      "path": "chapters/14-observability.html",
+      "status": "published"
+    },
+    {
+      "id": "15",
+      "title": "Agent Evaluation 与 Benchmark",
+      "path": "chapters/15-agent-evaluation.html",
+      "status": "published"
+    },
+    {
+      "id": "16",
+      "title": "Context Engineering",
+      "path": "chapters/16-context-engineering.html",
+      "status": "published"
+    },
+    {
+      "id": "17",
+      "title": "Multi-Agent 与任务编排",
+      "path": "chapters/17-multi-agent.html",
+      "status": "published"
+    },
+    {
+      "id": "18",
+      "title": "Production Runtime",
+      "path": "chapters/18-production-runtime.html",
+      "status": "published"
+    }
+  ],
+  "comparisonIndex": "comparisons/README.md",
+  "labsIndex": "labs/README.md"
+}
