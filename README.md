@@ -14,7 +14,12 @@
 - [源码专题目录](courses/dsh/)
 - [上游项目](https://github.com/deepseek-ai/deepseek-harness)
 
-课程包含概念讲解、源码阅读地图、时序与架构图、可交互实验、检查题和工程权衡分析。
+专题包含概念讲解、源码阅读地图、时序与架构图、可交互实验、检查题和工程权衡分析，并持续增加函数级实现拆解。
+
+- [Agent Loop 实现深挖](courses/dsh/chapters/08-runtime-internals.html)
+- [DSH 源码分析笔记](docs/dsh-source-analysis.md)
+- [Tool Registry 与 Cordis Loader 深度研究](docs/dsh-tool-registry-loader.md)
+- [Prompt Assembly 与 Context Admission 深度研究](docs/dsh-prompt-context-admission.md)
 
 ## 设计原则
 

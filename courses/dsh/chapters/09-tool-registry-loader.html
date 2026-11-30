@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10131b"><meta name="description" content="深入 DSH Tool Registry、Scope、ToolStep 与 Cordis Loader 的真实实现。"><title>09 · Tool Registry & Loader</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head>
+<body><div class="grain"></div><header class="topbar"><a class="brand" href="../../../"><span class="brand-mark">A<span>I</span></span><span>FIELDNOTES<small>ENGINEERING NOTEBOOK</small></span></a><nav><a href="../../../">首页</a><a class="active" href="../index.html">DSH 专题</a><a href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">源码 ↗</a></nav></header>
+<main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← 专题总览</a><small>DEEP DIVE / COMPOSITION</small><b>源码阅读</b><a href="01-cordis.html">01 · Cordis</a><a href="02-composition.html">02 · Composition</a><a href="04-tools.html">04 · Tools</a><a href="08-runtime-internals.html">08 · Runtime</a><a href="09-tool-registry-loader.html">09 · Registry & Loader</a><a class="selected" href="10-prompt-context-admission.html">10 · Prompt & Context</a></aside>
+<article class="lesson"><div class="lesson-overline">DEEP DIVE 09 <span>REGISTRY / LOADER / 约 50 分钟</span></div><h1>Tool Registry 与 Loader：<br>组合、准入和生命周期</h1><p class="lead">本章从真实实现出发，回答三个问题：一个 Agent 最终能看到哪个工具？模型请求期间注册表变化会发生什么？插件配置被 Loader 加载或更新时，依赖与清理由谁负责？</p>
+<div class="callout"><b>先建立三个不同的层次</b><p>Scope 决定“某个 Agent 从哪些层继承定义”；Registry 决定“这些来源如何组合成一个工具集合”；ToolStep 决定“本次模型请求究竟声明了哪一批确切定义”。Cordis Loader 则负责把插件实例、服务依赖和资源生命周期组织起来，它不是 Tool Registry 的一部分。</p></div>
+
+<h2>1. Tool Registry：组合，不是字典覆盖</h2>
+<p><code>ToolRegistry</code> 的公开契约很小：<code>register()</code>、<code>include()</code>、<code>get()</code>、<code>getAll()</code>。但这四个操作背后有两种不同的组合关系：Scope 层级继承，以及同一 Registry 内部的 live inclusion。</p>
+<div class="concept-grid three"><div><small>REGISTRATION</small><b>register</b><p>把定义交给当前注册表；返回只撤销这一次注册的 disposer。</p></div><div><small>COMPOSITION</small><b>include</b><p>加入另一个注册表作为动态来源；读取时查询来源，不复制一份静态快照。</p></div><div><small>RESOLUTION</small><b>get / getAll</b><p>按查看者的 scope 解析；同一决策位置出现多个不同定义会产生歧义。</p></div></div>
+<div class="code-card"><div class="code-head"><span>packages/core/tools/src/registry.ts · CONTRACT</span><button data-copy="registry-contract">复制</button></div><pre><code id="registry-contract" class="language-typescript">interface ToolRegistry {
+  register(tool: ToolDefinition): () => void
+  include(registry: Pick<ToolRegistry, 'get' | 'getAll'>): () => void
+  get(name: string, scope?: ScopeKey): ToolDefinition | undefined
+  getAll(scope?: ScopeKey): readonly ToolDefinition[]
+}</code></pre></div>
+<p>这里的 disposer 是所有权边界：注册表不拥有工具实现的生命周期，但拥有“这条注册关系”。插件卸载时，Cordis effect 会调用 disposer，准确移除对应注册，而不是按名称粗暴删除一个可能已经被替换的新定义。</p>
+
+<h2>2. Scope：继承与最近层遮蔽</h2>
+<p><code>ScopedLayers</code> 维护一个 global layer 和按 ScopeKey 索引的 scoped layer。读取某个 Agent 的视图时，先读 global，再按祖先到当前 scope 的顺序合并；同名项由更近的 scope 覆盖。读取不会创建 layer，只有注册才会创建。</p>
+<div class="diagram-card"><div class="diagram-title">SCOPE CHAIN / EFFECTIVE VIEW</div><div class="precedence"><div><b>00</b><span>Global</span><small>read → v1 · search</small></div><div><b>01</b><span>Preset</span><small>read → v2</small></div><div class="top"><b>02</b><span>Agent</span><small>search → scoped-search</small></div></div><div class="diagram-foot">Agent 视图：read=v2，search=scoped-search；最近层只遮蔽同名定义。</div></div>
+<div class="code-card"><div class="code-head"><span>packages/core/scope/src/store.ts · MERGE</span><button data-copy="scope-merge">复制</button></div><pre><code id="scope-merge" class="language-typescript">merge(scope, pick) {
+  const merged = new Map(pick(this.global).entries())
+  for (const layer of this.chainLayers(scope)) {
+    for (const [name, value] of pick(layer).entries()) {
+      merged.set(name, value)
+    }
+  }
+  return merged
+}</code></pre></div>
+<p>注意，这个“最近层遮蔽”描述的是 Scope 层级，不等于 Registry inclusion 的同名冲突规则。一个 Registry 的 own entries 与 included sources 在同一个组合位置提供了两个不同定义时，<code>ToolEntries</code> 会合并为 ambiguous candidate，最终在 <code>get()</code> 或 resolve 列表时抛出 <code>ToolCompositionError</code>。同一个对象通过多条路径抵达则会去重。</p>
+
+<h2>3. 交互实验：同名工具如何解析？</h2>
+<p>切换查看者，观察 Scope 链如何影响有效定义。然后打开“组合冲突”开关：它模拟同一组合位置从两个 Registry 引入不同的 <code>search</code> 定义，这不是 scope shadowing。</p>
+<div class="lab"><div class="lab-head"><span>INTERACTIVE LAB / SCOPE RESOLUTION</span><b>Registry 解析器</b></div><label for="scope-view">当前查看者</label><select id="scope-view"><option value="global">Global view</option><option value="preset">Preset scope</option><option value="agent" selected>Agent scope</option></select><label><input id="scope-conflict" type="checkbox"> 模拟同一组合位置的重复 include 冲突</label><div class="patch-view"><div><small>REGISTRATION LAYERS</small><pre id="scope-layers">Global: read=v1, search=global-search
+Preset: read=v2
+Agent: search=scoped-search</pre></div><div><small>EFFECTIVE RESULT</small><pre id="scope-result">read → v2
+search → scoped-search</pre></div></div><p class="feedback" id="scope-feedback">最近的 Agent layer 遮蔽 search；Preset layer 遮蔽 read。</p></div>
+
+<h2>4. Inclusion 是 live link，不是复制</h2>
+<p><code>ToolEntries.include()</code> 保存来源注册表的读取接口。每次查询时重新读取 source 的 <code>get()</code>/<code>getAll()</code>，所以 source 后续新增和撤销注册会反映到下一次查询。include 本身也返回精确 disposer；若形成递归读取链，会由 resolving guard 报 inclusion cycle。</p>
+<div class="flowline"><div><b>Registry A</b><small>own: read</small></div><i>＋ include</i><div><b>Registry B</b><small>live source: search</small></div><i>→</i><div><b>Query</b><small>read + search</small></div></div>
+<p>为什么不把所有定义扁平复制到一个 Map？因为复制会模糊注册所有权：source 卸载时，谁负责删副本？source 动态增加定义时，副本如何同步？live inclusion 把“定义归谁”和“组合时如何看见”拆开。</p>
+
+<h2>5. ToolStep：模型请求看到的是定义快照</h2>
+<p>每个模型 Step 开始时，<code>ToolStep.capture(tools, agent)</code> 读取 Agent 当前选中的 root registry，解析并捕获每个工具定义对象，存进 Map。模型返回调用后，运行时不仅检查名字，还检查当前解析出的定义是否仍是该 Step 捕获的同一个对象。</p>
+<div class="code-card"><div class="code-head"><span>packages/core/tools/src/step.ts · SNAPSHOT</span><button data-copy="tool-step">复制</button></div><pre><code id="tool-step" class="language-typescript">static capture(tools: Pick<ToolRegistry, 'getAll'>, agent: Agent) {
+  return new ToolStep(agent, resolveToolList(tools.getAll(agent)))
+}
+
+declares(definition: ToolDefinition): boolean {
+  return this.entries.get(definition.name) === definition
+}</code></pre></div>
+<div class="callout"><b>关键结论</b><p>Step 期间新增的工具要到下一 Step 才会进入模型声明；已经声明的工具若被撤销或同名替换，本 Step 尚未开始执行的调用会按 UNKNOWN_TOOL 失败。它避免模型依据旧 schema 生成的调用，被新注册表中的另一份实现悄悄接管。</p></div>
+<div class="lab"><div class="lab-head"><span>INTERACTIVE LAB / STEP SNAPSHOT</span><b>快照与动态更新</b></div><div class="patch-view"><div><small>CAPTURED BY MODEL STEP</small><b id="snapshot-captured">search@v1</b><p>Step 捕获的定义对象身份。</p></div><div><small>CURRENT REGISTRY</small><b id="snapshot-current">search@v1</b><p>当前注册表中同名工具的定义。</p></div></div><div class="lab-buttons"><button id="snapshot-replace">替换为 search@v2</button><button class="secondary" id="snapshot-add">新增 summarize</button><button class="ghost" id="snapshot-reset">重置 Step</button></div><p class="feedback" id="snapshot-feedback">当前 Step 可调用 search@v1。</p></div>
+
+<h2>6. Cordis Loader：配置树与插件 Fiber</h2>
+<p>Loader 的职责是把配置条目变成运行时插件 Fiber。<code>EntryTree</code> 负责条目树与导入，<code>EntryGroup</code> 负责一组子条目的创建/更新/移除，<code>Entry</code> 持有当前配置、Fiber 和上下文。每个 Entry 的模块导入后交给 Cordis <code>ctx.plugin()</code> 启动；依赖通过插件的 <code>inject</code> 元数据声明。</p>
+<div class="diagram-card"><div class="diagram-title">CONFIG TREE → RUNTIME FIBERS</div><div class="stack-row highlight">EntryTree <span>store / import / await</span></div><div class="diagram-foot">↓ root EntryGroup / nested Group</div><div class="stack-row">Entry <span>options / module / fiber / context</span></div><div class="diagram-foot">↓ resolve module → ctx.plugin(plugin, config)</div><div class="stack-row">Cordis Fiber <span>PENDING → LOADING → ACTIVE / FAILED</span></div><div class="diagram-foot">service injection controls activation; effects own cleanup</div></div>
+<div class="code-card"><div class="code-head"><span>CORDIS PLUGIN · DEPENDENCY DECLARATION</span><button data-copy="loader-plugin">复制</button></div><pre><code id="loader-plugin" class="language-typescript">export const name = 'search-tool'
+export const inject = ['tools', 'searchService']
+
+export function apply(ctx: Context) {
+  ctx.tools.register(defineTool({
+    name: 'search',
+    // schema and execute omitted
+  }))
+}</code></pre></div>
+<p><code>inject</code> 不是简单的启动前排序标签。Cordis 追踪所需 Service；依赖缺失时 Fiber 可以处于 PENDING，服务可用后再加载；依赖变化时会卸载并重新运行依赖该服务的插件。<code>ctx.plugin()</code> 返回 Fiber，<code>await fiber</code> 等待本次加载结算，不能把“拿到了 Fiber”误认为插件已 ACTIVE。</p>
+
+<h2>7. Loader 并发、依赖与失败语义</h2>
+<p><code>EntryGroup.update()</code> 对同组条目调用 <code>Promise.all()</code>，因此兄弟 Entry 的创建/更新会并发进行。依赖关系由 Cordis Service/inject 决定哪个 Fiber 能进入 ACTIVE，而不是 Loader 对全部插件做一次全局拓扑排序。</p>
+<div class="code-card"><div class="code-head"><span>vendor/loader/src/config/group.ts · SIBLING UPDATES</span><button data-copy="loader-parallel">复制</button></div><pre><code id="loader-parallel" class="language-typescript">await Promise.all(ids.map(async (id) => {
+  if (newMap[id]) {
+    await this.create(newMap[id]).catch(error => {
+      this.ctx.logger.error(error)
+    })
+  } else {
+    this.remove(id)
+  }
+}))</code></pre></div>
+<div class="lab"><div class="lab-head"><span>INTERACTIVE LAB / DEPENDENCY GATING</span><b>Fiber 激活模拟器</b></div><div class="patch-layers"><button class="loader-step-btn active" data-loader-step="0">声明插件</button><button class="loader-step-btn" data-loader-step="1">并发导入</button><button class="loader-step-btn" data-loader-step="2">服务就绪</button><button class="loader-step-btn" data-loader-step="3">插件激活</button><button class="loader-step-btn" data-loader-step="4">服务撤销</button></div><div class="patch-view"><div><small>FIBER STATES</small><pre id="loader-fibers">search-tool: PENDING
+storage: LOADING
+metrics: LOADING</pre></div><div><small>EVENT / EXPLANATION</small><p id="loader-explain">search-tool 声明 inject: ['searchService']，但服务尚未提供。</p></div></div><div class="lab-buttons"><button id="loader-next">下一步</button><button class="ghost" id="loader-reset">重置</button></div><p class="feedback" id="loader-feedback">PENDING 不等于失败，它表示依赖尚未满足。</p></div>
+<p>另一个重要事实：DSH 当前保留的是非事务型 Loader 语义。配置条目选项会先更新；同组条目失败会被记录，但不会自动恢复整个旧配置树或回滚所有已成功启动的兄弟插件。应用消费者必须检查激活结果，并负责必要的部分清理。不要把 <code>EntryTree.await()</code> 理解为“所有插件都成功 ACTIVE”——它等待未完成任务结算，而不是承诺无失败。</p>
+
+<h2>8. Effect：副作用的注册所有权</h2>
+<p>插件通过 <code>ctx.on()</code>、<code>ctx.plugin()</code>、<code>ctx.provide()</code>、<code>ctx.tools.register()</code> 等 API 创建的资源，通常已经是 Fiber 管理的 effect。对定时器、连接、watcher 等外部资源，则显式使用 <code>ctx.effect()</code> 并返回 disposer。</p>
+<div class="code-card"><div class="code-head"><span>CORDIS · EFFECT OWNERSHIP</span><button data-copy="effect-example">复制</button></div><pre><code id="effect-example" class="language-typescript">ctx.effect(() => {
+  const timer = setInterval(tick, 1000)
+  return () => clearInterval(timer)
+}, 'heartbeat timer')</code></pre></div>
+<p>Fiber 卸载时，disposer 按注册顺序的逆序启动；但多个异步 disposer 可能并发运行。如果资源 B 的清理必须等待资源 A 完成，应将这段有序清理放在同一个 disposer 内部，并显式 await，而不是依赖两个 effect 的注册顺序形成异步屏障。</p>
+<div class="lab"><div class="lab-head"><span>INTERACTIVE LAB / DISPOSER ORDER</span><b>清理顺序实验</b></div><label for="effect-mode">清理方式</label><select id="effect-mode"><option value="reverse">独立 disposer：逆序启动</option><option value="serial">单一 disposer：显式串行等待</option></select><button id="effect-run">执行卸载</button><div class="tool-result" id="effect-output">注册顺序：A(database) → B(cache) → C(listener)
+等待卸载…</div><p class="muted-note">这里模拟的是“启动顺序”和“完成顺序”两个概念，不模拟具体耗时。</p></div>
+
+<h2>9. 源码阅读路径</h2><div class="source-links">
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/tools/src/registry.ts">ToolRegistry 契约 ↗</a>
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/tools/src/entries.ts">ToolEntries：冲突、live inclusion 与 cycle guard ↗</a>
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/tools/src/step.ts">ToolStep：模型步骤快照 ↗</a>
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/scope/src/store.ts">ScopedLayers：scope 层合并与 effect ownership ↗</a>
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/vendor/loader/src/config/tree.ts">EntryTree：配置树与导入 ↗</a>
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/vendor/loader/src/config/group.ts">EntryGroup：同级并发更新 ↗</a>
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/vendor/loader/src/config/entry.ts">Entry：更新、重启与上下文补丁 ↗</a>
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/vendor/cordis/src/fiber.ts">Cordis Fiber：状态与 effect 生命周期 ↗</a>
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/.agents/notes/implemented/simplification/2026-09-09-nontransactional-loader.zh.md">设计记录：保持 Loader 非事务化 ↗</a>
+</div>
+<div class="insight"><b>本章的检验标准</b><p>你应该能解释：为什么 scope 遮蔽和 include 冲突是两种规则；为什么模型请求期间工具定义不能被悄悄替换；为什么依赖声明不等于全局拓扑排序；为什么 Loader 失败不意味着自动回滚；以及异步 disposer 的逆序启动为什么不等于串行完成。</p></div>
+<div class="lesson-footer"><a href="08-runtime-internals.html">← Agent Loop 内部</a><a class="next" href="../index.html">返回专题总览 ↑</a></div>
+</article></main><script src="../lesson.js"></script><script>
+const $=id=>document.getElementById(id);
+function scopeDraw(){const v=$('scope-view').value,conflict=$('scope-conflict').checked;let rows=v==='global'?['read → v1','search → global-search']:v==='preset'?['read → v2','search → global-search']:['read → v2','search → scoped-search'];$('scope-result').textContent=conflict?'ERROR: ToolCompositionError\nsearch has multiple definitions\n(the same deciding registry composition)':'View: '+v.toUpperCase()+'\n'+rows.join('\n');$('scope-feedback').textContent=conflict?'这是 include/own 在同一决策位置产生的歧义；不是 scope 链的覆盖。':v==='agent'?'Agent 最近层覆盖 search，Preset 覆盖 read。':v==='preset'?'Preset 层覆盖 Global 的 read。':'Global 视图只包含全局注册。'}
+$('scope-view').addEventListener('change',scopeDraw);$('scope-conflict').addEventListener('change',scopeDraw);scopeDraw();
+let currentVersion=1,hasSummary=false;function snapshotDraw(){ $('snapshot-current').textContent='search@v'+currentVersion+(hasSummary?' · summarize 已注册':'');$('snapshot-feedback').textContent=currentVersion===1?'当前 Step 可调用 search@v1。': '当前 Registry 已替换为 search@v2；旧 Step 捕获的仍是 v1 对象，因此旧调用不能被 v2 接管。'+(hasSummary?' 新增 summarize 也要等下一 Step。':'');}
+$('snapshot-replace').onclick=()=>{currentVersion=2;snapshotDraw()};$('snapshot-add').onclick=()=>{hasSummary=true;snapshotDraw()};$('snapshot-reset').onclick=()=>{currentVersion=1;hasSummary=false;$('snapshot-captured').textContent='search@v1';snapshotDraw()};
+const loaderSteps=[
+['search-tool: PENDING\nstorage: LOADING\nmetrics: LOADING','search-tool 声明 inject: [searchService]，但服务尚未提供。','依赖未满足，Fiber 保持 PENDING。'],
+['search-tool: PENDING\nstorage: ACTIVE\nmetrics: ACTIVE','同组 Entry 可以并发导入/启动；storage 和 metrics 不依赖 searchService，先后顺序不构成保证。','兄弟条目并发处理；依赖门控独立生效。'],
+['search-tool: PENDING\nstorage: ACTIVE\nmetrics: ACTIVE\nsearchService: PROVIDED','服务 Provider 已注册并可用，Cordis 检查等待该服务的 Fiber。','服务就绪是激活条件，不是 Loader 做了一次全局排序。'],
+['search-tool: ACTIVE\nstorage: ACTIVE\nmetrics: ACTIVE','依赖满足后 search-tool 的 apply() 运行，注册工具并进入 ACTIVE。','await fiber 只表示本次加载结算；还需区分 ACTIVE / FAILED。'],
+['search-tool: PENDING\nstorage: ACTIVE\nmetrics: ACTIVE','searchService 被撤销；依赖它的插件卸载/等待重载，effect disposer 撤销其工具注册。','依赖变化会触发重新评估；这与配置树事务回滚不是一回事。']
+];let loaderIndex=0;function loaderDraw(){const s=loaderSteps[loaderIndex];$('loader-fibers').textContent=s[0];$('loader-explain').textContent=s[1];$('loader-feedback').textContent=s[2];document.querySelectorAll('[data-loader-step]').forEach((b,i)=>b.classList.toggle('active',i===loaderIndex))}document.querySelectorAll('[data-loader-step]').forEach(b=>b.onclick=()=>{loaderIndex=+b.dataset.loaderStep;loaderDraw()});$('loader-next').onclick=()=>{loaderIndex=(loaderIndex+1)%loaderSteps.length;loaderDraw()};$('loader-reset').onclick=()=>{loaderIndex=0;loaderDraw()};loaderDraw();
+$('effect-run').onclick=()=>{$('effect-output').textContent=$('effect-mode').value==='reverse'?'注册顺序：A → B → C\n卸载启动顺序：C → B → A\n注意：异步 disposer 的完成可能重叠，不能依赖它们形成串行屏障。':'注册顺序：单一 disposer 内部显式组织 A → B → C\n卸载执行：await cleanupA(); await cleanupB(); await cleanupC();\n完成顺序由同一个 disposer 明确保证。'};
+</script></body></html>
