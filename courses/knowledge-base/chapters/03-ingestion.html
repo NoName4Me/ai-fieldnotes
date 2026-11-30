@@ -1,0 +1,26 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>03 · 数据接入：连接器、增量同步与可靠任务</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head><body><div class="grain"></div><header class="topbar"><a class="brand" href="../../../"><span class="brand-mark">A<span>I</span></span><span>FIELDNOTES<small>ENGINEERING NOTEBOOK</small></span></a><nav><a href="../../../">首页</a><a class="active" href="../index.html">知识系统专题</a><a href="https://github.com/Tencent/WeKnora" target="_blank">WeKnora ↗</a></nav></header><main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← 专题总览</a><small>COURSE 002 / KNOWLEDGE SYSTEMS</small><b>学习目录</b><a  href="landscape.html">00 · 知识系统全景</a><a  href="requirements.html">01 · 需求建模</a><a  href="architecture.html">02 · 总体架构</a><a class="selected" href="ingestion.html">03 · 数据接入</a><a  href="parsing.html">04 · 文档解析</a><a  href="chunking.html">05 · 切分与表示</a><a  href="embedding-index.html">06 · Embedding 与索引</a><a  href="vector-db.html">07 · 向量数据库</a><a  href="advanced-retrieval.html">08 · 高级检索</a><a  href="graph-rag.html">09 · GraphRAG</a><a  href="generation.html">10 · 生成与引用</a><a  href="evaluation.html">11 · 评估体系</a><a  href="observability.html">12 · 可观测性</a><a  href="governance.html">13 · 安全与治理</a><a  href="lifecycle.html">14 · 数据生命周期</a><a  href="ecosystem.html">15 · 开源生态选型</a><a  href="weknora.html">16 · WeKnora</a><a  href="business.html">17 · 业务拓展</a><a  href="production.html">18 · 生产部署</a><a  href="capstone.html">19 · 综合实战</a></aside><article class="lesson"><div class="lesson-overline">CHAPTER 03 <span>INGESTION / 约 35 分钟</span></div><h1>数据接入：连接器、增量同步与可靠任务</h1><p class="lead">知识质量从源头开始。数据接入不仅是上传文件，更是维护 source identity、增量游标、删除语义、权限和可重放任务的长期集成工程。</p>
+<h2>1. Connector 统一抽象</h2><p>连接器不应只返回文本。它至少需要描述来源、稳定标识、内容/元数据、版本、权限、变更类型和同步游标。</p><div class="code-card"><div class="code-head"><span>CONNECTOR CONTRACT / PYTHON</span><button data-copy="connector-code">复制</button></div><pre><code id="connector-code" class="language-python">from dataclasses import dataclass
+from typing import Literal
+
+@dataclass
+class Change:
+    source_id: str
+    version: str
+    kind: Literal["upsert", "delete", "permission"]
+    payload_uri: str | None
+    metadata: dict
+    acl: dict
+
+class Connector:
+    async def scan(self, cursor: str | None) -> tuple[list[Change], str]:
+        """Return changes and the next durable cursor."""
+        raise NotImplementedError</code></pre></div>
+<h2>2. 同步模式如何选</h2><table class="metric-table"><tr><th>模式</th><th>适用场景</th><th>风险/代价</th></tr><tr><td>Full scan</td><td>小型、低频数据源。</td><td>开销大，需比对删除。</td></tr><tr><td>Polling + cursor</td><td>有 modified_at / page token 的 API。</td><td>游标过期、分页边界和时钟漂移。</td></tr><tr><td>Webhook</td><td>变更事件及时推送。</td><td>重复、乱序、丢失事件；仍需回补扫描。</td></tr><tr><td>CDC</td><td>数据库表变更。</td><td>schema 变化、日志保留和事务顺序。</td></tr><tr><td>Folder watch</td><td>本地/共享目录。</td><td>事件风暴、原子替换和文件锁。</td></tr></table>
+<h2>3. 可靠任务：至少一次投递 + 幂等消费</h2><div class="stage-list"><div><section><b>Persist intent</b><p>先记录待处理变更与 source version，避免游标先前进、任务却丢失。</p></section></div><div><section><b>Idempotency key</b><p>使用 tenant + source + document + version + pipeline version 构成幂等键。</p></section></div><div><section><b>Retry with backoff</b><p>区分瞬时错误、限流、永久格式错误；指数退避并加入抖动。</p></section></div><div><section><b>Dead-letter & replay</b><p>失败任务保留原始输入、错误分类和重试轨迹，可修复后重放。</p></section></div></div>
+<h2>4. 删除和权限变更是第一等事件</h2><p>删除不能仅从源系统扫描中“消失”。需要显式 tombstone，传播到 chunk、向量、全文索引、图关系、缓存和导出副本。ACL 变化也必须触发索引过滤字段/授权缓存更新。</p>
+<h2>5. 任务状态机</h2><div class="code-card"><div class="code-head"><span>INGESTION STATES</span><button data-copy="states-code">复制</button></div><pre><code id="states-code" class="language-text">DISCOVERED → FETCHED → PARSED → NORMALIZED
+    → CHUNKED → EMBEDDED → INDEXED → PUBLISHED
+         ↘ RETRY_WAIT → RUNNING
+         ↘ FAILED → DEAD_LETTER → REPLAY
+         ↘ DELETED → TOMBSTONED → CLEANED</code></pre></div>
+<h2>检查点</h2><div class="checkpoint"><p>Webhook 告诉你文档 v12 更新，但 v13 的 webhook 先到。如何避免索引回退到旧版本？</p><details><summary>参考答案</summary><p>将 source version/monotonic revision 纳入幂等键和发布条件。处理 v12 时检查当前已发布版本，若 v13 已先发布，则 v12 任务只记录完成/过期，不允许覆盖新 generation；必要时回源确认当前版本。</p></details></div><div class="lesson-footer"><a href="../index.html">← 专题总览</a><a class="next" href="parsing.html">下一章：文档解析 →</a></div></article></main><script src="../lesson.js"></script></body></html>
