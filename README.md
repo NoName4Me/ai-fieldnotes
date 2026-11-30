@@ -18,7 +18,7 @@
 
 ### 02 · Knowledge Systems：知识库工程与 RAG
 
-**Knowledge is a system, not a vector DB.** 从需求建模、数据接入、文档解析、切分、Embedding、多路检索到评估、权限治理、生产运维与业务拓展，完整理解知识系统。包含 WeKnora 深度源码导读，以及 WeKnora / RAGFlow / Dify / FastGPT / MaxKB / AnythingLLM / Onyx 等方案的分层对比。
+**Knowledge is a system, not a vector DB.** 从数据接入、文档解析、检索、评估与治理，到企业搜索、智能客服、研发助手、法务、个人知识管理、数据决策和商业化，完整研究知识系统及其产品化。包含 30 章系统课程、WeKnora 深度源码导读，以及 WeKnora / RAGFlow / Dify / FastGPT / MaxKB / AnythingLLM / Onyx 等方案的分层对比。
 
 - [在线课程入口](https://noname4me.github.io/learn-ai-notebook/courses/knowledge-base/)
 - [专题目录与学习路线](courses/knowledge-base/)
