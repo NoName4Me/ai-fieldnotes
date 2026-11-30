@@ -24,7 +24,7 @@ test("context budget prefers required and higher-priority sections", () => {
     { id: "history", text: "12345678", priority: 1 },
     { id: "system", text: "12345678", priority: 0, required: true },
     { id: "task", text: "12345678", priority: 10 },
-  ], 8, 0, text => text.length / 4);
+  ], 4, 0, text => text.length / 4);
   assert.deepEqual(result.included.map(item => item.id), ["system", "task"]);
   assert.deepEqual(result.omitted, ["history"]);
 });
