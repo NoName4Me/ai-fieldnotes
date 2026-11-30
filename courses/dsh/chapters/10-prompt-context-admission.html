@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10131b"><meta name="description" content="深入 DSH System Prompt、Runtime Context、Session admission、请求构建与 Compaction 的实现。"><title>10 · Prompt Assembly & Context Admission</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head>
+<body><div class="grain"></div><header class="topbar"><a class="brand" href="../../../"><span class="brand-mark">A<span>I</span></span><span>FIELDNOTES<small>ENGINEERING NOTEBOOK</small></span></a><nav><a href="../../../">首页</a><a class="active" href="../index.html">DSH 专题</a><a href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">源码 ↗</a></nav></header>
+<main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← 专题总览</a><small>DEEP DIVE / CONTEXT</small><b>源码阅读</b><a href="04-tools.html">04 · Tools</a><a href="05-session.html">05 · Session</a><a href="08-runtime-internals.html">08 · Runtime</a><a href="09-tool-registry-loader.html">09 · Registry</a><a class="selected" href="10-prompt-context-admission.html">10 · Prompt & Context</a></aside>
+<article class="lesson"><div class="lesson-overline">DEEP DIVE 10 <span>PROMPT / ADMISSION / COMPACTION · 约 60 分钟</span></div><h1>Prompt Assembly 与<br>Context Admission</h1><p class="lead">模型请求不是“把 system prompt、history 和 tools 拼成一个 JSON”这么简单。DSH 将提示词来源、动态运行时事实、持久对话表层和模型请求头拆成不同状态，并在明确的时机提交它们。</p>
+<div class="callout"><b>本章先给出最重要的区分</b><p>Prompt Assembly 负责计算某个 Step 的候选内容；Admission 负责把候选内容写入 Session；Request Build 负责从已准入的 Session 表层派生消息并形成模型请求。候选不等于已提交，已提交也不等于已经成功收到模型响应。</p></div>
+
+<h2>1. 一次请求有四个不同输入面</h2>
+<div class="concept-grid two"><div><small>SYSTEM PROMPT</small><b>指令与行为约束</b><p>有名字、有顺序、有来源所有权；通过系统消息增量追加或重建。</p></div><div><small>RUNTIME CONTEXT</small><b>当前事实快照</b><p>工作目录、环境、时间等动态事实；通过带来源的 user-role 快照追加。</p></div><div><small>SESSION SURFACE</small><b>保留的对话历史</b><p>用户输入、assistant 输出、tool call/result、steering 与 context 快照的当前可见序列。</p></div><div><small>REQUEST ENVELOPE</small><b>本次请求配置</b><p>provider/model、adapter context、systemPromptUpdate、tools、toolHistory、signal。</p></div></div>
+<p>这四个输入面并非同一类状态。比如 system prompt 的变更会追加 <code>system/message</code>；运行时事实会追加 <code>user/message</code>；模型路由与可见工具集合变化会记录 <code>request/header</code>，工具名称的增删还会追加一条 developer 通知。</p>
+
+<h2>2. 从 preStep 到模型请求：真实调用顺序</h2>
+<div class="diagram-card"><div class="diagram-title">REQUEST ADMISSION PIPELINE / ONE STEP</div><div class="pipeline"><div><b>1 · preStep</b><small>claim inbox<br>capture model + ToolStep<br>systemPrompt.assemble()</small></div><i>↓</i><div><b>2 · agent/pre-step</b><small>middleware may reject<br>or rewrite input</small></div><i>↓</i><div><b>3 · prepareRequest</b><small>agent/request waterfall<br>llm.prepareCall()</small></div><i>↓</i><div><b>4 · refresh & project</b><small>refresh runtime facts<br>project context snapshot</small></div><i>↓</i><div><b>5 · commit admission</b><small>systemUpdates()<br>user messages + context</small></div><i>↓</i><div><b>6 · buildRequest</b><small>request/header + context<br>deriveMessages + toolHistory</small></div><i>↓</i><div class="pipeline-final"><b>7 · llm.stream()</b><small>provider receives request</small></div></div></div>
+<p>这条顺序里最容易漏掉的是：<code>llm.prepareCall()</code> 在 Session 的 system/user 输入准入之前。除 <code>NO_ADAPTER</code> 这一特定情况允许回退到原始配置外，准备失败会中止本次请求，不会先把候选 prompt/context 写进历史。<code>agent/pre-step</code> 的 reject 同样发生在 <code>step/start</code> 之前。</p>
+<div class="code-card"><div class="code-head"><span>packages/core/agent-loop/src/agent.ts · PRE-STEP</span><button data-copy="prestep-code">复制</button></div><pre><code id="prestep-code" class="language-typescript">const claimed = this.inbox.claim(target, position.turn)
+const selection = this.model.current()
+const toolStep = ToolStep.capture(this.loopCtx.tools, this)
+const assembly = await this.loopCtx.systemPrompt.assemble({
+  ...assembleContextFor(this, signal), modelSelection: selection, toolStep,
+})
+const decision = await this.dispatch.waterfall(
+  'agent/pre-step', { messages: claimed, ...position, signal, modelSelection: selection },
+  () => {
+    const sections = renderContextSections(assembly)
+    const context = this.runtimeContext.project(sections)
+    return { kind: 'enter', messages: context ? [...claimed, context] : claimed }
+  },
+)</code></pre></div>
+<div class="code-card"><div class="code-head"><span>packages/core/agent-loop/src/agent.ts · ADMISSION BEFORE STREAM</span><button data-copy="admission-code">复制</button></div><pre><code id="admission-code" class="language-typescript">const { config, preparedCall } =
+  await this.prepareRequest(turn, step, decision.selection, signal)
+
+const currentContext = this.loopCtx.systemPrompt.refreshContext(assembly, {
+  ...assembleContextFor(this, signal), modelSelection: decision.selection,
+})
+const context = this.runtimeContext.project(renderContextSections(currentContext))
+let contextAdmitted = false
+
+for (const { message, intent } of assembly.systemUpdates(!firstAttempt)) {
+  this.session.append('system/message', { turn, step, message }, intent)
+}
+if (firstAttempt) {
+  for (const message of decision.messages) {
+    if (message.source.kind === 'runtime-context') {
+      if (context !== undefined && !contextAdmitted) {
+        this.session.append('user/message', context, { surfaceOp: 'append' })
+        contextAdmitted = true
+      }
+    } else {
+      this.session.append('user/message', message, { surfaceOp: 'append' })
+    }
+  }
+}
+if (context !== undefined && !contextAdmitted) {
+  this.session.append('user/message', context, { surfaceOp: 'append' })
+}
+
+const request = this.buildRequest(config, preparedCall, assembly.tools, { turn, step }, startsRequestSeries, signal)</code></pre></div>
+
+
+<h2>3. System Prompt：来源注册表 + 增量准入</h2>
+<p><code>@deepseek-ai/dsh-system-prompt</code> 是一个按 Scope 组织的注册表。它接收四类输入：有序 sections、动态 contexts、tool schema providers、prompt variables。段和变量支持作用域遮蔽；上下文同名由最近 scope 覆盖；工具 provider 则允许 global 与匹配的 scoped providers 同时贡献。</p>
+<div class="code-card"><div class="code-head"><span>packages/core/system-prompt/src/index.ts · CONTRIBUTION API</span><button data-copy="prompt-api">复制</button></div><pre><code id="prompt-api" class="language-typescript">ctx.systemPrompt.section({
+  name: 'workspace:instructions',
+  order: 100,
+  text: () => currentInstructions,
+  replacement: 'Workspace instructions changed.',
+  retirement: 'Workspace instructions no longer apply.',
+})
+
+ctx.systemPrompt.context({
+  name: 'workspace:runtime',
+  order: 200,
+  text: () => currentWorkspaceFacts,
+  required: false,
+})
+
+ctx.systemPrompt.variable('response_language', () => 'English')
+ctx.systemPrompt.tools(context => ({ schemas, knownNames }))</code></pre></div>
+<p>Section 先按 <code>order</code> 排序，order 相同时按名称的 code-unit 顺序稳定排序。<code>{{variable}}</code> 严格插值：未知变量、变量没有值或格式错误都会让组装失败；<code>interpolate: false</code> 才会保留原样文本。完整提示词 <code>complete: true</code> 是独占模式：不能与第二个 complete section 共存，且组装 waterfall 结束后会恢复为唯一段，middleware 无法再追加或替换它。</p>
+<div class="callout"><b>工具 schema 与提示词文本分开所有权</b><p>工具 schema 由 tool provider 提供，并在每次 assembly 中求值；工具自身的 guidance 跟随工具定义的可见性。Section 文本的 waterfall 不拥有工具声明。工具顺序可以显式配置，必须且只能包含一个 <code>&lt;unlisted-tools&gt;</code> 标记；其余未列出的工具按名称排序插入该位置。未知名称会让 assembly 失败。</p></div>
+
+<h2>4. Admission：比较已提交投影，而不是比较上次内存对象</h2>
+<p><code>assemble()</code> 捕获当前来源、变量、工具与 section 文本，但不会立刻提交 Session。它返回的 <code>systemUpdates(retry)</code> 在真正请求准入时读取 <code>sessionProjections</code> 中已提交的 <code>SectionAdmissions</code>，然后选择 append 或 rebuild。</p>
+<div class="diagram-card"><div class="diagram-title">SYSTEM SECTION ADMISSION</div><div class="flowline"><div><b>Captured</b><small>name / order / text</small></div><i>compare</i><div><b>Committed</b><small>Session projection</small></div><i>→</i><div><b>Decision</b><small>append / rebuild / no-op</small></div></div><div class="diagram-foot">Session log 是事实来源；projection 是从日志折叠出来的当前已提交状态。</div></div>
+<ul><li>首次准入：即使 prompt 内容为空，也会建立一个空的 system head，作为后续重建锚点。</li><li>新增段：追加该段；同名段文本变化：追加替换通知和新文本；仅 order 变化：追加新段但不需要替换通知。</li><li>段被销毁：只有 Session 曾提交过它，且当前可见 Scope 链上已没有任何活跃注册时，才追加 retirement 通知。</li><li>没有变化：不写入新的 system message。</li><li>完整提示词模式进入/退出：以 reset 语义替换系统指令集合。</li></ul>
+<p>这不是把旧 system message 原地修改。Session 保留追加式日志，surface projection 根据 <code>surfaceOp</code> 派生当前表层。来源元数据 <code>source.sections</code> 记录每个文本块归属哪个 section，使恢复、退役和压缩后重建都可以从事件流推导。</p>
+<div class="lab"><div class="lab-head"><span>INTERACTIVE LAB / SYSTEM ADMISSION</span><b>增量准入模拟器</b></div><label for="admission-action">改变当前候选来源</label><select id="admission-action"><option value="same">没有变化</option><option value="add">新增 section: workspace</option><option value="edit">修改 section: persona</option><option value="order">只调整 section 顺序</option><option value="retire">释放最后一个 section 注册</option><option value="compact">发生 compaction，等待重建</option></select><div class="patch-view"><div><small>COMMITTED PROJECTION</small><pre id="admission-before">persona: "You are helpful"
+workspace: "Use repo rules"</pre></div><div><small>NEW ADMISSION</small><pre id="admission-after">NO-OP
+没有 Session 写入</pre></div></div><p class="feedback" id="admission-feedback">候选文本与已提交状态相同，systemUpdates() 返回空数组。</p></div>
+
+<h2>5. Runtime Context：动态事实是 User Message 快照</h2>
+<p>Runtime Context 不和 System Prompt section 混写。它是按顺序组织的动态事实，默认以带来源的 <code>user/message</code> 快照进入 Session。首次快照和后续快照使用不同的 supersession 提示；结构化 <code>sections</code> 用于比较事实本身，避免仅因包装文案变化而重复注入。</p>
+<div class="code-card"><div class="code-head"><span>packages/core/agent-loop/src/runtime-context.ts · DEDUP</span><button data-copy="runtime-project">复制</button></div><pre><code id="runtime-project" class="language-typescript">project(sections: readonly ContextSnapshotSection[]): UserMessage | undefined {
+  const previous = this.retained?.sections
+  if (this.retained === undefined && sections.length === 0) return
+  if (previous !== undefined && deepEqualJson(previous, sections)) return
+  const intro = this.retained === undefined
+    ? 'The following information describes your current session:'
+    : 'The following information describes your current session. It replaces earlier versions of this context, including any retained in conversation summaries.'
+  const body = sections.map(section => section.text).join('\\n\\n')
+    .replace(/<\\/system-reminder\\s*>/gi, tag => `<\\\\${tag.slice(1)}`)
+  const snapshot = sections.length === 0
+    ? CLEARED
+    : `&lt;system-reminder&gt;\\n${intro}\\n\\n${body}\\n&lt;/system-reminder&gt;`
+  return createUserMessage({
+    content: [{ type: 'text', text: snapshot }],
+    source: { kind: SOURCE, form: 'snapshot', sections },
+  })
+}</code></pre></div>
+<p>这里的投影有三个状态：<code>undefined</code> 表示从未有过快照；<code>null</code> 表示旧快照已被 replacement 移除；对象则表示当前保留的快照。若 compaction 替换范围遮蔽了该快照，投影会清空 retained；下一次请求就会重新注入当前快照。当前上下文变空时，也会显式追加 “none” 提醒，防止摘要中保留过时事实。</p>
+<div class="lab"><div class="lab-head"><span>INTERACTIVE LAB / CONTEXT SNAPSHOT</span><b>动态事实去重与恢复</b></div><label for="context-mode">当前上下文状态</label><select id="context-mode"><option value="first">首次运行：facts A</option><option value="same">下一步：facts A（未变化）</option><option value="changed">下一步：facts B（已变化）</option><option value="empty">上下文变空</option><option value="compacted">快照被 compaction 遮蔽</option><option value="after">压缩后重新组装 facts B</option></select><div class="patch-view"><div><small>RETAINED SNAPSHOT</small><pre id="context-retained">undefined · no prior snapshot</pre></div><div><small>PROPOSED ADMISSION</small><pre id="context-proposed">APPEND user/message
+first snapshot</pre></div></div><p class="feedback" id="context-feedback">首次快照不需要 supersession 文案。</p></div>
+
+<h2>6. refreshContext：一个 Step 内刻意只刷新一类输入</h2>
+<p>在 <code>agent/pre-step</code> 阶段，SystemPrompt 已经捕获 section、tools、variables 和 contexts。真正准备请求前，<code>refreshContext()</code> 会再次读取当前注册的 runtime context provider 文本，并重新应用 optional suppression；缺失的 required context 会被恢复到正确顺序。</p>
+<p>但它不会重跑 assembly waterfall，也不会重新求值 section、tool schemas 或变量。它只刷新注册的 context providers；由 waterfall 临时添加的 context 保留原来已接纳的值。这是有意的 Step 一致性边界：一个 Step 内不会因为中途插件变化而悄悄换掉模型的工具能力或行为指令。</p>
+<div class="lab"><div class="lab-head"><span>INTERACTIVE LAB / REQUIRED CONTEXT</span><b>上下文抑制策略</b></div><label for="suppression">当前上下文模式</label><select id="suppression"><option value="normal">正常：required + optional</option><option value="suppressed">抑制 optional runtime context</option><option value="missing">assembly 后 required provider 被移除</option></select><div class="patch-view"><div><small>REGISTERED PROVIDERS</small><pre>workspace: required=false
+sandbox-policy: required=true
+watermark: required=false</pre></div><div><small>REFRESHED ASSEMBLY</small><pre id="suppression-result">workspace ✓
+sandbox-policy ✓
+watermark ✓</pre></div></div><p class="feedback" id="suppression-feedback">正常模式下，所有已接纳的注册上下文都会刷新其 provider 文本。</p></div>
+
+<h2>7. Compaction：压缩对 Prompt 与 Context 的双重影响</h2>
+<p>DSH 的 compaction 是可选 capability seam：接口由 <code>dsh-compaction</code> 定义，<code>dsh-compaction-basic</code> 提供压力策略与摘要实现。压力检查可以在 pre-step 发生；请求溢出时也可以触发恢复。BasicCompaction 使用统一 TokenMeter 测量表层，必要时先剪枝工具结果，再选择压缩范围。</p>
+<ul><li>范围按 Session 当前 surface 的位置选择，不是简单的连续 seq 数值区间。</li><li>保护初始 system head，保留最近 tail，并且不切断 tool call/result 配对。</li><li>写入 <code>compaction/start</code> 后才进行异步摘要；随后以带 <code>surfaceOp: replace</code> 的 user checkpoint 替换所选历史。</li><li>压缩摘要本身不会立即重建 System Prompt。下一次模型尝试按当前注册来源重新组装并重建系统头。</li><li>如果 runtime-context 快照被压缩范围遮蔽，下一次请求会重新注入当前动态事实。</li></ul>
+<div class="code-card"><div class="code-head"><span>packages/compaction/compaction-basic/src/summarizer.ts · CACHE ALIGNMENT</span><button data-copy="summary-cache">复制</button></div><pre><code id="summary-cache" class="language-typescript">const messages = [
+  ...input.messages, // original system + tools + replayed conversation prefix
+  {
+    role: 'user',
+    content: [{ type: 'text', text: COMPACTION_INSTRUCTION }],
+  },
+]
+await ctx.llm.stream({
+  provider, model, messages,
+  tools: input.tools,
+  toolHistory: agent.session.toolHistory(),
+  purpose: 'compaction',
+})</code></pre></div>
+<p>摘要请求复用原对话的 system prompt、tools 和前缀历史，把 compaction instruction 放在最后一条 user message。这样辅助摘要调用尽量保持原请求的 warm prefix，使 provider KV Cache 能复用前缀；新内容集中在尾部指令，而不是另起一套 summarizer system prompt。</p>
+<div class="lab"><div class="lab-head"><span>INTERACTIVE LAB / COMPACTION RECOVERY</span><b>压缩后的下一次请求</b></div><div class="patch-layers"><button class="patch-step active" data-compaction-step="0">压缩前</button><button class="patch-step" data-compaction-step="1">写入摘要替换</button><button class="patch-step" data-compaction-step="2">下一次组装</button><button class="patch-step" data-compaction-step="3">准入重建</button></div><div class="patch-view"><div><small>SESSION SURFACE</small><pre id="compaction-surface">system head
+old messages
+runtime snapshot
+recent tail</pre></div><div><small>NEXT REQUEST INPUT</small><pre id="compaction-next">current system prompt
+current runtime snapshot
+summary + retained tail</pre></div></div><p class="feedback" id="compaction-feedback">当前 System Prompt 和 Runtime Context 均已准入。</p></div>
+
+<h2>8. Token 与 KV Cache：哪些变化会破坏前缀？</h2>
+<table class="comparison-table"><thead><tr><th>变化</th><th>Session 写入</th><th>前缀影响</th></tr></thead><tbody><tr><td>新增 System Prompt section</td><td>追加 system message</td><td>从新增段之后开始影响</td></tr><tr><td>更新已有 section</td><td>追加替换通知 + 新文本</td><td>保留旧历史前缀，但后续 token 改变</td></tr><tr><td>Runtime Context 变化</td><td>追加 user snapshot</td><td>保留旧前缀，新增快照形成后缀</td></tr><tr><td>工具 schema / 顺序变化</td><td>request/header 变化；工具增删另有 developer notice</td><td>请求 tools 字段变化，schema 前缀缓存可能失效</td></tr><tr><td>Compaction</td><td>replace surface span</td><td>被替换区间之后的请求前缀发生变化</td></tr><tr><td>Compaction 后 Prompt 重建</td><td>替换 system head</td><td>新的完整 system head 成为前缀起点</td></tr></tbody></table>
+<p>注意“追加式 Session 日志”和“KV Cache 前缀可复用”是两种不同概念。追加写入可以保留 Session 历史，但模型输入的序列一旦发生变化，缓存复用仍可能从第一个不同 token 处失效。Adapter 如何序列化 system message、工具 schema 与历史，也会影响实际缓存边界。</p>
+
+<h2>9. 源码阅读路径</h2><div class="source-links">
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/system-prompt/src/index.ts">SystemPrompt：注册、组装、refreshContext、systemUpdates ↗</a>
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/system-prompt/src/admission.ts">Admission：append / rebuild 判定 ↗</a>
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/system-prompt/src/projection.ts">Projection：从 Session log 恢复已提交段 ↗</a>
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/agent-loop/src/agent.ts">Agent Loop：preStep、prepareRequest、buildRequest ↗</a>
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/agent-loop/src/runtime-context.ts">RuntimeContextProjection：快照去重与恢复 ↗</a>
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/compaction/compaction-basic/src/index.ts">BasicCompaction：压力策略与溢出恢复 ↗</a>
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/compaction/compaction-basic/src/region.ts">Compaction Region：范围选择、稳定性与事务标记 ↗</a>
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/compaction/compaction-basic/src/summarizer.ts">Summarizer：保留前缀的摘要请求 ↗</a>
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/system-prompt/README.zh.md">System Prompt 包级约定 ↗</a>
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/compaction.zh.md">Compaction 子系统契约 ↗</a>
+<a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/.agents/notes/implemented/architecture/2026-11-09-deferred-system-compaction.zh.md">设计决策：压缩后延迟重建系统指令 ↗</a>
+</div>
+<div class="insight"><b>本章检验标准</b><p>你应该能推断：为什么 prepareCall 失败不会先提交 prompt；为什么 system prompt 更新和 runtime context 更新写入不同角色消息；为什么组装候选要和 Session 投影比较；为什么 refreshContext 只刷新 context；为什么 compaction 不立即重建 prompt；以及摘要调用为什么把新指令放在最后。</p></div>
+<div class="lesson-footer"><a href="09-tool-registry-loader.html">← Tool Registry 与 Loader</a><a class="next" href="../index.html">返回专题总览 ↑</a></div>
+</article></main><script src="../lesson.js"></script><script>
+const $=id=>document.getElementById(id);
+const admissionCases={
+same:['persona: "You are helpful"\nworkspace: "Use repo rules"','NO-OP\n没有 Session 写入','候选文本与已提交状态相同，systemUpdates() 返回空数组。'],
+add:['persona: "You are helpful"\nworkspace: "Use repo rules"','APPEND system/message\nworkspace: "Use repo rules"','新增来源只追加新增 section，不重写整个 System Prompt。'],
+edit:['persona: "You are helpful"','APPEND system/message\nnotice: "The following replaces..."\npersona: "You are a coding agent"','同名 section 文本变化，追加替换通知和新文本。'],
+order:['persona(order=10)\nworkspace(order=20)','APPEND system/message\nworkspace(order=5)\n(no replacement notice)','只改 order 也会更新已提交投影，但不需要文本替换通知。'],
+retire:['persona: committed\nworkspace: committed','APPEND system/message\nretirement notice: workspace','仅当可见 Scope 链已无活跃注册且 Session 曾提交该来源时才退役。'],
+compact:['system head\nold section updates','REBUILD required\nwait for next model attempt','compaction/summary 会标记 needsRebuild；此时不立即组装新系统头。']
+};
+$('admission-action').addEventListener('change',()=>{const v=admissionCases[$('admission-action').value];$('admission-before').textContent=v[0];$('admission-after').textContent=v[1];$('admission-feedback').textContent=v[2]});
+const contextCases={
+first:['undefined · no prior snapshot','APPEND user/message\nfirst snapshot','首次快照不需要 supersession 文案。'],
+same:['facts A retained','NO-OP\nsections are deeply equal','内容未变化，不追加重复提醒。'],
+changed:['facts A retained','APPEND user/message\nfacts B + supersession','结构化 sections 不同，追加新快照并声明覆盖旧版本。'],
+empty:['facts A retained','APPEND user/message\nCurrent runtime context: none','显式清空，避免旧事实继续从历史/摘要中生效。'],
+compacted:['null · previous seq replaced','NO MESSAGE YET','replacement 移除了 retained snapshot；投影状态清空，等待下一次请求。'],
+after:['null · previous snapshot compacted','APPEND user/message\nfacts B + initial current facts','下一次请求重新注入当前快照。']
+};
+$('context-mode').addEventListener('change',()=>{const v=contextCases[$('context-mode').value];$('context-retained').textContent=v[0];$('context-proposed').textContent=v[1];$('context-feedback').textContent=v[2]});
+const suppressionCases={
+normal:['workspace ✓\nsandbox-policy ✓\nwatermark ✓','正常模式下，所有已接纳的注册上下文都会刷新其 provider 文本。'],
+suppressed:['workspace —\nsandbox-policy ✓\nwatermark —','抑制器移除 optional context，但 required context 仍然保留。'],
+missing:['workspace (accepted value retained)\nsandbox-policy restored\nwatermark (accepted value retained)','refreshContext 会补回当前注册但不在 accepted assembly 中的 required provider；它不会重跑 waterfall。']
+};
+$('suppression').addEventListener('change',()=>{const v=suppressionCases[$('suppression').value];$('suppression-result').textContent=v[0];$('suppression-feedback').textContent=v[1]});
+const compactionStates=[
+['system head\nold messages\nruntime snapshot\nrecent tail','old prompt + runtime snapshot + conversation','压缩前，当前系统指令和运行时快照都在保留表层。'],
+['system head\nsummary checkpoint\nrecent tail','old system head remains temporarily\nsummary + recent tail','摘要替换历史选区；System Prompt 重建延迟到下一次模型尝试。'],
+['system head\nsummary checkpoint\nrecent tail','captured current prompt\nproject current runtime facts','下一次 preStep 按当前注册来源组装，而不是从压缩终点还原旧 prompt。'],
+['rebuilt system head\nsummary checkpoint\nrecent tail\ncurrent runtime snapshot','new system head\nsummary + recent tail + runtime snapshot','systemUpdates() 重建头节点；被压缩移除的 runtime context 重新注入。']
+];let ci=0;function drawCompaction(){const s=compactionStates[ci];$('compaction-surface').textContent=s[0];$('compaction-next').textContent=s[1];$('compaction-feedback').textContent=s[2];document.querySelectorAll('[data-compaction-step]').forEach((b,i)=>b.classList.toggle('active',i===ci))}document.querySelectorAll('[data-compaction-step]').forEach(b=>b.onclick=()=>{ci=+b.dataset.compactionStep;drawCompaction()});drawCompaction();
+</script></body></html>

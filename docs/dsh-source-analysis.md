@@ -162,3 +162,10 @@ DSH Agent Loop 的核心价值不只是“自动循环调用模型”，而是�
 新增独立研究文档：[Tool Registry 与 Cordis Loader：组合、准入和生命周期](dsh-tool-registry-loader.md)。它补足了之前分析中仅以架构视角描述工具注册和插件加载的部分，细化到 Scope 层合并、ToolEntries live inclusion、歧义候选、ToolStep 对象身份快照、Loader EntryTree/EntryGroup/Entry，以及 Cordis Fiber/effect 的资源所有权。
 
 重点纠偏：Scope 最近层覆盖与 Registry 同一组合位置的 include 歧义是两种规则；Cordis inject 是 Service 依赖门控，不是 Loader 对所有插件执行全局拓扑排序；当前 Loader 更新保持非事务型，不保证失败时自动恢复旧配置树。
+
+
+## 18. Prompt Assembly 与 Context Admission
+
+新增独立研究文档：[Prompt Assembly 与 Context Admission](dsh-prompt-context-admission.md)。该研究将 System Prompt sections、Runtime Context 快照、Session Surface 和 Request Envelope 拆分，沿 Agent Loop 的 preStep → agent/pre-step → prepareRequest/llm.prepareCall → refreshContext → Session admission → buildRequest → llm.stream 追踪真实顺序。
+
+关键结论：Prompt Assembly 先形成候选，Session projection 决定准入增量；Runtime Context 是带来源的 user-role snapshot，不是 system section；refreshContext 只刷新动态 context，不重跑 waterfall 或重新求值 tools/sections/variables；Compaction 先替换历史，System Prompt rebuild 与被移除 Runtime Context 的重注入延迟到下一次模型请求。

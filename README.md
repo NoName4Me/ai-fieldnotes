@@ -19,6 +19,7 @@
 - [Agent Loop 实现深挖](courses/dsh/chapters/08-runtime-internals.html)
 - [DSH 源码分析笔记](docs/dsh-source-analysis.md)
 - [Tool Registry 与 Cordis Loader 深度研究](docs/dsh-tool-registry-loader.md)
+- [Prompt Assembly 与 Context Admission 深度研究](docs/dsh-prompt-context-admission.md)
 
 ## 设计原则
 
