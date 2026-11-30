@@ -24,3 +24,16 @@ $('run-tool')?.addEventListener('click',()=>{const t=$('tool-type').value,p=$('t
 const providers={local:['fs-local','读取当前机器文件系统。','/workspace/README.md','由本地文件系统返回内容。'],sandbox:['fs-sandbox','在统一沙箱策略约束内访问工作区。','/workspace/README.md','路径被限制在允许的工作区根目录。'],ssh:['fs-ssh','通过已认证 SSH 执行远端文件访问。','remote:/workspace/README.md','远端 provider 返回相同抽象接口的结果。']};
 document.querySelectorAll('[data-provider]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-provider]').forEach(x=>x.classList.toggle('active',x===b));const p=providers[b.dataset.provider];setText('provider-name',p[0]);setText('provider-desc',p[1]);setText('provider-result',p[2]);setText('provider-detail',p[3]);setText('provider-feedback','Provider 已切换；tool-fs 的调用仍然是 ctx.fs.readFile(path)。')}));
 $('design-check')?.addEventListener('click',()=>{const v=document.querySelector('input[name="design"]:checked')?.value;setText('design-feedback',v==='b'?'✓ 正确。应围绕 fs 与 subprocess/sandbox 能力契约设计配套提供方，让消费方不感知后端。':v?'不推荐。这个方案把基础设施细节泄漏到消费方或 Agent Loop。':'请先选择一个方案。')});
+// Syntax highlighting is loaded only on lesson pages that actually contain code blocks.
+(function(){
+  const blocks=document.querySelectorAll('.lesson pre code, .code-card pre code');
+  if(!blocks.length)return;
+  const css=document.createElement('link');
+  css.rel='stylesheet';
+  css.href='../../../assets/vendor/highlight-dark.min.css';
+  document.head.appendChild(css);
+  const script=document.createElement('script');
+  script.src='../../../assets/vendor/highlight.min.js';
+  script.onload=()=>blocks.forEach(block=>window.hljs?.highlightElement(block));
+  document.head.appendChild(script);
+})();

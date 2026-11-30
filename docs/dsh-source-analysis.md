@@ -155,3 +155,10 @@ DSH Agent Loop 的核心价值不只是“自动循环调用模型”，而是�
 - [Tools subsystem](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/subsystems/tools.zh.md)
 - [Tool execution pipeline](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/tool-execution-pipeline.zh.md)
 - [Session package](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/session/README.zh.md)
+
+
+## 17. Tool Registry 与 Cordis Loader
+
+新增独立研究文档：[Tool Registry 与 Cordis Loader：组合、准入和生命周期](dsh-tool-registry-loader.md)。它补足了之前分析中仅以架构视角描述工具注册和插件加载的部分，细化到 Scope 层合并、ToolEntries live inclusion、歧义候选、ToolStep 对象身份快照、Loader EntryTree/EntryGroup/Entry，以及 Cordis Fiber/effect 的资源所有权。
+
+重点纠偏：Scope 最近层覆盖与 Registry 同一组合位置的 include 歧义是两种规则；Cordis inject 是 Service 依赖门控，不是 Loader 对所有插件执行全局拓扑排序；当前 Loader 更新保持非事务型，不保证失败时自动恢复旧配置树。
