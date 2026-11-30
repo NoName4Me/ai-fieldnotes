@@ -6,6 +6,14 @@
 
 ## 学习专题
 
+### 00 · AI Foundations：从硬件到大模型
+
+从晶体管、数字逻辑、CPU/GPU、内存与网络，到操作系统、并发、数学、机器学习、Transformer 和推理基础设施。DSH 与知识系统课程中的高频概念提供页内概览，并可跳转到独立专题深入学习。
+
+- [AI Foundations 在线入口](https://noname4me.github.io/learn-ai-notebook/foundations/)
+- [基础知识地图](docs/ai-foundations-map.md)
+
+
 ### 01 · DeepSeek Harness (DSH)
 
 **Everything is a Plugin.** 从 Cordis 插件运行时出发，深入 Agent Loop、工具流水线、Session Event Sourcing、Profile / Bundle 组装与能力 Seam。
@@ -14,6 +22,7 @@
 - [专题目录](courses/dsh/)
 - [DSH 工程化进阶（11–15）](courses/dsh/engineering-next.md)
 - [DSH 高级架构、框架对比与 Mini Harness](courses/dsh/architecture-and-practice.md)
+- [DSH 深度研究路线（19–22）](docs/dsh-deep-dive-roadmap.md)
 - [上游项目](https://github.com/deepseek-ai/deepseek-harness)
 
 ### 02 · Knowledge Systems：知识库工程与 RAG
