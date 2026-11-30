@@ -1,0 +1,22 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>06 · Embedding 与多路索引构建</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head><body><div class="grain"></div><header class="topbar"><a class="brand" href="../../../"><span class="brand-mark">A<span>I</span></span><span>FIELDNOTES<small>ENGINEERING NOTEBOOK</small></span></a><nav><a href="../../../">首页</a><a class="active" href="../index.html">知识系统专题</a><a href="https://github.com/Tencent/WeKnora" target="_blank">WeKnora ↗</a></nav></header><main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← 专题总览</a><small>COURSE 002 / KNOWLEDGE SYSTEMS</small><b>学习目录</b><a  href="landscape.html">00 · 知识系统全景</a><a  href="requirements.html">01 · 需求建模</a><a  href="architecture.html">02 · 总体架构</a><a  href="ingestion.html">03 · 数据接入</a><a  href="parsing.html">04 · 文档解析</a><a  href="chunking.html">05 · 切分与表示</a><a class="selected" href="embedding-index.html">06 · Embedding 与索引</a><a  href="vector-db.html">07 · 向量数据库</a><a  href="advanced-retrieval.html">08 · 高级检索</a><a  href="graph-rag.html">09 · GraphRAG</a><a  href="generation.html">10 · 生成与引用</a><a  href="evaluation.html">11 · 评估体系</a><a  href="observability.html">12 · 可观测性</a><a  href="governance.html">13 · 安全与治理</a><a  href="lifecycle.html">14 · 数据生命周期</a><a  href="ecosystem.html">15 · 开源生态选型</a><a  href="weknora.html">16 · WeKnora</a><a  href="business.html">17 · 业务拓展</a><a  href="production.html">18 · 生产部署</a><a  href="capstone.html">19 · 综合实战</a></aside><article class="lesson"><div class="lesson-overline">CHAPTER 06 <span>EMBEDDING & INDEX / 约 40 分钟</span></div><h1>Embedding 与多路索引构建</h1><p class="lead">索引是知识表示与查询算法之间的接口。向量索引只是其中一路；精确词项、实体、字段、时间和关系索引往往同样重要。</p>
+<h2>1. Dense 与 Sparse 的互补性</h2><div class="decision-grid"><div><b>Dense Embedding</b><p>把语义映射到向量空间；擅长同义表达，对罕见 ID、精确数字和专名未必稳定。</p></div><div><b>Sparse / Inverted Index</b><p>词项倒排或 learned sparse 表示；对精确词、代码、编号和专名更友好。</p></div></div>
+<h2>2. Embedding 模型选型维度</h2><p>按中文/多语言、领域术语、长文本、query-document 指令格式、向量维度、最大输入长度、吞吐、批量能力、部署许可和成本评估。检查 query 与 document 是否需要不同 prompt。</p>
+<h2>3. 向量索引建立前的约束</h2><ul><li>模型和向量维度必须一致；更换模型通常意味着新建索引。</li><li>归一化与距离度量要配套：cosine、dot product、L2 不可随意混用。</li><li>记录模型 revision、预处理版本、语言和维度，确保重建可追踪。</li><li>元数据过滤字段必须可高效索引；不要把 ACL 当作普通文本相似度。</li></ul>
+<h2>4. 常见 ANN 结构</h2><table class="metric-table"><tr><th>结构</th><th>核心思路</th><th>权衡</th></tr><tr><td>Flat</td><td>全量精确计算</td><td>准确但线性成本；适合小集合与 ground truth。</td></tr><tr><td>HNSW</td><td>分层近邻图导航</td><td>召回与速度好，内存占用和构建成本较高。</td></tr><tr><td>IVF</td><td>聚类分桶，只搜索部分桶</td><td>参数和训练质量影响召回。</td></tr><tr><td>Quantization</td><td>压缩向量表示</td><td>节省内存/带宽，可能损失精度。</td></tr></table>
+<h2>5. 索引构建的可重复性</h2><div class="code-card"><div class="code-head"><span>INDEX MANIFEST</span><button data-copy="manifest-code">复制</button></div><pre><code id="manifest-code" class="language-yaml">generation: 2026-11-30-0042
+corpus_snapshot: sha256:...
+parser: layout-v3.2
+normalizer: zh-clean-v4
+chunker: heading-parent-child-v2
+embedding:
+  provider: local
+  model: bge-m3
+  revision: pinned-revision
+  dimension: 1024
+vector:
+  distance: cosine
+  index: hnsw
+  ef_construction: 200
+lexical:
+  analyzer: chinese-seg-v2</code></pre></div>
+<h2>检查点</h2><div class="checkpoint"><p>线上要把 embedding 模型从 A 换成 B。为什么不建议逐条覆盖原向量？</p><details><summary>参考答案</summary><p>不同模型的向量空间不兼容；新旧向量混存会让距离失去意义。应使用新 generation 双轨构建，完成验证后原子切换，保留回滚窗口并清理旧索引。</p></details></div><div class="lesson-footer"><a href="../index.html">← 专题总览</a><a class="next" href="vector-db.html">下一章：向量数据库 →</a></div></article></main><script src="../lesson.js"></script></body></html>

@@ -2,24 +2,25 @@
 
 > 从源码理解 AI 系统。把复杂项目拆解成可以验证的心智模型。
 
-一个面向工程师的 AI 学习笔记与交互课程集合。这里不只记录概念，更沿着真实项目的目录、接口与执行路径，研究 AI Agent、Harness、上下文工程、工具系统与模型运行时。
+一个面向工程师的 AI 学习笔记与交互课程集合。这里不只记录概念，更沿着真实项目的目录、接口与执行路径，研究 Agent、Harness、知识系统、检索、上下文工程与 AI 应用架构。
 
-## 当前专题
+## 学习专题
 
-### DeepSeek Harness (DSH)
+### 01 · DeepSeek Harness (DSH)
 
 **Everything is a Plugin.** 从 Cordis 插件运行时出发，深入 Agent Loop、工具流水线、Session Event Sourcing、Profile / Bundle 组装与能力 Seam。
 
 - [在线课程入口](https://noname4me.github.io/learn-ai-notebook/courses/dsh/)
-- [源码专题目录](courses/dsh/)
+- [专题目录](courses/dsh/)
 - [上游项目](https://github.com/deepseek-ai/deepseek-harness)
 
-专题包含概念讲解、源码阅读地图、时序与架构图、可交互实验、检查题和工程权衡分析，并持续增加函数级实现拆解。
+### 02 · Knowledge Systems：知识库工程与 RAG
 
-- [Agent Loop 实现深挖](courses/dsh/chapters/08-runtime-internals.html)
-- [DSH 源码分析笔记](docs/dsh-source-analysis.md)
-- [Tool Registry 与 Cordis Loader 深度研究](docs/dsh-tool-registry-loader.md)
-- [Prompt Assembly 与 Context Admission 深度研究](docs/dsh-prompt-context-admission.md)
+**Knowledge is a system, not a vector DB.** 从需求建模、数据接入、文档解析、切分、Embedding、多路检索到评估、权限治理、生产运维与业务拓展，完整理解知识系统。包含 WeKnora 深度源码导读，以及 WeKnora / RAGFlow / Dify / FastGPT / MaxKB / AnythingLLM / Onyx 等方案的分层对比。
+
+- [在线课程入口](https://noname4me.github.io/learn-ai-notebook/courses/knowledge-base/)
+- [专题目录与学习路线](courses/knowledge-base/)
+- [Tencent/WeKnora](https://github.com/Tencent/WeKnora)
 
 ## 设计原则
 
@@ -44,17 +45,21 @@ python3 -m http.server 8000
 .
 ├── index.html
 ├── assets/
+├── docs/
 └── courses/
-    └── dsh/
+    ├── dsh/
+    │   ├── index.html
+    │   └── chapters/
+    └── knowledge-base/
         ├── index.html
-        ├── chapters/
         ├── course.css
-        └── lesson.js
+        ├── README.md
+        └── chapters/
 ```
 
-## 资料基线
+## 资料与版本
 
-DSH 专题以 [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) 的公开仓库为研究对象。源码更新迅速，专题中的接口与行为描述应结合上游当前版本核验。项目仍处于 developer preview。
+课程内容以对应上游项目在记录日期可见的仓库、文档和许可证为研究基线。开源项目持续演进，功能、许可证、部署依赖和维护状态应在真实选型时重新核验。
 
 ---
 
