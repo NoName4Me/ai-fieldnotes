@@ -51,6 +51,39 @@
 <h2>3. 资源配额与强制清理策略</h2>
 <p>每个沙箱实例必须绑定硬上限：CPU 核数（如 1–2 vCPU）、内存上限（如 1–4 GB + 禁 Swap）、磁盘配额（防写满宿主机根分区）、最大进程数（<code>pids.max</code> 防 Fork 炸弹）、单命令执行超时与最大 stdout/stderr 截断字节数（防止打印 100MB 日志直接撑爆 Agent 上下文）。</p>
 
+
+<!-- AP04-BLUEPRINT -->
+<h2>3.5 生产级多租户沙箱池与透明注密架构蓝图</h2>
+<p>要在百毫秒内给用户分配一个强隔离沙箱、既允许受控访问指定外部接口又绝不泄漏平台与用户的真实 API 密钥，业界（如 E2B、Modal、云厂商 Code Interpreter）普遍采用<strong>预热池 + 宿主机侧透明身份代理</strong>架构：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>SECURE SANDBOX POOL &amp; CREDENTIAL-INJECTING EGRESS PROXY</span><span>沙箱内零明文密钥 · 150ms 快照恢复 · 严格阻断内网 SSRF</span></div>
+  <div class="arch-grid three">
+    <div class="arch-box">
+      <strong>1. Sandbox Pool Manager</strong>
+      <span>后台常备预启动好的 <strong>Firecracker MicroVM 快照池</strong>；收到请求按 <code>session_id</code> 150ms 唤醒绑定，空闲 10 分钟休眠归档到对象存储，超期销毁。</span>
+    </div>
+    <div class="arch-box">
+      <strong>2. Isolated MicroVM Guest</strong>
+      <span>独立精简 Linux 内核 + 只读根文件系统 + 独立临时工作区 <code>/workspace</code>；<code>cgroup</code> 限死 CPU/RAM/<code>pids.max</code>；<strong>无默认公网网卡，仅通宿主机 vsock 代理</strong>。</span>
+    </div>
+    <div class="arch-box">
+      <strong>3. Host Egress Auth Proxy</strong>
+      <span>拦截沙箱一切 HTTP 出站请求：<br>• 解析域名若命中私网/<code>169.254.169.254</code> 直接阻断；<br>• 命中白名单（如企业 GitLab）则<strong>在代理层自动补上真实 Authorization 头</strong>！</span>
+    </div>
+  </div>
+</div>
+
+<h2>3.6 Linux 最小安全容器加固基线（Docker Compose / K8s 参考）</h2>
+<p>在内网自建低风险代码节点（尚未上 MicroVM 前），至少必须加上以下 7 道硬限制，绝不能裸跑 <code>docker run python</code>：</p>
+<div class="code-card"><div class="code-head"><span>HARDENED CODE SANDBOX CONTAINER · DOCKER RUN BASELINE</span><button data-copy="ap04-docker">复制</button></div><pre><code id="ap04-docker" class="language-bash">docker run --rm -i   --runtime=runsc \                        # 强烈建议切换为 gVisor (runsc) 用户态内核运行时
+  --user 65532:65532 \                     # 强制非 root nobody 用户
+  --cap-drop=ALL \                         # 剥夺全部 Linux Capabilities
+  --security-opt=no-new-privileges:true \  # 禁止 suid 提权
+  --read-only \                            # 根文件系统完全只读
+  --tmpfs /tmp:rw,noexec,nosuid,size=256m \# 仅开放受限内存临时目录且禁执行二进制
+  --cpus="1.0" --memory="1g" --memory-swap="1g" --pids-limit=64   --network=sandbox-egress-only \          # 仅连受控出站代理网桥，与业务内网物理隔离
+  ai-sandbox-python:3.12 python3 -I /runner/exec.py</code></pre></div>
 <h2>4. 检查点</h2>
 <div class="checkpoint"><p>如果 Agent 需要在沙箱里调用企业内部 GitLab API，为什么不要直接把 <code>GITLAB_TOKEN</code> 注入到沙箱的环境变量中？</p><details><summary>展开参考答案</summary><p>沙箱中运行的是模型生成代码或外部不可信仓库代码（如恶意 <code>npm postinstall</code> 脚本）。环境变量对沙箱内所有进程明文可读，极易被窃取外泄。更安全的做法是由沙箱外的可信代理网关持有 Token，只对允许的域名与接口路径注入认证头，沙箱本身永不接触原始密钥。</p></details></div>
 

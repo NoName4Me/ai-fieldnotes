@@ -69,6 +69,37 @@
   <li><strong>多租户凭据不能写死在 MCP 环境变量里</strong>：个人本机跑 stdio MCP 可以放一个 API Key；但企业平台里 1000 个员工共用同一个远端 MCP Server，必须通过每请求透传当前用户的 OAuth Token 执行最小权限操作。</li>
 </ul>
 
+
+<!-- AP03-BLUEPRINT -->
+<h2>3.5 三大标准协议在智能体平台中的协同架构图</h2>
+<p>很多文章把 MCP、Skills 和 A2A 对立起来讨论“谁会取代谁”，其实它们工作在完全正交的三个平面上，组合在一起才构成完整生态：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>ECOSYSTEM PROTOCOL TOPOLOGY · SKILLS × MCP × A2A</span><span>内部方法论（Skills）+ 纵向工具总线（MCP）+ 横向跨代理协同（A2A）</span></div>
+  <div class="arch-zone highlight">
+    <div class="arch-zone-label"><span>主控智能体（Orchestrator / Lead Agent）</span><small>按需渐进式加载，保护上下文预算</small></div>
+    <div class="arch-grid two">
+      <div class="arch-box"><strong>1. Skill Loader（装脑子里的 SOP）</strong><span>仅在识别到“线上发版审计”意图时，才把 <code>release-audit/SKILL.md</code> 操作规程与校验模板注入当前上下文。</span></div>
+      <div class="arch-box"><strong>2. Dynamic Tool Router（防工具爆炸）</strong><span>从 300 个企业工具中按语义筛出本轮所需的 Top-8 个工具 Schema 暴露给模型。</span></div>
+    </div>
+  </div>
+  <div class="arch-grid two">
+    <div class="arch-zone info">
+      <div class="arch-zone-label"><span>↓ 纵向调用：MCP Gateway（确定性原子工具）</span></div>
+      <div class="arch-box">
+        <strong>MCP Client → 受信 MCP Servers</strong>
+        <span>经统一安全代理注入当前用户 OAuth 令牌，调用 GitHub PR Diff、Postgres 只读查询、Sentry 错误日志等确定性外部资源。</span>
+      </div>
+    </div>
+    <div class="arch-zone warn">
+      <div class="arch-zone-label"><span>↔ 横向委派：A2A Protocol（跨团队自治专员）</span></div>
+      <div class="arch-box">
+        <strong>A2A Task Client → 远端专有 Agent</strong>
+        <span>遇到需法务专有知识库与合规签核的子任务，按 <code>Agent Card</code> 发起异步 A2A Task，只收结构化审查结论，双方零内部状态泄漏。</span>
+      </div>
+    </div>
+  </div>
+</div>
 <h2>4. 交互实验：该用 OpenAPI、MCP、Skill 还是 A2A？</h2>
 <div class="lab" id="proto-lab">
   <div class="lab-head"><span>INTERACTIVE LAB · PROTOCOL ROUTER</span><b>能力接入协议与抽象选型器</b></div>

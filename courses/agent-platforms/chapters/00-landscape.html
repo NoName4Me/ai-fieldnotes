@@ -39,6 +39,42 @@
 <h2>3. 为什么企业最终都需要“平台能力”？</h2>
 <p>当团队只写 1 个 Agent 时，直接用代码调 SDK 最快；但当公司里同时跑着客服、研发、法务、数据分析 30 个 Agent 时，重复造轮子的痛点会立刻爆发：每个应用都在重写模型鉴权、限流降级、敏感词审计、知识库同步、密钥托管和 Token 账单。<strong>智能体平台的本质，是把这些横切工程能力下沉为统一基础设施。</strong></p>
 
+
+<!-- AP00-BLUEPRINT -->
+<div class="arch-blueprint">
+  <div class="arch-title"><span>THREE-LAYER BOUNDARY · RUNTIME vs FRAMEWORK vs PLATFORM</span><span>自底向上的职责包裹关系与谁该用哪一层</span></div>
+  <div class="arch-zone">
+    <div class="arch-zone-label"><span>Outer Ring · Enterprise Agent Platform（Coze Studio / Dify / FastGPT）</span><small>面向组织规模化交付与协同</small></div>
+    <div class="arch-grid three">
+      <div class="arch-box"><strong>Studio &amp; Release</strong><span>可视化画布、版本快照、渠道发布（Web/IM/API）、运营看板</span></div>
+      <div class="arch-box"><strong>Multi-Tenant Control</strong><span>SSO/RBAC、工作空间隔离、密钥托管、RPM/Token 账单配额</span></div>
+      <div class="arch-box"><strong>Turn-key Subsystems</strong><span>内置文档解析与 RAG 管线、插件市场、代码节点容器服务</span></div>
+    </div>
+    <div class="arch-zone info">
+      <div class="arch-zone-label"><span>Middle Ring · Code-First Orchestration Framework（LangGraph / Temporal AI）</span><small>面向复杂状态流与长事务恢复</small></div>
+      <div class="arch-grid two">
+        <div class="arch-box"><strong>Stateful Cyclic Graph</strong><span>显式 Typed State + Reducer 并发合并、任意条件回环、子图嵌套</span></div>
+        <div class="arch-box"><strong>Durable Checkpoint &amp; HITL</strong><span>每步原子落库、时间旅行回放、跨天级人工审批挂起/恢复</span></div>
+      </div>
+      <div class="arch-zone highlight">
+        <div class="arch-zone-label"><span>Inner Core · Agent Harness / Runtime（DeepSeek Harness · DSH）</span><small>面向单智能体极限可靠性与能力解耦</small></div>
+        <div class="arch-grid two">
+          <div class="arch-box"><strong>Turn / Step Driver</strong><span>输入队列领取、Prompt 增量准入、模型流聚合、Abort 协作取消</span></div>
+          <div class="arch-box"><strong>Plugin &amp; Tool Seams</strong><span>生命周期作用域（Cordis）、工具权限守卫、Session Event Sourcing</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2>3.5 一笔算清“自写脚本”到“企业平台”的隐性工程债</h2>
+<p>很多研发低估智能体平台的工程量，是因为只看到了 50 行调模型的代码，忽略了冰山下的 90% 平台能力：</p>
+<table class="data-table"><thead><tr><th>能力域</th><th>单脚本 Demo 的做法</th><th>企业级平台必须解决的硬问题</th></tr></thead><tbody>
+<tr><td><strong>流式重连与断线恢复</strong></td><td>前端刷新页面直接中断丢失</td><td>后端独立 Worker 推进生成并写 Redis Stream / Event Log，前端刷新后按 <code>last_event_id</code> 无缝续接</td></tr>
+<tr><td><strong>多环境配置晋级</strong></td><td>改本地 <code>.env</code> 和代码字符串</td><td>Dev → Staging → Prod 环境隔离，模型路由与连接器凭据按环境绑定而非写死在画布里</td></tr>
+<tr><td><strong>工具凭据安全</strong></td><td>全局共享一个高权限管理员 Token</td><td>OAuth 2.0 PKCE 用户级授权、Refresh Token 自动续期加密存储、离职即时吊销</td></tr>
+<tr><td><strong>高并发流量隔离</strong></td><td>所有应用抢同一个连接池和队列</td><td>VIP 在线客服队列与后台批量周报生成队列物理隔离，防止慢任务饿死核心业务</td></tr>
+</tbody></table>
 <h2>4. 检查点</h2>
 <div class="checkpoint"><p>为什么很多团队上了低代码智能体平台半年后，复杂核心业务还是会回退到代码框架（如 LangGraph 或自研 Harness）？</p><details><summary>展开参考答案</summary><p>可视化画布擅长表达中低复杂度的流程编排和跨角色协作，但当业务需要深层嵌套循环、精细并发取消、Git Code Review、单元测试和复杂状态迁移时，画布的调试与版本合并成本会陡增。最佳实践往往是“平台管控制面/网关/治理/发布，高复杂核心 Agent 以代码服务接入平台”。</p></details></div>
 

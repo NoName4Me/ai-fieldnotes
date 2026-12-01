@@ -117,19 +117,21 @@ window.AI_NOTEBOOK_CATALOG = {
     {
       id: 'model-deployment',
       code: '04',
-      title: '开源大模型部署实战',
-      shortTitle: 'DeepSeek Flash 部署',
-      tagline: '聚焦 DeepSeek-V4.1-Flash / V4-Flash 的硬件要求、vLLM/SGLang 与轻量量化部署、API/多模态使用，以及与 Qwen、GLM 的简洁横向对比。',
+      title: 'DeepSeek Flash 原理与部署实战',
+      shortTitle: 'DeepSeek Flash 深度与部署',
+      tagline: '先深入剖析 40 层 CED、CSA2 (~890 B/tok KV)、196B Engram 与 DSpark 原理，再掌握算卡、单机/PD分离部署架构、vLLM/SGLang 逐参调优与 Qwen/GLM 对比。',
       url: 'courses/model-deployment/index.html',
       status: 'active',
-      statusLabel: '实战精讲 · 6 章',
+      statusLabel: '原理+部署 · 8 章',
       items: [
-        { id: 'md-00', no: '00', group: '模型架构与定位', title: 'DeepSeek Flash 速览：V4-Flash 与 V4.1-Flash 架构特点', path: 'courses/model-deployment/chapters/00-deepseek-flash-overview.html', tags: 'deepseek flash v4 v4.1 moe csa2 kv cache engram 1m' },
-        { id: 'md-01', no: '01', group: '硬件与规划', title: '硬件要求与显存/内存规划', path: 'courses/model-deployment/chapters/01-hardware-sizing.html', tags: 'hardware vram h200 b200 nvfp4 mac studio 硬件 显存 算卡器' },
-        { id: 'md-02', no: '02', group: '部署实战', title: '生产级部署实战：vLLM 与 SGLang 拉起与调优', path: 'courses/model-deployment/chapters/02-deploy-vllm-sglang.html', tags: 'vllm sglang docker tp8 radixattention prefix caching 部署' },
-        { id: 'md-03', no: '03', group: '部署实战', title: '轻量与本地部署：NVFP4、GGUF 与 llama.cpp 折中路径', path: 'courses/model-deployment/chapters/03-local-quantized-deploy.html', tags: 'nvfp4 gguf llama.cpp local offload 本地部署 量化' },
-        { id: 'md-04', no: '04', group: '使用与接入', title: '怎么用好 DeepSeek Flash：API、多模态、1M 上下文与接入', path: 'courses/model-deployment/chapters/04-usage-and-tuning.html', tags: 'openai sdk streaming multimodal vision tool calling 1m context 使用' },
-        { id: 'md-05', no: '05', group: '横向对比', title: '热门开源模型简洁横向对比：DeepSeek Flash vs Qwen vs GLM', path: 'courses/model-deployment/chapters/05-popular-models-comparison.html', tags: 'comparison deepseek flash qwen3.5 qwen3.8 glm-5.3 横向对比 选型' }
+        { id: 'md-00', no: '00', group: '模型原理深度剖析', title: '为什么需要 Flash：Agent 时代的算力账本与家族演进', path: 'courses/model-deployment/chapters/00-evolution-and-positioning.html', tags: 'deepseek flash v4 v4.1 evolution agent workload 演进 定位' },
+        { id: 'md-01', no: '01', group: '模型原理深度剖析', title: '核心架构深潜（上）：40 层 CED 非对称结构与 CSA2 极致 KV 压缩', path: 'courses/model-deployment/chapters/01-ced-and-csa2.html', tags: 'ced causal encoder decoder csa csa2 hca fp4 kv cache 890 bytes swa' },
+        { id: 'md-02', no: '02', group: '模型原理深度剖析', title: '核心架构深潜（下）：稀疏 MoE、196B Engram 记忆、mHC 与 DSpark', path: 'courses/model-deployment/chapters/02-moe-engram-mhc-dspark.html', tags: 'moe engram conditional memory mhc mega-mhc dspark speculative decoding' },
+        { id: 'md-03', no: '03', group: '硬件拓扑与并行规划', title: '硬件规划与并行切分：TP / EP / DP 与四档算卡方案', path: 'courses/model-deployment/chapters/03-hardware-and-topology.html', tags: 'hardware vram h200 b200 tp ep dp pp nvlink 算卡器 硬件规划' },
+        { id: 'md-04', no: '04', group: '生产部署与量化实战', title: '生产级部署架构：单机 8 卡、多机 PD 分离与 vLLM / SGLang 逐参拆解', path: 'courses/model-deployment/chapters/04-production-deploy-vllm-sglang.html', tags: 'vllm sglang pd disaggregation mooncake hicache nginx 部署架构图 参数' },
+        { id: 'md-05', no: '05', group: '生产部署与量化实战', title: '量化原理与轻量折中：FP8、Blackwell NVFP4 与本地混合卸载', path: 'courses/model-deployment/chapters/05-quantization-and-local.html', tags: 'fp8 nvfp4 gguf llama.cpp offload mac studio 量化 混合卸载' },
+        { id: 'md-06', no: '06', group: '应用接入与排障调优', title: '实战用好 DeepSeek Flash：多模态、1M 上下文工程与线上排障树', path: 'courses/model-deployment/chapters/06-agent-long-context-practice.html', tags: 'multimodal vision 1m context prefix cache troubleshooting 排障 多模态' },
+        { id: 'md-07', no: '07', group: '生态选型对比', title: '热门开源模型简洁横向对比：DeepSeek Flash vs Qwen vs GLM', path: 'courses/model-deployment/chapters/07-open-models-landscape.html', tags: 'comparison deepseek flash qwen3.5 qwen3.8 glm-5.3 横向对比 选型' }
       ]
     },
     {

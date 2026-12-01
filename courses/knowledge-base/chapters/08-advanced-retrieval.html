@@ -11,6 +11,22 @@
 <h2>4. 常见策略及适用情景</h2><table class="metric-table"><tr><th>策略</th><th>作用</th><th>代价/风险</th></tr><tr><td>Multi-query</td><td>生成多种表达，扩展召回覆盖。</td><td>查询数、成本、噪声上升。</td></tr><tr><td>HyDE</td><td>先生成假设性答案/文档再检索。</td><td>幻觉文本可能偏移检索方向。</td></tr><tr><td>MMR</td><td>平衡相关性和结果多样性。</td><td>可能牺牲 top relevance。</td></tr><tr><td>Parent-child</td><td>小块匹配，大块补语境。</td><td>上下文变大和证据去重。</td></tr><tr><td>Query decomposition</td><td>复杂问题拆成可检索子问题。</td><td>子问题遗漏、答案合成复杂。</td></tr><tr><td>Iterative retrieval</td><td>根据当前证据再发起检索。</td><td>延迟、循环控制、成本和终止条件。</td></tr></table>
 <h2>5. 推荐的逐层调优顺序</h2><div class="stage-list"><div><section><b>先做过滤与正确的数据边界</b><p>确保租户、权限、时间、版本筛选无误。</p></section></div><div><section><b>测 baseline Recall@K</b><p>确认 evidence 是否进入候选集合。</p></section></div><div><section><b>增加 Hybrid Search</b><p>观察 exact entity 与语义 query 的分层收益。</p></section></div><div><section><b>再做 Rerank 和上下文组装</b><p>观察排序、上下文 precision 与 token 成本。</p></section></div><div><section><b>最后尝试 Agentic / iterative</b><p>只为明确存在多跳或多轮检索需求的 query 增加复杂度。</p></section></div></div>
 
+
+<!-- KB08-BP -->
+<div class="arch-blueprint">
+  <div class="arch-title"><span>THREE-STAGE INDUSTRIAL RETRIEVAL FUNNEL</span><span>百万文档库在 150ms 内完成高召回与高精度筛选的漏斗模型</span></div>
+  <div class="pipeline">
+    <div><b>Stage 0 · ACL &amp; 元数据过滤</b><small>1,000,000 → 50,000 授权空间</small></div>
+    <i>→</i>
+    <div><b>Stage 1 · 双路粗排召回</b><small>BM25 Top-100 + Dense Top-100</small></div>
+    <i>→</i>
+    <div><b>Stage 2 · RRF 去重融合</b><small>合并为 Top-60 候选池</small></div>
+    <i>→</i>
+    <div><b>Stage 3 · Cross-Encoder 精排</b><small>深度交互打分选出 Top-8</small></div>
+    <i>→</i>
+    <div class="pipeline-final"><b>Parent 展开与按序重排</b><small>组装高密度证据送入 LLM</small></div>
+  </div>
+</div>
 <h2>6. 交互实验：Hybrid Search 与 RRF 融合排序模拟器</h2>
 <div class="lab" id="rrf-lab">
   <div class="lab-head"><span>INTERACTIVE LAB · RRF FUSION</span><b>BM25 稀疏检索 + Dense 向量检索融合计算</b></div>

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="算清重输入长程 Agent 的物理瓶颈，梳理从 V2/V3 到 V4-Flash (284B) 与 V4.1-Flash (552B+Engram) 的设计跃迁。">
+  <title>00 · 为什么需要 Flash：Agent 时代的算力账本与家族演进 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="hide-mobile">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="active">DeepSeek Flash</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← DeepSeek Flash 总览</a><div class="nav-group-label">模型原理深度剖析</div><a class="selected" href="00-evolution-and-positioning.html">00 · 为什么需要 Flash 与演进</a><a href="01-ced-and-csa2.html">01 · CED 结构与 CSA2 压缩</a><a href="02-moe-engram-mhc-dspark.html">02 · MoE、Engram 与 DSpark</a><div class="nav-group-label">硬件拓扑与并行规划</div><a href="03-hardware-and-topology.html">03 · 硬件规划与并行切分</a><div class="nav-group-label">生产部署与量化实战</div><a href="04-production-deploy-vllm-sglang.html">04 · 生产部署架构与逐参拆解</a><a href="05-quantization-and-local.html">05 · FP8 / NVFP4 与本地卸载</a><div class="nav-group-label">应用接入与排障调优</div><a href="06-agent-long-context-practice.html">06 · 多模态、1M 上下文与排障</a><div class="nav-group-label">生态选型对比</div><a href="07-open-models-landscape.html">07 · 对比 Qwen / GLM 与选型</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 00 <span>模型原理深度剖析 · 约 35 分钟 · 架构全景</span></div>
+      <h1>为什么需要 Flash：Agent 时代的算力账本与家族演进</h1>
+      
+<p class="lead">要真正理解 DeepSeek Flash 为什么长成今天这样——<strong>几百 GB 的超大稀疏权重、非对称的编码-解码骨架、把 KV Cache 压到每 Token 不足 1 KB、甚至单独外挂 196B 条件记忆查找表</strong>——不能死背参数表，而要先算清现代 AI Agent 与长上下文工作负载的真实物理账本。</p>
+
+<details class="concept-note"><summary>基础概念：Roofline 算术强度与 Prefill / Decode 二元矛盾</summary><p>Prefill 是矩阵乘矩阵（受 GPU FLOPS 限制），Decode 是矩阵乘向量并扫描历史 KV（受 HBM 显存带宽与容量限制）。</p><a href="../../../foundations/hardware-computing.html#memory" target="_blank" rel="noreferrer">补齐基础：01 · 硬件 Roofline 模型 ↗</a> · <a href="../../../foundations/llm-and-inference.html#kv" target="_blank" rel="noreferrer">04 · KV Cache 原理 ↗</a></details>
+
+<div class="callout"><b>本章核心心智模型</b><p>行业过去的“Flash / Mini”小模型通常靠<strong>砍掉总参数（比如做成 7B/8B 稠密模型）</strong>来换速度，代价是世界知识缩水、复杂工具规划与长文遵循能力骤降。DeepSeek Flash 走了一条截然相反的硬核路线：<strong>保留旗舰级超大稀疏总容量（284B → 552B+），同时对“输入计算量、历史 KV 显存、事实记忆读取、单步解码带宽”四个物理瓶颈逐一动外科手术。</strong></p></div>
+
+<h2>1. 传统大模型在 Agent 时代撞上的三堵物理高墙</h2>
+<p>在早期单轮闲聊场景，用户输入 100 个 Token，模型输出 300 个 Token。但在今天的 Coding Agent（如 DSH、Cursor、Claude Code）、深度研究与百万字企业知识库分析中，工作负载发生了根本逆转：</p>
+<ul>
+  <li><strong>输入输出极度不对称（Input-Heavy, Multi-Turn）</strong>：一个 Agent Turn 往往携带 60K–300K 的代码文件、工具返回和历史轨迹，最终只输出 200 个 Token 的工具调用指令，且连续循环 20–50 步。<strong>超过 95% 的 Token 都在做输入处理与历史扫描，而非生成新字。</strong></li>
+  <li><strong>1M 上下文下的注意力与 KV Cache 爆炸</strong>：标准 MHA/GQA 模型在 1,000,000 Token 窗口下，哪怕单请求 KV Cache 也会膨胀到 100–320 GB，一张 80GB H100 连 1 个百万上下文请求都塞不下，更别提多用户并发 Batching。</li>
+  <li><strong>参数容量与单步延迟的死结</strong>：为了记住冷门 API、多语言语法和领域事实，稠密模型不得不把参数拉到 70B+，导致每吐一个 Token 都要搬运 140GB 权重，单步延迟高、吞吐极低。</li>
+</ul>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>AGENT WORKLOAD BOTTLENECK ANATOMY</span><span>为什么传统“全层 Decoder-Only”跑长程 Agent 极不经济</span></div>
+  <div class="arch-grid three">
+    <div class="arch-box">
+      <strong>痛点 1 · Prefill 算力浪费</strong>
+      <span>传统 60–80 层 Decoder 每层都要完整重算整段 100K 输入的自注意力与 FFN，首字等待（TTFT）动辄十余秒。</span>
+    </div>
+    <div class="arch-box">
+      <strong>痛点 2 · HBM 容量被 KV 挤爆</strong>
+      <span>百万上下文历史驻留 HBM，挤占并发槽位（<code>max_num_seqs</code> 被迫降到 1–2），GPU 算力利用率暴跌。</span>
+    </div>
+    <div class="arch-box">
+      <strong>痛点 3 · 记忆与推理绑死</strong>
+      <span>死记硬背静态事实与动态逻辑推理共用昂贵的稠密/大激活 FFN，每一次前向都为用不到的知识付算力税。</span>
+    </div>
+  </div>
+  <div class="arch-connector">↓ DeepSeek Flash 家族针对这三处痛点的架构对策 ↓</div>
+  <div class="arch-zone highlight">
+    <div class="arch-zone-label"><span>DeepSeek-V4 / V4.1-Flash 四大解耦手术</span><small>高容量 · 极低激活 · 极省 KV · 高吞吐</small></div>
+    <div class="arch-grid four">
+      <div class="arch-box"><strong>CED 非对称编码-解码</strong><span>Prefill 仅激活 ~8B，Decode 激活 ~16B，砍半长文输入算力</span></div>
+      <div class="arch-box"><strong>CSA2 + FP4 KV 压缩</strong><span>跨层共享 + 稀疏索引 + 4-bit KV，单 Token KV 压至 ~890 Bytes</span></div>
+      <div class="arch-box"><strong>MoE + 196B Engram</strong><span>把静态事实查找剥离成稀疏哈希表，可卸载至主机 DDR5 内存</span></div>
+      <div class="arch-box"><strong>Mega-mHC + DSpark</strong><span>流形超连接省一半激活访存 + 原生半自回归投机解码加速吐字</span></div>
+    </div>
+  </div>
+</div>
+
+<h2>2. 从 DeepSeek-V2/V3 到 V4-Flash 与 V4.1-Flash 的演进主线</h2>
+<p>把 DeepSeek 几代开源架构串起来看，你会发现每一代都在沿着同一条清晰的工程逻辑递进，没有任何偶然拼凑：</p>
+<table class="data-table"><thead><tr><th>代际 / 型号</th><th>总参数 / 单步激活</th><th>注意力与 KV 机制</th><th>记忆与连接结构</th><th>模态与核心里程碑</th></tr></thead><tbody>
+<tr>
+  <td><strong>DeepSeek-V2 / V3</strong></td>
+  <td>236B→671B / 21B→37B</td>
+  <td><strong>MLA</strong>（低秩联合压缩 KV）</td>
+  <td>细粒度共享专家 + 路由专家（无辅助 Loss 负载均衡）</td>
+  <td>奠定“大总参稀疏 MoE + 低秩 KV 压缩”基线</td>
+</tr>
+<tr>
+  <td><strong>DeepSeek-V4-Flash</strong></td>
+  <td><strong>~284B / ~13B</strong></td>
+  <td><strong>CSA + HCA</strong> 混合稀疏压缩注意力（1M 原生窗口）</td>
+  <td>引入 <strong>mHC</strong>（流形约束超连接）稳定深层稀疏传播</td>
+  <td>将单步激活压至 13B，打通商业可用的原生 1M 长上下文文本/代码推理</td>
+</tr>
+<tr>
+  <td><strong>DeepSeek-V4.1-Flash</strong></td>
+  <td><strong>~552B 骨干（+196B Engram）</strong><br>Prefill <strong>~8B</strong> / Decode <strong>~16B</strong></td>
+  <td><strong>CSA2</strong>（Full/Reindex/Reuse）+ <strong>FP4 KV</strong> + SWA Bounded Replay（<strong>~890 B/tok</strong>）</td>
+  <td>40 层 <strong>CED</strong> 非对称架构 + <strong>196B Engram</strong> 条件记忆表 + Single-Pass Mega-mHC + <strong>DSpark</strong></td>
+  <td><strong>原生图文多模态</strong> + 面向重输入 Agent 极致优化的 MIT 开源主力模型</td>
+</tr>
+<tr>
+  <td><em>对照：DeepSeek-V4-Pro</em></td>
+  <td><em>~1.6T / ~49B</em></td>
+  <td><em>旗舰长程深度推理配置</em></td>
+  <td><em>超大规模 MoE 集群级模型</em></td>
+  <td><em>不追求轻量部署，专攻极限数学/科研/复杂推理天花板</em></td>
+</tr>
+</tbody></table>
+
+<h2>3. 破除两个最常见的认知误区</h2>
+<div class="insight"><b>误区 1：“既然 Prefill 只激活 8B，那我拿一张 24GB 的 RTX 4090 就能原版全速跑吧？”</b><p><strong>完全不能！</strong>8B/16B 指的是<strong>单个 Token 路由选中的参与矩阵乘法的参数量（决定 FLOPs）</strong>；但在多用户并发或一段几千字的 Prompt 中，不同 Token 会路由到几百个不同的专家上，因此<strong>整套 ~510 GB 的全部专家权重都必须驻留在高速存储（HBM 或高带宽统一内存/主机 RAM）里随时待命</strong>。算力省了，不等于静态权重体积变小了。</p></div>
+
+<div class="insight"><b>误区 2：“V4.1-Flash 比 V4-Flash 总参数翻倍（284B → 552B+），是不是推理反而慢了一倍？”</b><p>恰恰相反：在占 Agent 成本大头的长文输入（Prefill）阶段，V4.1-Flash 依靠 20 层因果编码器把激活参数从 13B 进一步压到了 <strong>8B</strong>，且 KV Cache 体积再降约 75%；它用更大的稀疏总容量换取了更强的多模态与知识广度，同时把在线单请求计算开销压得更低。</p></div>
+
+<h2>4. 本专题八章学习路线图</h2>
+<p>为了让你一次建立完整闭环，本专题分为上下半场：<strong>第 00–02 章先把模型内部五大创新机制拆到公式与数据流级别</strong>（懂了内部原理，后面所有部署参数就不再是死记硬背的黑魔法）；<strong>第 03–06 章进入硬核工程实战</strong>（算卡与并行拓扑、单机 8 卡与多机 PD 分离生产部署架构图、vLLM/SGLang 逐参解析、量化与本地卸载、1M 长文与多模态调优排障）；<strong>第 07 章用一页与 Qwen、GLM 做清晰横向选型</strong>。</p>
+
+<h2>5. 检查点</h2>
+<div class="checkpoint"><p>为什么说“重输入、多轮工具调用”的 Agent 负载，比传统单轮闲聊更能放大 DeepSeek-V4.1-Flash 的架构优势？</p><details><summary>展开参考答案</summary><p>多轮 Agent 每一步都要吞入数万至数十万 Token 的代码/文档与历史轨迹，生成仅数百 Token：1) CED 架构把 Prefill 激活压到 8B，直接砍半输入算力；2) CSA2 + FP4 把每 Token KV 压到 ~890 Bytes，使高并发驻留百万级前缀缓存（Prefix Cache / HiCache）成为可能；3) Decode 阶段配合 16B 激活与 DSpark 投机解码快速吐出结构化工具调用。</p></details></div>
+
+      <div class="lesson-footer"><a href="../index.html">← 专题总览</a><a class="next" href="01-ced-and-csa2.html">下一章：01 · 核心架构深潜（上） →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  
+</body>
+</html>

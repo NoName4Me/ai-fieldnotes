@@ -39,8 +39,8 @@
         </div>
         <div class="wb-hero-stats">
           <span><strong>5</strong> 个活跃专题</span>
-          <span><strong>74</strong> 篇讲义</span>
-          <span><strong>37</strong> 个交互实验与估算器</span>
+          <span><strong>76</strong> 篇深度讲义</span>
+          <span><strong>38</strong> 个交互实验与估算器</span>
           <span><strong>3</strong> 个待展开新主题</span>
         </div>
         <div id="wb-resume-slot"></div>
@@ -69,8 +69,8 @@
               <small>编排引擎、MCP/Skills/A2A、沙箱、Coze/Dify/LangGraph（10 章）</small>
             </a>
             <a class="wb-map-node" href="courses/model-deployment/index.html">
-              <strong>04 · DeepSeek Flash 部署</strong>
-              <small>V4.1-Flash 硬件算卡、vLLM/SGLang、使用与 Qwen/GLM 对比（6 章）</small>
+              <strong>04 · DeepSeek Flash 原理与部署</strong>
+              <small>CED/CSA2/Engram 深度解剖 + 生产集群架构图与调优（8 章）</small>
             </a>
           </div>
         </div>
@@ -78,12 +78,12 @@
         <div class="wb-map-tier">
           <div class="wb-tier-label">高频实用工具与核心机制 · 快捷入口</div>
           <div class="wb-seams-strip">
-            <a href="courses/model-deployment/chapters/01-hardware-sizing.html">Flash 算卡器</a>
+            <a href="courses/model-deployment/chapters/01-ced-and-csa2.html">CED &amp; CSA2</a>
+            <a href="courses/model-deployment/chapters/04-production-deploy-vllm-sglang.html">部署拓扑图</a>
             <a href="courses/agent-platforms/chapters/03-tools-mcp-skills.html">MCP / A2A</a>
             <a href="courses/dsh/chapters/03-agent-loop.html">Agent Loop</a>
             <a href="courses/knowledge-base/chapters/08-advanced-retrieval.html">Hybrid &amp; RRF</a>
             <a href="courses/knowledge-base/chapters/11-evaluation.html">RAG Eval</a>
-            <a href="foundations/llm-and-inference.html#kv">KV Cache 估算</a>
           </div>
         </div>
 
@@ -212,27 +212,27 @@
           </div>
         </article>
 
-        <!-- Track 04: Model Deployment (DeepSeek Flash) -->
+        <!-- Track 04: DeepSeek Flash Architecture & Deployment -->
         <article class="wb-track-card">
           <div class="wb-track-top">
             <span class="wb-track-code">TRACK 04</span>
-            <span class="badge warn">6 章 · DeepSeek Flash 实战</span>
+            <span class="badge warn">8 章 · 模型原理 × 生产部署</span>
           </div>
           <div>
-            <h3><a href="courses/model-deployment/index.html">开源大模型部署实战 · DeepSeek Flash</a></h3>
+            <h3><a href="courses/model-deployment/index.html">DeepSeek Flash 原理与工程部署实战</a></h3>
             <p class="wb-track-desc">
-              聚焦最新开源的 DeepSeek-V4.1-Flash / V4-Flash：讲透硬件显存规划、vLLM 与 SGLang 生产部署、NVFP4/GGUF 本地折中、多模态与 1M 长上下文使用，并简洁横向对比 Qwen 与 GLM。
+              先深度拆解 DeepSeek-V4.1-Flash / V4-Flash 的 40 层 CED、CSA2 (~890 B/tok KV)、196B Engram 与 DSpark，再沿着完整架构图掌握单机 8 卡、PD 分离、vLLM/SGLang 逐参调优、混合卸载与横向选型。
             </p>
           </div>
           <div class="wb-track-modules">
-            <span><strong>00–01</strong>架构速览与算卡器</span>
-            <span><strong>02–03</strong>vLLM / SGLang / 本地</span>
-            <span><strong>04</strong>API 与 1M 上下文</span>
-            <span><strong>05</strong>Qwen / GLM 对比</span>
+            <span><strong>00–02</strong>CED / CSA2 / Engram 原理</span>
+            <span><strong>03–05</strong>算卡、集群拓扑与量化卸载</span>
+            <span><strong>06</strong>多模态与 1M 排障</span>
+            <span><strong>07</strong>Qwen / GLM 对比</span>
           </div>
           <div class="wb-progress-wrap" data-track-progress="model-deployment">
             <div class="wb-progress-meta">
-              <span data-progress-count>已掌握 0 / 6</span>
+              <span data-progress-count>已掌握 0 / 8</span>
               <span data-progress-pct>0%</span>
             </div>
             <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
@@ -240,9 +240,9 @@
           <div class="wb-track-foot">
             <a class="btn-primary" href="courses/model-deployment/index.html">打开专题 →</a>
             <div class="wb-quick-links">
-              <a href="courses/model-deployment/chapters/01-hardware-sizing.html">硬件算卡器</a>
-              <a href="courses/model-deployment/chapters/02-deploy-vllm-sglang.html">vLLM / SGLang</a>
-              <a href="courses/model-deployment/chapters/05-popular-models-comparison.html">Qwen / GLM 对比</a>
+              <a href="courses/model-deployment/chapters/01-ced-and-csa2.html">CSA2 原理</a>
+              <a href="courses/model-deployment/chapters/04-production-deploy-vllm-sglang.html">生产部署图</a>
+              <a href="courses/model-deployment/chapters/07-open-models-landscape.html">Qwen / GLM 对比</a>
             </div>
           </div>
         </article>
@@ -336,7 +336,7 @@
           <span class="wb-atlas-name">模型协议、推理与开源部署</span>
           <span class="wb-atlas-topics">DeepSeek Flash 算卡与部署、vLLM/SGLang、KV Cache、量化、模型网关路由与协议</span>
           <div class="wb-atlas-links">
-            <a href="courses/model-deployment/chapters/01-hardware-sizing.html">Flash 硬件部署</a>
+            <a href="courses/model-deployment/chapters/04-production-deploy-vllm-sglang.html">Flash 集群部署</a>
             <a href="courses/agent-platforms/chapters/06-gateway-routing.html">模型网关</a>
             <a href="foundations/llm-and-inference.html">LLM 与推理</a>
           </div>

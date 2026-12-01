@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="拆解 20+20 因果编码-解码器如何砍半 Prefill，以及 CSA2、FP4 KV 与 SWA 重放如何把 KV 压到 ~890 B/tok。">
+  <title>01 · 核心架构深潜（上）：40 层 CED 非对称结构与 CSA2 极致 KV 压缩 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="hide-mobile">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="active">DeepSeek Flash</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← DeepSeek Flash 总览</a><div class="nav-group-label">模型原理深度剖析</div><a href="00-evolution-and-positioning.html">00 · 为什么需要 Flash 与演进</a><a class="selected" href="01-ced-and-csa2.html">01 · CED 结构与 CSA2 压缩</a><a href="02-moe-engram-mhc-dspark.html">02 · MoE、Engram 与 DSpark</a><div class="nav-group-label">硬件拓扑与并行规划</div><a href="03-hardware-and-topology.html">03 · 硬件规划与并行切分</a><div class="nav-group-label">生产部署与量化实战</div><a href="04-production-deploy-vllm-sglang.html">04 · 生产部署架构与逐参拆解</a><a href="05-quantization-and-local.html">05 · FP8 / NVFP4 与本地卸载</a><div class="nav-group-label">应用接入与排障调优</div><a href="06-agent-long-context-practice.html">06 · 多模态、1M 上下文与排障</a><div class="nav-group-label">生态选型对比</div><a href="07-open-models-landscape.html">07 · 对比 Qwen / GLM 与选型</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 01 <span>模型原理深度剖析 · 约 45 分钟 · 含 KV 对比实验</span></div>
+      <h1>核心架构深潜（上）：40 层 CED 非对称结构与 CSA2 极致 KV 压缩</h1>
+      
+<p class="lead">如果只挑 DeepSeek-V4.1-Flash 最颠覆传统 Transformer 教科书的两处设计，那就是<strong>把统治业界数年的纯 Decoder-Only 改成了 40 层 Causal Encoder-Decoder（CED）</strong>，并用 <strong>CSA2 + FP4 KV</strong> 把百万上下文的显存占用砍到了匪夷所思的 <code>~890 Bytes/Token</code>。本章把这两个机制彻底拆开。</p>
+
+<h2>1. 40 层 Causal Encoder-Decoder（CED）：为什么不再用纯 Decoder-Only？</h2>
+<p>在标准的 40 层或 80 层 Decoder-Only 模型（如 Llama / Qwen Dense）里，输入 Prompt 的每一个 Token 都必须原封不动穿过全部层，且<strong>每一层都要独立计算并保存自己那一份 Key/Value 缓存</strong>。然而大量可解释性研究表明：模型前半程主要在做局部语法、跨词实体对齐与多模态特征融合，后半程才聚焦在下一词推理决策。</p>
+<p>DeepSeek-V4.1-Flash 将 40 层骨干一刀切为对称而又非对称的两段：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>40-LAYER CAUSAL ENCODER-DECODER (CED) DATAFLOW</span><span>Prefill 激活 ~8B vs Decode 激活 ~16B</span></div>
+  <div class="arch-zone info">
+    <div class="arch-zone-label"><span>上半段：20 层 Causal Encoder（因果编码器 · Layers 01–20）</span><small>仅在吃进输入 Token 时运行 · 激活 ~8B/tok</small></div>
+    <div class="arch-grid two">
+      <div class="arch-box">
+        <strong>严格因果掩码（Causal Masking）</strong>
+        <span>不同于传统 T5/BERT 的双向 Encoder（一加新字整段都要重算！），CED 的 Encoder 保留了<strong>单向因果掩码</strong>——这意味着多轮对话追加新内容时，历史前缀的隐藏状态完全不变，<strong>100% 兼容 Prefix Caching！</strong></span>
+      </div>
+      <div class="arch-box">
+        <strong>轻量激活提取特征</strong>
+        <span>专职消化海量文本与视觉 Patch 输入，每 Token 仅激活约 8B 参数，把百万字长文的 Prefill 算力开销直接削减近半。</span>
+      </div>
+    </div>
+  </div>
+  <div class="arch-connector">↓ Encoder 顶层隐藏状态直接投影生成全局共享 KV 表示（无需 20 层 Decoder 从零重算历史！） ↓</div>
+  <div class="arch-zone highlight">
+    <div class="arch-zone-label"><span>下半段：20 层 Autoregressive Decoder（自回归解码器 · Layers 21–40）</span><small>逐 Token 生成输出 · 激活 ~16B/tok</small></div>
+    <div class="arch-grid two">
+      <div class="arch-box">
+        <strong>直接消费投影 KV</strong>
+        <span>Decoder 的全局上下文 KV 直接从 Encoder 最终输出投影而来，省去了在重型解码层上对整段超长 Prompt 逐层重复提取特征的冗余成本。</span>
+      </div>
+      <div class="arch-box">
+        <strong>算力集中于输出质量</strong>
+        <span>在决定推理深度与代码质量的生成阶段，单步激活翻倍至 ~16B 参数，实现“看书飞快省力、下笔深思熟虑”。</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2>2. 从 CSA + HCA 到 CSA2：百万上下文注意力的演进</h2>
+<p>即便有了 CED，如果直接对 1,000,000 个历史 Token 做稠密注意力，计算量仍是 <code>O(N²)</code>，KV 显存依然太大。我们对比 V4-Flash 与 V4.1-Flash 两步走是怎么解决的：</p>
+<ul>
+  <li><strong>V4-Flash 的第一代方案（CSA + HCA 混合注意力）</strong>：
+    <ul>
+      <li><strong>CSA（Compressed Sparse Attention，压缩稀疏注意力）</strong>：将相邻局部小块（如每 4 个 Token）加权聚合成一个代表节点，并通过轻量级<strong>稀疏索引器（Sparse Indexer）</strong>快速打分，让当前 Query 只对最相关的 Top-K 个中近程块做精确注意力。</li>
+      <li><strong>HCA（Heavily Compressed Attention，重度压缩注意力）</strong>：以更大粒度（如每 128 个 Token 压成 1 个摘要向量）保留整篇百万字文档的宏观全局脉络，防止“只见树木不见森林”。</li>
+    </ul>
+  </li>
+  <li><strong>V4.1-Flash 的进化方案（CSA2：跨层静态三模式协同）</strong>：V4.1-Flash 发现“每一层都各自存一套 KV、各自跑一遍全局稀疏检索”依然极其浪费 HBM，于是把注意力层划分为三种静态协同角色：</li>
+</ul>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>CSA2 THREE STATIC LAYER MODES &amp; KV SHARING</span><span>跨层共享主 KV + 分层复用稀疏 Top-K 索引</span></div>
+  <div class="pipeline">
+    <div>
+      <b>Mode 1 · Full 层</b>
+      <small>构建基准主 KV 池与初始候选索引池，确立全局视野</small>
+    </div>
+    <i>→</i>
+    <div>
+      <b>Mode 2 · Reindex 层</b>
+      <small><strong>共享主 KV 不另存</strong>；仅在 Full 层筛出的候选子集内重新精筛 Top-K（复杂度与总长解耦！）</small>
+    </div>
+    <i>→</i>
+    <div class="pipeline-final">
+      <b>Mode 3 · Reuse 层</b>
+      <small><strong>既共享主 KV，又直接复用上游算好的 Top-K 稀疏索引</strong>，零索引开销直接做注意力聚合</small>
+    </div>
+  </div>
+</div>
+
+<h2>3. 算一笔硬账：<code>~890 Bytes / Token</code> 是怎么压出来的？</h2>
+<p>除了跨层 KV 共享，V4.1-Flash 还叠加了两项存储级杀手锏：</p>
+<ol>
+  <li><strong>E2M1 FP4 主 KV 量化（带分组 Scale）</strong>：通过量化感知训练（QAT），把主 KV 矩阵直接用 4-bit 浮点（<code>E2M1</code>，1 符号位 + 2 指数位 + 1 尾数位）存储，每 16 个通道共享 1 个 <code>E4M3</code>（8-bit）缩放因子。平均每个元素仅占 <code>4 + 8/16 = 4.5 bits</code>，比 BF16（16 bits）直接缩小约 <strong>3.55 倍</strong>！</li>
+  <li><strong>SWA Bounded Replay（滑动窗口有界重放）</strong>：局部滑动窗口注意力（Sliding Window Attention）负责紧邻上文的高精度细节。传统做法要把窗口状态也持久化进缓存；V4.1-Flash 改为<strong>不持久化完整局部 SWA 状态，恢复会话时仅动态重放最近 <code>n_win</code> 个邻近 Token</strong>，彻底免去了庞大的辅助状态落盘负担。</li>
+</ol>
+<p>三招叠加（<strong>CED 减层 + CSA2 跨层共享主 KV + FP4 量化</strong>），最终将单 Token 全局 KV 显存定格在约 <strong>890 Bytes</strong>！</p>
+
+<h2>4. 交互实验：百万上下文下四代注意力机制 KV 显存硬核对比</h2>
+<div class="lab" id="kv-compare-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · 1M CONTEXT KV FOOTPRINT</span><b>标准 MHA vs GQA vs MLA vs DeepSeek CSA2+FP4</b></div>
+  <p style="margin-top:0;font-size:14px;">拖动或输入上下文长度与并发数，直观感受为什么传统架构在 1M 上下文面前寸步难行，而 CSA2 轻松装进单机显存。</p>
+  <div class="lab-grid-inputs">
+    <label>单请求上下文长度（Tokens）
+      <select id="kvc-len">
+        <option value="8192">8K（常规短对话）</option>
+        <option value="131072">128K（中大型代码库 / 合同）</option>
+        <option value="524288">512K（多轮深度调研轨迹）</option>
+        <option value="1000000" selected>1,000,000（原生 1M 满载窗口）</option>
+      </select>
+    </label>
+    <label>同时在线并发请求数（Batch Size）
+      <input id="kvc-batch" type="number" min="1" max="128" value="8">
+    </label>
+  </div>
+  <div class="lab-metrics">
+    <div class="lab-metric"><small>70B GQA (BF16, ~320 KB/tok)</small><strong id="kvc-gqa">—</strong></div>
+    <div class="lab-metric"><small>DeepSeek-V3 MLA (BF16, ~70 KB/tok)</small><strong id="kvc-mla">—</strong></div>
+    <div class="lab-metric"><small>V4.1-Flash CSA2+FP4 (~0.89 KB/tok)</small><strong id="kvc-csa2">—</strong></div>
+  </div>
+  <pre id="kvc-out"></pre>
+</div>
+
+<h2>5. 检查点</h2>
+<div class="checkpoint"><p>1. 为什么 CED 架构里的 Encoder 必须使用“因果掩码（Causal Mask）”而不是像 BERT/T5 那样的双向注意力？</p><details><summary>展开参考答案</summary><p>如果使用双向注意力，第 100 个 Token 的编码结果会依赖第 1000 个 Token。一旦在多轮 Agent 对话末尾新追加 50 个 Token，整段前文所有 Token 的 Encoder 表示都会改变，Prefix Caching 完全失效，每轮都必须重算全部历史。采用因果掩码后，前缀编码严格只依赖左侧历史，完美支持增量追加与前缀缓存复用。</p></details></div>
+<div class="checkpoint"><p>2. CSA2 中的 Reindex 层是如何避免稀疏检索器本身随 1M 上下文变慢的？</p><details><summary>展开参考答案</summary><p>Reindex 层不再扫描全部 1M 历史条目，而是把候选池严格限制在上游 Full 层已经筛选出的粗粒度候选集合之内，使深层稀疏重排的复杂度与完整序列总长度解耦。</p></details></div>
+
+      <div class="lesson-footer"><a href="00-evolution-and-positioning.html">← 00 · 上一章</a><a class="next" href="02-moe-engram-mhc-dspark.html">下一章：02 · 核心架构深潜（下） →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function fmtGB(bytes) {
+    const gb = bytes / (1024 ** 3);
+    return gb >= 1000 ? (gb / 1024).toFixed(2) + ' TB' : gb.toFixed(2) + ' GB';
+  }
+  function run() {
+    const len = parseInt($('kvc-len').value, 10) || 1000000;
+    const batch = Math.max(1, parseInt($('kvc-batch').value, 10) || 8);
+    const totalTokens = len * batch;
+
+    // Representative bytes/token: 70B GQA BF16 (~320 KB), DeepSeek-V3 MLA BF16 (~70 KB), V4.1-Flash CSA2+FP4 (~890 B)
+    const gqaBytes = totalTokens * 327680;
+    const mlaBytes = totalTokens * 70272;
+    const csa2Bytes = totalTokens * 890;
+
+    $('kvc-gqa').textContent = fmtGB(gqaBytes);
+    $('kvc-mla').textContent = fmtGB(mlaBytes);
+    $('kvc-csa2').textContent = fmtGB(csa2Bytes);
+
+    const ratioGqa = Math.round(gqaBytes / csa2Bytes);
+    const ratioMla = Math.round(mlaBytes / csa2Bytes);
+    $('kvc-out').textContent =
+      `场景：单请求 ${(len / 1000).toFixed(0)}K Tokens × ${batch} 并发 = ${(totalTokens / 1e6).toFixed(2)}M 活跃缓存 Tokens\n` +
+      `• 传统 70B GQA (BF16) 需 ${fmtGB(gqaBytes)} 显存 —— 仅 KV Cache 就足以挤爆多台 8×80G 服务器！\n` +
+      `• DeepSeek-V3 MLA (BF16) 压至 ${fmtGB(mlaBytes)} —— 大幅改善，但在百万级并发下依然吃紧。\n` +
+      `• DeepSeek-V4.1-Flash (CSA2 + FP4) 仅需 ${fmtGB(csa2Bytes)}（比 GQA 省约 ${ratioGqa}×，比 MLA 省约 ${ratioMla}×）！`;
+  }
+  ['kvc-len', 'kvc-batch'].forEach(id => $(id).addEventListener('input', run));
+  run();
+})();
+</script>
+</body>
+</html>

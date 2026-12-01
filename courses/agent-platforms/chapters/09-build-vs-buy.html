@@ -27,6 +27,33 @@
 <tr><td><strong>路线 C：全自研专属平台</strong></td><td>自研 Harness 内核 + 自建沙箱池 + 独立观测/网关</td><td>慢（数月起）</td><td>仅在 AI Agent 本身就是你的核心商业壁垒产品时值得投入</td></tr>
 </tbody></table>
 
+
+<!-- AP09-BLUEPRINT -->
+<h2>1.5 最推荐的企业混合落地架构图（平台管底座 + 代码写核心 Agent）</h2>
+<p>在真实工程实践里，“全用低代码”和“全套从头造轮子”都不是最优解。下图展示了既不重造后台轮子、又不被画布锁死核心上限的<strong>双轨混合架构</strong>：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>HYBRID ENTERPRISE AGENT ARCHITECTURE</span><span>80% 常规场景走可视化平台 · 20% 高壁垒场景走代码级 Agent 服务</span></div>
+  <div class="arch-zone">
+    <div class="arch-zone-label"><span>共享企业级底座（直接复用成熟开源/网关组件，不重复造轮子）</span></div>
+    <div class="arch-grid three">
+      <div class="arch-box"><strong>统一身份与门户</strong><span>SSO / RBAC / 统一对话入口与 IM 机器人接入</span></div>
+      <div class="arch-box"><strong>统一 MaaS 模型网关</strong><span>收口 DeepSeek Flash 自建集群与商业 API、配额与缓存路由</span></div>
+      <div class="arch-box"><strong>共享知识与观测台</strong><span>企业级 RAG 服务（WeKnora 等）+ OpenTelemetry/Langfuse 追踪</span></div>
+    </div>
+  </div>
+  <div class="arch-connector">↑ 两轨编排共享同一套认证、模型网关、MCP 工具总线与观测底座 ↑</div>
+  <div class="arch-grid two">
+    <div class="arch-zone info">
+      <div class="arch-zone-label"><span>快车道 · 可视化平台（Dify / Coze Studio）</span></div>
+      <div class="arch-box"><strong>承接 80% 部门级敏捷需求</strong><span>行政/HR 制度问答、销售日报汇总、标准工单分流——业务方自助拖拽，当天上线。</span></div>
+    </div>
+    <div class="arch-zone highlight">
+      <div class="arch-zone-label"><span>深水区 · 代码级自研 Agent（DSH / LangGraph）</span></div>
+      <div class="arch-box"><strong>承接 20% 核心生产壁垒</strong><span>研发编码助手、复杂金融风控、百万字深度研究——Git 管理、跑严格单测，以标准 API/A2A 挂回统一门户。</span></div>
+    </div>
+  </div>
+</div>
 <h2>2. 交互实验：智能体平台选型决策器</h2>
 <div class="lab" id="buy-lab">
   <div class="lab-head"><span>INTERACTIVE LAB · BUILD VS BUY ADVISOR</span><b>结合团队背景与场景生成平台架构建议</b></div>

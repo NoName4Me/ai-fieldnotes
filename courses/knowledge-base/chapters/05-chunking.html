@@ -18,6 +18,21 @@
 <h2>4. 去重和规范化</h2><p>处理重复页眉、页脚、导航、模板声明、重复上传和近重复版本。精确去重可用哈希；近重复可用 SimHash/MinHash 等方法。但不要把相似内容误合并：不同版本、不同租户、不同有效日期的制度可能必须保留。</p>
 <h2>5. 切分实验</h2><div class="decision-grid"><div><b>方案 A：每 500 tokens 切一次</b><p>平均长度稳定，但条款边界可能被切断。</p></div><div><b>方案 B：按标题/条款树切分</b><p>更易完整返回条款，但超长条款需要再递归拆分。</p></div></div><div class="inline-note">对制度文档通常以结构切分为主，超长节点递归拆分，同时保留条款 ID、父级标题与页码。必须用评估集验证。</div>
 
+
+<!-- KB05-BP -->
+<div class="arch-blueprint">
+  <div class="arch-title"><span>PARENT-CHILD &amp; CONTEXTUAL CHUNKING ARCHITECTURE</span><span>兼顾“小块精准向量命中”与“大块完整语境喂给模型”</span></div>
+  <div class="arch-grid two">
+    <div class="arch-zone info">
+      <div class="arch-zone-label"><span>写入期：两级关联存储</span></div>
+      <div class="arch-box"><strong>Child Chunks（150–300 tok · 进向量索引）</strong><span>拼接父标题路径 <code>[差旅制度 &gt; 住宿标准]</code> 后计算 Embedding，语义聚焦不发散。</span></div>
+    </div>
+    <div class="arch-zone highlight">
+      <div class="arch-zone-label"><span>查询期：向上回表去重组装</span></div>
+      <div class="arch-box"><strong>Parent Section（800–2000 tok · 进对象/关系库）</strong><span>多个 Child 命中同一节时按 <code>parent_id</code> 合并去重，把完整条款（含例外说明）一次性交给 LLM。</span></div>
+    </div>
+  </div>
+</div>
 <h2>6. 交互实验：切分策略与 Overlap 实时预览</h2>
 <div class="lab" id="chunk-lab">
   <div class="lab-head"><span>INTERACTIVE LAB · CHUNKING PREVIEW</span><b>切分粒度、边界断裂与重叠率对比</b></div>

@@ -7,6 +7,22 @@
 <h2>Context Injection 防护</h2>
 <p>将外部网页、文件、工具输出和检索片段标注为不可信数据；不允许这些内容改变系统策略。工具输出需要大小限制、结构化边界和必要的引用来源。评估上下文污染时应覆盖间接 Prompt Injection。</p>
 <p><strong>实践题：</strong> 给一个 32k context 的任务分配预算，设计历史裁剪、RAG 召回、摘要保留和输出预留，并解释不同优先级发生冲突时的策略。</p>
+
+<!-- DSH16-BP -->
+<div class="arch-blueprint">
+  <div class="arch-title"><span>CONTEXT WINDOW PRIORITY &amp; CACHE-SAFE LAYOUT</span><span>前缀稳定保缓存 · 超限按优先级优雅降级而非硬截断报错</span></div>
+  <div class="pipeline">
+    <div><b>P100 · System 约束</b><small>Required · 永不裁剪 · 锁定前缀头</small></div>
+    <i>→</i>
+    <div><b>P95 · 稳定 Tool Schemas</b><small>固定字典序排列保缓存</small></div>
+    <i>→</i>
+    <div><b>P75 · 精选检索证据</b><small>按相关性截断并去重</small></div>
+    <i>→</i>
+    <div><b>P60 · 近期历史 + 摘要</b><small>旧轮次触发 Compaction</small></div>
+    <i>→</i>
+    <div class="pipeline-final"><b>Output Reserve</b><small>强制预留生成与思考预算</small></div>
+  </div>
+</div>
 <h2>对照实现与交互实验：Token Budget 分配与裁剪模拟器</h2>
 <p>对照 <code>courses/dsh/labs/mini-harness/src/context-budget.ts</code> 的 <code>allocateContext()</code> 逻辑（<code>required</code> 优先、按 <code>priority</code> 降序装入，同时保留原展示顺序并记录 <code>omitted</code> 清单）：</p>
 <div class="lab" id="ctx-lab">

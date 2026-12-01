@@ -33,6 +33,18 @@ toolSpan.end("ok", { latency_ms: 142 });</code></pre></div>
   <div><section><b>无副作用回放复现并沉淀回归用例</b><p>在录制环境中 100% 复现后，将案例固化进第 15 章评测回归集。</p></section></div>
 </div>
 
+
+<!-- DSH14-BP -->
+<div class="arch-blueprint">
+  <div class="arch-title"><span>CAUSAL AGENT TRACE HIERARCHY</span><span>跨异步流、并行工具与人工审批的父子 Span 结构</span></div>
+  <div class="arch-zone">
+    <div class="arch-zone-label"><span>Root Trace · <code>agent.turn (turn_id=t_09, session_id=s_42)</code></span></div>
+    <div class="arch-grid two">
+      <div class="arch-box"><strong>Span 1 · <code>step.1</code></strong><span>├─ <code>llm.stream</code> (TTFT=380ms, cache_hit=91%)<br>├─ <code>tool.read_file</code> (18ms, ok)<br>└─ <code>tool.exec_bash</code> → 子 Span <code>approval.wait</code> (14.2s) + <code>sandbox.run</code> (210ms)</span></div>
+      <div class="arch-box"><strong>Span 2 · <code>step.2</code></strong><span>├─ <code>prompt.admission</code> (增量追加 tool_result)<br>└─ <code>llm.stream</code> (finish=stop, out_tok=240)</span></div>
+    </div>
+  </div>
+</div>
 <h2>5. 实践验收</h2>
 <div class="checkpoint"><p>为包含 2 次模型请求、3 个工具调用（其中 1 个需人工审批且第 1 次超时）的任务，画出完整 Trace / Span 树并列出每个 Span 必须携带的字段。</p><details><summary>展开参考要点</summary><p>根 Span 为 <code>turn</code>（含 <code>trace_id/session_id/turn_id</code>）；下挂 <code>step-1</code>（含 <code>llm.request-1</code>、<code>tool-1</code>、<code>tool-2</code> 及其子 Span <code>approval.wait</code> 与 <code>tool.attempt-1[timeout]</code>、<code>tool.attempt-2[ok]</code>、<code>tool-3</code>）与 <code>step-2</code>（含 <code>llm.request-2</code>）。审批等待时间与工具执行时间分拆记录。</p></details></div>
 <div class="source-note">完整总纲与实践题见 <a href="../../../reader.html?doc=courses/dsh/engineering-next.md">DSH 工程化进阶总纲（11–15） →</a></div>

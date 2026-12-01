@@ -20,4 +20,19 @@ vector:
   ef_construction: 200
 lexical:
   analyzer: chinese-seg-v2</code></pre></div>
-<h2>检查点</h2><div class="checkpoint"><p>线上要把 embedding 模型从 A 换成 B。为什么不建议逐条覆盖原向量？</p><details><summary>参考答案</summary><p>不同模型的向量空间不兼容；新旧向量混存会让距离失去意义。应使用新 generation 双轨构建，完成验证后原子切换，保留回滚窗口并清理旧索引。</p></details></div><div class="lesson-footer"><a href="05-chunking.html">← 05 · 切分与表示</a><a class="next" href="07-vector-db.html">下一章：07 · 向量数据库 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+<h2>检查点</h2><div class="checkpoint"><p>线上要把 embedding 模型从 A 换成 B。为什么不建议逐条覆盖原向量？</p><details><summary>参考答案</summary><p>不同模型的向量空间不兼容；新旧向量混存会让距离失去意义。应使用新 generation 双轨构建，完成验证后原子切换，保留回滚窗口并清理旧索引。</p></details></div>
+<!-- KB06-BP -->
+<h2>6. 多路索引并行构建与版本切换（Blue-Green Index Generation）</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>DUAL-PATH INDEXING &amp; ZERO-DOWNTIME ALIAS SWAP</span><span>更换 Embedding 模型时如何做到线上检索零中断</span></div>
+  <div class="pipeline">
+    <div><b>Normalized Chunks</b><small>携带 <code>doc_version</code> 与 ACL 元数据</small></div>
+    <i>→</i>
+    <div><b>Dense + Sparse 编码</b><small>批量 GPU Embedding + 分词/SPLADE 稀疏权重</small></div>
+    <i>→</i>
+    <div><b>写入影子索引 <code>kb_v2</code></b><small>后台全量回填 + 增量双写追平队列</small></div>
+    <i>→</i>
+    <div class="pipeline-final"><b>原子切换 Alias 指针</b><small>离线评估达标后 1ms 将读流量从 <code>kb_v1</code> 切向 <code>kb_v2</code></small></div>
+  </div>
+</div>
+<div class="lesson-footer"><a href="05-chunking.html">← 05 · 切分与表示</a><a class="next" href="07-vector-db.html">下一章：07 · 向量数据库 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>

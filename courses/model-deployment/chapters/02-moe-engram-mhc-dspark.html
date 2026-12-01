@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="理解“推理计算与事实记忆解耦”、流形约束超连接（Mega-mHC）与原生半自回归投机解码（DSpark）。">
+  <title>02 · 核心架构深潜（下）：稀疏 MoE、196B Engram 记忆、mHC 与 DSpark · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="hide-mobile">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="active">DeepSeek Flash</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← DeepSeek Flash 总览</a><div class="nav-group-label">模型原理深度剖析</div><a href="00-evolution-and-positioning.html">00 · 为什么需要 Flash 与演进</a><a href="01-ced-and-csa2.html">01 · CED 结构与 CSA2 压缩</a><a class="selected" href="02-moe-engram-mhc-dspark.html">02 · MoE、Engram 与 DSpark</a><div class="nav-group-label">硬件拓扑与并行规划</div><a href="03-hardware-and-topology.html">03 · 硬件规划与并行切分</a><div class="nav-group-label">生产部署与量化实战</div><a href="04-production-deploy-vllm-sglang.html">04 · 生产部署架构与逐参拆解</a><a href="05-quantization-and-local.html">05 · FP8 / NVFP4 与本地卸载</a><div class="nav-group-label">应用接入与排障调优</div><a href="06-agent-long-context-practice.html">06 · 多模态、1M 上下文与排障</a><div class="nav-group-label">生态选型对比</div><a href="07-open-models-landscape.html">07 · 对比 Qwen / GLM 与选型</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 02 <span>模型原理深度剖析 · 约 40 分钟 · 机制图解</span></div>
+      <h1>核心架构深潜（下）：稀疏 MoE、196B Engram 记忆、mHC 与 DSpark</h1>
+      
+<p class="lead">解决了长文输入与 KV 显存后，还剩三个棘手问题：<strong>如何在不增加每步计算量的前提下塞入海量世界知识？如何让稀疏信号在 40 层网络里稳定传递且不挤爆显存带宽？如何在单请求 Decode 阶段突破内存带宽墙？</strong>答案正是 <strong>MoE + Engram</strong>、<strong>Mega-mHC</strong> 与 <strong>DSpark</strong>。</p>
+
+<h2>1. 计算与记忆解耦：细粒度 MoE + 196B Engram 条件记忆模块</h2>
+<p>在普通 Transformer 里，前馈网络（FFN）同时干着两件性质完全不同的活：一是<strong>动态逻辑组合与推理变换</strong>（需要密集的矩阵乘法算力），二是<strong>死记硬背海量长尾事实、固定搭配、API 签名与多语言词组</strong>（本质是键值查找）。把这两件事全塞进 FFN，逼着我们用极其昂贵的 GPU Tensor Core 去模拟一张静态字典。</p>
+<p>DeepSeek-V4.1-Flash 将这两项职责在物理结构上彻底分家：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>COMPUTE vs MEMORY DECOUPLING</span><span>552B MoE 推理骨干 + 196B Engram 稀疏查找表</span></div>
+  <div class="arch-grid two">
+    <div class="arch-zone highlight">
+      <div class="arch-zone-label"><span>路径 A · 细粒度 MoE 专家层（负责动态推理）</span><small>驻留 GPU HBM · 高算力利用率</small></div>
+      <div class="arch-box">
+        <strong>共享专家 + Top-K 路由专家</strong>
+        <span>延续 DeepSeekMoE 传统：少数常驻<strong>共享专家（Shared Experts）</strong>捕获通用语法与共性逻辑；海量细粒度<strong>路由专家（Routed Experts）</strong>按 Token 动态激活，通过无辅助损失（Auxiliary-loss-free）动态偏置维持专家负载均衡。</span>
+      </div>
+    </div>
+    <div class="arch-zone info">
+      <div class="arch-zone-label"><span>路径 B · 196B Engram 条件记忆模块（负责静态事实）</span><small>近零 FLOPs · 可卸载至主机 DDR5 RAM</small></div>
+      <div class="arch-box">
+        <strong>多头哈希 + Token N-gram 查表</strong>
+        <span>基于当前局部 Token 模式通过<strong>多头哈希（Multi-head Hashing）</strong>直接索引超大规模嵌入表（训练期经动量更新与 Sinkhorn 均衡防止哈希桶倾斜）。<strong>查表几乎不消耗矩阵算力，且访问极其稀疏！</strong></span>
+      </div>
+    </div>
+  </div>
+  <div class="arch-bus">工程红利：部署在 8×H200 服务器时，可将上百 GB 的 Engram 查找表卸载至主机 DDR5 内存，经 PCIe Gen5 按需拉取命中行，释放宝贵 HBM！</div>
+</div>
+
+<h2>2. 流形约束超连接（mHC）与 Single-Pass Mega-mHC 算子</h2>
+<p>标准 Transformer 只有一条单通道残差流 <code>x_{l+1} = x_l + F_l(x_l)</code>。当层数加深且引入高度稀疏的 CSA2 与 MoE 后，单通道残差容易出现表征瓶颈或层间信号震荡。</p>
+<ul>
+  <li><strong>Hyper-Connections（超连接）的思想</strong>：把单条残差流扩展为多条并行的残差通道，允许不同层动态学习跨通道的混合权重矩阵，极大丰富深层特征表达能力。</li>
+  <li><strong>为什么要加“流形约束（Manifold-Constrained, mHC）”</strong>：无约束的残差混合矩阵在几十层连乘后极易发生特征范数发散或坍缩。<strong>mHC</strong> 对混合权重施加严格的数学流形约束（如保持能量/正交性边界），让深层稀疏网络在 FP8/FP4 低精度下依然极其稳定。</li>
+  <li><strong>硬件级优化 Mega-mHC</strong>：朴素实现多通道残差混合会启动多个碎小的读写 Kernel，白白烧掉 HBM 带宽。V4.1-Flash 将残差读取、流形混合与归一化融合为单遍执行的 <strong>Single-Pass Mega-mHC Kernel</strong>，把激活张量的显存读写流量直接砍半。</li>
+</ul>
+
+<h2>3. DSpark：原生半自回归投机解码（Speculative Decoding）</h2>
+<p>回顾我们在 <a href="../../../foundations/hardware-computing.html">01 · 硬件基础</a> 学过的 Roofline 定律：Decode 阶段一次只生成 1 个 Token 时，哪怕只激活 16B 参数，GPU 算力单元大部分时间也在空等显存把这 16B 权重读进来。</p>
+<p>早期模型要么额外挂一个独立小草稿模型（部署繁琐、词表与分布难对齐），要么手工拼接简单的单步 MTP 头。DeepSeek-V4 / V4.1-Flash 内置了第一公民级的 <strong>DSpark 半自回归投机解码模块</strong>：</p>
+
+<div class="diagram-card">
+  <div class="diagram-title">DSPARK SEMI-AUTOREGRESSIVE SPECULATIVE LOOP</div>
+  <div class="pipeline">
+    <div><b>1 · Draft 批量起草</b><small>轻量级半自回归头一次并行预测未来 K 个候选 Token</small></div>
+    <i>→</i>
+    <div><b>2 · Parallel Verify</b><small>16B 主解码器用<strong>单次前向传播</strong>同时验证这 K 个候选（把算术强度瞬间拉高 K 倍！）</small></div>
+    <i>→</i>
+    <div class="pipeline-final"><b>3 · Accept &amp; Advance</b><small>精确接受所有与目标分布一致的前缀 Token + 修正首个分歧词，数学输出分布零损！</small></div>
+  </div>
+  <p class="diagram-foot">在代码生成、JSON 工具参数与技术文档等高确定性场景中，DSpark 接受率极高，单流吐字速度（TPOT）可提升 1.8×–2.8×。</p>
+</div>
+
+<h2>4. 五大组件全景协同总结表</h2>
+<table class="data-table"><thead><tr><th>组件名称</th><th>作用阶段</th><th>解决的核心瓶颈</th><th>部署时需要你关注的开关</th></tr></thead><tbody>
+<tr><td><strong>40L CED</strong></td><td>Prefill → Decode</td><td>砍半长输入计算量，把容量留给生成</td><td>模型原生内置（注意使用新版 vLLM/SGLang 识别架构）</td></tr>
+<tr><td><strong>CSA2 + FP4 KV</strong></td><td>全链路显存</td><td>把 KV 压至 ~890 B/tok，支撑 1M 窗口并发</td><td><code>--kv-cache-dtype</code> 与分层缓存 <code>HiCache</code></td></tr>
+<tr><td><strong>MoE + 196B Engram</strong></td><td>前向特征变换</td><td>解耦推理算力与静态事实记忆容量</td><td><code>--enable-ep</code>、<code>--moe-runner-backend</code>、RAM Offload</td></tr>
+<tr><td><strong>Single-Pass Mega-mHC</strong></td><td>层间残差传递</td><td>稳定稀疏深层训练/推理，减半激活带宽</td><td>融合 Triton/CUDA Kernel 自动启用</td></tr>
+<tr><td><strong>DSpark</strong></td><td>Decode 吐字</td><td>一次前向验证多词，打破显存带宽墙</td><td><code>--speculative-algorithm DSPARK</code>（SGLang）/ <code>method:dspark</code>（vLLM）</td></tr>
+</tbody></table>
+
+<h2>5. 检查点</h2>
+<div class="checkpoint"><p>1. 为什么 196B 的 Engram 模块适合卸载到主机 DDR5 内存，而 16B 激活的主干注意力/核心专家权重不适合放到主机内存？</p><details><summary>展开参考答案</summary><p>主干注意力与高频专家在每一步都必须对完整权重矩阵做密集乘加，一旦放到主机内存（带宽仅 ~300 GB/s，且隔着 PCIe），每吐一个字都要通过 PCIe 搬运数十 GB，速度会暴跌十倍以上；而 Engram 是基于 Token 哈希的稀疏查表，每个 Token 只需按索引拉取极少数几个向量行（KB 级数据量），PCIe 传输开销微乎其微，却能省下上百 GB 昂贵的 GPU HBM。</p></details></div>
+<div class="checkpoint"><p>2. 为什么投机解码（DSpark）在写代码和输出 JSON 工具调用时加速比特别明显，而在高温度写散文诗歌时加速比会下降？</p><details><summary>展开参考答案</summary><p>代码语法关键字、缩进、变量名和 JSON Schema 字段具有极强的局部确定性，轻量起草头猜中后续 3–5 个 Token 的概率（Acceptance Rate）非常高；而高温度创意写作每一步存在大量等概率分支，草稿更容易在验证阶段被推翻回退。</p></details></div>
+
+      <div class="lesson-footer"><a href="01-ced-and-csa2.html">← 01 · 上一章</a><a class="next" href="03-hardware-and-topology.html">下一章：03 · 硬件规划与并行切分 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  
+</body>
+</html>

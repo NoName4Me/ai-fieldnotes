@@ -6,6 +6,21 @@
 <h2>Compaction 与 Memory</h2>
 <p>压缩会改变未来模型可见信息。记录摘要覆盖区间、生成版本和来源；重要事实最好有结构化保留规则。长期记忆需要来源、时间、置信度、作用域和更新策略。模型猜测不能直接写成用户事实；每句话都保存会引入噪声、隐私和检索成本。</p>
 <p>建议的记忆生命周期：Extract → Validate（去重、冲突、来源）→ Store → Retrieve（任务相关性）→ Update（过期、纠正、遗忘）。</p>
+
+<!-- DSH12-BP -->
+<div class="arch-blueprint">
+  <div class="arch-title"><span>EVENT SOURCING &amp; MULTI-PROJECTION ARCHITECTURE</span><span>单一不可变事实源派生多视图 · 压缩绝不篡改原始审计日志</span></div>
+  <div class="arch-zone highlight">
+    <div class="arch-zone-label"><span>Append-Only Session Event Log（唯一持久事实源）</span></div>
+    <div class="arch-box"><code>seq=1 system/msg</code> → <code>seq=2 user/msg</code> → <code>seq=3 assistant/tool_call</code> → <code>seq=4 tool/result</code> → <code>seq=5 compaction/summary(replaces 2..4)</code></div>
+  </div>
+  <div class="arch-connector">↓ 按不同消费目的独立投影（Pure Functions） ↓</div>
+  <div class="arch-grid three">
+    <div class="arch-box"><strong>Model History Projection</strong><span>读取最新系统头 + 摘要替换点之后的保留尾序列，控制窗口长度</span></div>
+    <div class="arch-box"><strong>UI Timeline Projection</strong><span>完整渲染折叠的工具卡片、流式耗时与历史原文供人类回溯</span></div>
+    <div class="arch-box"><strong>Billing &amp; Audit Projection</strong><span>汇总所有尝试（含重试与被压缩轮次）的真实 Token 与审批记录</span></div>
+  </div>
+</div>
 <h2>对照可运行实现：事件日志与模型历史投影</h2>
 <p>在 <code>courses/dsh/labs/mini-harness/src/session.ts</code> 中，<code>append()</code> 只负责单调递增序列号写入不可变事件，<code>messages()</code> 则按需投影成模型可见消息数组：</p>
 <div class="code-card"><div class="code-head"><span>MINI HARNESS · src/session.ts</span><button data-copy="mh12-code">复制</button></div><pre><code id="mh12-code" class="language-typescript">async messages(sessionId: string): Promise&lt;readonly ChatMessage[]&gt; {

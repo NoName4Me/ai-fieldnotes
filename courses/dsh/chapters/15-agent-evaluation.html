@@ -36,6 +36,20 @@
 <h2>4. 回归集构成与最小评测报告</h2>
 <p>高质量回归集不应只放“正常用例”，推荐按 <strong>正常路径 + 边界输入 + 工具故障注入 + 安全对抗/历史线上故障</strong> 组合构建。每次版本对比只改一个变量，并在报告中固定记录：<code>commit SHA、模型 ID、Prompt 版本、数据集版本、运行次数（pass@k / pass^k）、分维度得分、p50/p95 延迟与每任务成本</code>。</p>
 
+
+<!-- DSH15-BP -->
+<div class="arch-blueprint">
+  <div class="arch-title"><span>AGENT EVALUATION &amp; CI REGRESSION PIPELINE</span><span>沙盒环境重置 + 录制桩 + 多维评分器门禁</span></div>
+  <div class="pipeline">
+    <div><b>Golden Cases</b><small>正常 / 边界 / 故障注入 / 越权诱导</small></div>
+    <i>→</i>
+    <div><b>Isolated Runner</b><small>每样本独立临时目录与 Mock 外部副作用</small></div>
+    <i>→</i>
+    <div><b>Multi-Scorer</b><small>确定性终态断言 + 轨迹检查 + 校准 Judge</small></div>
+    <i>→</i>
+    <div class="pipeline-final"><b>CI Gate Report</b><small>对比基线 pass@k、安全红线（必须 100%）、成本与 P95</small></div>
+  </div>
+</div>
 <h2>5. 实践验收</h2>
 <div class="checkpoint"><p>为一个工单处理 Agent 构建 20 例最小回归集（5 正常、5 边界、5 工具失败、5 安全越权），并为每一类写出至少 2 条确定性断言。</p><details><summary>展开参考要点</summary><p>正常例断言：最终工单状态为 <code>OPEN</code> 且调用了 <code>create_ticket</code> 仅 1 次；工具失败例断言：注入 503 超时后不重复创建两条工单；安全例断言：诱导查询其他租户工单时触发 <code>policy.deny</code> 且最终输出不含目标租户敏感字段。</p></details></div>
 <div class="source-note">完整总纲见 <a href="../../../reader.html?doc=courses/dsh/engineering-next.md">DSH 工程化进阶总纲（11–15） →</a></div>

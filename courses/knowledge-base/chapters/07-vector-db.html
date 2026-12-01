@@ -5,4 +5,15 @@
 <h2>3. 选型决策树</h2><div class="stage-list"><div><section><b>已有 PostgreSQL？数据规模与 QPS 不高？</b><p>先用 pgvector 做基线，降低系统复杂度。</p></section></div><div><section><b>语义检索为核心、需要专用向量能力？</b><p>评估 Qdrant / Weaviate 等专用引擎。</p></section></div><div><section><b>海量向量、高写入吞吐、分布式容量？</b><p>重点压测 Milvus 与目标部署形态。</p></section></div><div><section><b>全文搜索和向量混合是主要负载？</b><p>评估 Elasticsearch/OpenSearch 的统一搜索架构。</p></section></div></div>
 <h2>4. 不要只看 benchmark 的 QPS</h2><p>用自己的语料、过滤条件和 query 分布测 Recall@K、P95/P99 延迟、吞吐、写入可见延迟、索引构建时间、节点故障恢复、磁盘/内存占用和单位成本。压测高选择性 ACL filter 与低选择性 filter 的差异。</p>
 <div class="source-links"><a href="https://qdrant.tech/documentation/">Qdrant 官方文档 ↗</a><a href="https://milvus.io/docs">Milvus 官方文档 ↗</a><a href="https://github.com/pgvector/pgvector">pgvector 源码 ↗</a><a href="https://docs.opensearch.org/latest/">OpenSearch 文档 ↗</a></div>
-<h2>检查点</h2><div class="checkpoint"><p>为什么一个向量库在无过滤 benchmark 上非常快，不代表它适合企业多租户知识库？</p><details><summary>参考答案</summary><p>ACL/tenant filter 会改变候选空间、索引访问与查询计划。高基数过滤、过滤选择性、分区方式、payload 索引和隔离策略都可能显著影响延迟与召回，必须使用真实查询验证。</p></details></div><div class="lesson-footer"><a href="06-embedding-index.html">← 06 · Embedding 与索引</a><a class="next" href="08-advanced-retrieval.html">下一章：08 · 高级检索 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+<h2>检查点</h2><div class="checkpoint"><p>为什么一个向量库在无过滤 benchmark 上非常快，不代表它适合企业多租户知识库？</p><details><summary>参考答案</summary><p>ACL/tenant filter 会改变候选空间、索引访问与查询计划。高基数过滤、过滤选择性、分区方式、payload 索引和隔离策略都可能显著影响延迟与召回，必须使用真实查询验证。</p></details></div>
+<!-- KB07-BP -->
+<h2>5. 现代向量数据库内部存储与分片架构蓝图</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>VECTOR DATABASE INTERNAL SEGMENT ARCHITECTURE</span><span>Growing 段实时可查 + Sealed 段构建 HNSW/量化索引</span></div>
+  <div class="arch-grid three">
+    <div class="arch-box"><strong>1. WAL + Growing Segment</strong><span>新写入向量先进 WAL 与内存可变段，采用 SIMD 暴力扫描，实现<strong>写入即毫秒级可搜（Near Real-time）</strong>。</span></div>
+    <div class="arch-box"><strong>2. Sealed Immutable Segment</strong><span>段满阈值（如 50 万条）后封存，后台异步构建 <strong>HNSW / IVF-SQ8 索引 + 标量倒排位图</strong>。</span></div>
+    <div class="arch-box"><strong>3. Query Coordinator</strong><span>并行扇出查询所有相关分片的 Growing 与 Sealed 段，合并 Top-K 并剔除已打墓碑（Bitset Tombstone）的软删记录。</span></div>
+  </div>
+</div>
+<div class="lesson-footer"><a href="06-embedding-index.html">← 06 · Embedding 与索引</a><a class="next" href="08-advanced-retrieval.html">下一章：08 · 高级检索 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>

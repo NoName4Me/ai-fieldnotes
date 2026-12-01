@@ -89,7 +89,22 @@
         <pre id="vec-out"></pre>
       </div>
 
-      <h2 id="calculus">2. 微积分、反向传播与数值稳定性</h2>
+      
+<!-- FN03-BLUEPRINT -->
+<div class="arch-blueprint">
+  <div class="arch-title"><span>FULL FINE-TUNING vs LORA LOW-RANK DECOMPOSITION</span><span>用矩阵秩分解把优化器显存砍掉 90%+ 的几何直觉</span></div>
+  <div class="arch-grid two">
+    <div class="arch-zone">
+      <div class="arch-zone-label"><span>传统全参微调：直接更新稠密大矩阵 <code>W ∈ R^(4096×4096)</code></span></div>
+      <div class="arch-box"><strong>16,777,216 个可训练参数 / 单矩阵</strong><span>每个参数都需维护 FP32 主副本 + 梯度 + Adam 一阶/二阶动量（16 Bytes/param），显存瞬间爆炸。</span></div>
+    </div>
+    <div class="arch-zone highlight">
+      <div class="arch-zone-label"><span>LoRA 低秩旁路：冻结 <code>W₀</code>，仅训练 <code>ΔW = B · A (r = 16)</code></span></div>
+      <div class="arch-box"><strong>仅 131,072 个可训练参数（压缩 128×！）</strong><span>先经 <code>A (4096×16)</code> 降维到 16 维瓶颈空间，再经 <code>B (16×4096)</code> 升维加回主干；推理时更可直接合并回 <code>W₀ + BA</code> 零额外延迟！</span></div>
+    </div>
+  </div>
+</div>
+<h2 id="calculus">2. 微积分、反向传播与数值稳定性</h2>
       <p>
         反向传播（Backpropagation）本质上是把微积分的<strong>链式法则</strong>高效应用在计算图上：前向传播记录中间激活值，反向传播从 Loss 出发逐层把梯度回传给每个参数，时间复杂度与一次前向传播同量级。
       </p>

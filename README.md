@@ -40,9 +40,9 @@
 - [在线课程入口](https://noname4me.github.io/learn-ai-notebook/courses/agent-platforms/)
 - [专题目录](courses/agent-platforms/)
 
-### 04 · 开源大模型部署实战：DeepSeek Flash
+### 04 · DeepSeek Flash 原理与工程部署实战
 
-聚焦最新开源的 **DeepSeek-V4.1-Flash / V4-Flash**（稀疏 MoE + 原生 1M 上下文 + CSA2/FP4 KV 压缩），6 章实战覆盖硬件显存规划与算卡器、vLLM / SGLang 生产拉起、NVFP4 / GGUF 本地折中部署、多模态与长上下文 API 调用，以及与 Qwen、GLM 的简洁横向对比。
+先深度拆解 **DeepSeek-V4.1-Flash / V4-Flash** 的五大底层架构创新（40 层 CED 非对称编码-解码、CSA2 + FP4 ~890 B/tok 极致 KV 压缩、MoE + 196B Engram 条件记忆模块、Mega-mHC 与 DSpark 投机解码），再沿着完整部署架构图讲解算卡与并行切分（TP/EP/DP）、单机 8 卡与多机 PD 分离生产部署、vLLM/SGLang 逐参调优、NVFP4/GGUF 混合卸载、多模态与 1M 长上下文排障，以及与 Qwen、GLM 的横向对比。
 
 - [在线课程入口](https://noname4me.github.io/learn-ai-notebook/courses/model-deployment/)
 - [专题目录](courses/model-deployment/)

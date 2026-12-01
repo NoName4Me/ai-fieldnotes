@@ -4,55 +4,76 @@
   <meta charset="utf-8">
   <meta name="theme-color" content="#f8f7f4">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="开源大模型部署实战：聚焦 DeepSeek-V4.1-Flash / V4-Flash 硬件要求、vLLM/SGLang/GGUF 部署、API 与多模态使用，以及与 Qwen/GLM 简洁横向对比。">
-  <title>04 · 开源大模型部署实战（DeepSeek Flash） · AI Fieldnotes</title>
+  <meta name="description" content="DeepSeek Flash 深度剖析与工程部署实战：从 40 层 CED、CSA2 890B/tok KV 压缩、196B Engram 与 DSpark 模型原理，到单机 8 卡、多机 PD 分离、vLLM/SGLang 逐参拆解、本地混合卸载与 Qwen/GLM 对比。">
+  <title>04 · DeepSeek Flash 模型原理与部署实战 · AI Fieldnotes</title>
   <link rel="stylesheet" href="../../assets/style.css">
   <link rel="stylesheet" href="course.css">
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../index.html">工作台</a><a href="../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../courses/agent-platforms/index.html" class="hide-mobile">智能体平台</a><a href="../../courses/model-deployment/index.html" class="active">模型部署</a><a href="../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <header class="topbar"><a class="brand" href="../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../index.html">工作台</a><a href="../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../courses/agent-platforms/index.html" class="hide-mobile">智能体平台</a><a href="../../courses/model-deployment/index.html" class="active">DeepSeek Flash</a><a href="../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
   <main>
     <section class="course-hero">
       <div class="course-hero-grid">
         <div>
-          <h1>开源大模型部署<br><em>DeepSeek Flash</em>。</h1>
-          <p>聚焦最新开源的 <strong>DeepSeek-V4.1-Flash / V4-Flash</strong>：从硬件显存规划、vLLM 与 SGLang 生产部署、轻量量化折中路径，到多模态/1M 长上下文 API 使用，最后用一页简洁对比 Qwen 与 GLM 热门开源模型。</p>
+          <h1>DeepSeek Flash<br><em>原理与部署实战</em>。</h1>
+          <p>不只贴启动命令——先深入解剖 <strong>DeepSeek-V4.1-Flash / V4-Flash</strong> 为什么能用 8B/16B 激活和 ~890 Bytes/Token 的极致 KV 撑起百万上下文多模态 Agent，再沿着完整生产拓扑图掌握算卡、vLLM/SGLang 部署调优、混合卸载与横向选型。</p>
           <div class="course-facts">
-            <span><b>6</b> 篇精炼实战</span>
-            <span><b>1</b> 个算卡估算器</span>
-            <span><b>MIT</b> 开源可商用</span>
+            <span><b>8</b> 章深度体系</span>
+            <span><b>6+</b> 张核心架构/部署蓝图</span>
+            <span><b>2</b> 个交互测算实验</span>
           </div>
           <div class="course-hero-actions">
-            <a class="primary" href="chapters/00-deepseek-flash-overview.html">从架构速览开始 →</a>
-            <a class="btn-secondary" href="chapters/01-hardware-sizing.html">直接打开硬件算卡器</a>
+            <a class="primary" href="chapters/00-evolution-and-positioning.html">从模型设计动机开始 →</a>
+            <a class="btn-secondary" href="chapters/04-production-deploy-vllm-sglang.html">直达生产部署架构图</a>
           </div>
         </div>
         <div class="course-stamp">
-          <div class="stamp-ring">TRACK 04 <small>MODEL DEPLOYMENT</small></div>
-          <div class="stamp-copy">Big Sparse Backbone,<br>Tiny Active Compute &amp; KV.<span>— DeepSeek-V4.1-Flash 实战手册</span></div>
+          <div class="stamp-ring">TRACK 04 <small>DEEPSEEK FLASH &amp; SERVING</small></div>
+          <div class="stamp-copy">Understand the Architecture,<br>Then Own the Cluster.<span>— 模型原理 × 生产部署闭环</span></div>
           <div class="wb-progress-wrap" data-track-progress="model-deployment">
-            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 6</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
             <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
           </div>
         </div>
       </div>
-      <div class="course-disclaimer">规格参数整理自 2026 年公开的 DeepSeek-V4-Flash / DeepSeek-V4.1-Flash、Qwen3.5/3.8 及 GLM-5.3 开源权重与 vLLM/SGLang 部署实践。生产拉起前请核对所用镜像版本与模型卡片最新参数。</div>
+      <div class="course-disclaimer">本专题基于 DeepSeek-V4-Flash / DeepSeek-V4.1-Flash 公开技术报告、模型卡及 SGLang / vLLM / llama.cpp 社区工程实践编写。上线前请结合具体权重版本核验参数。</div>
     </section>
 
-    <section id="syllabus" class="section syllabus">
+    <section id="architecture" class="section course-map">
       <div class="section-head">
-        <div><h2>六章实战路线</h2></div>
-        <span class="section-index">00 — 05</span>
+        <div><h2>从模型内部结构到生产集群的全景映射</h2></div>
+        <a class="text-link" href="chapters/01-ced-and-csa2.html">深入拆解内部机制 →</a>
       </div>
-      <div class="chapter-list"><a class="chapter" href="chapters/00-deepseek-flash-overview.html"><span class="chapter-no">00</span><div><small>模型架构与定位</small><b>DeepSeek Flash 速览：V4-Flash 与 V4.1-Flash 架构特点</b><p>为什么叫 Flash？读懂超大稀疏 MoE、原生 1M 上下文、CSA2 极致 KV 压缩与 Engram 记忆表。</p></div><span class="chapter-meta">约 20 分钟 ↗</span></a><a class="chapter" href="chapters/01-hardware-sizing.html"><span class="chapter-no">01</span><div><small>硬件与规划</small><b>硬件要求与显存/内存规划</b><p>原版 510GB、NVFP4 145GB 与 GGUF 量化三档硬件清单、Engram 主机内存卸载与算卡工具。</p></div><span class="chapter-meta">约 25 分钟 · 含算卡器 ↗</span></a><a class="chapter" href="chapters/02-deploy-vllm-sglang.html"><span class="chapter-no">02</span><div><small>部署实战</small><b>生产级部署实战：vLLM 与 SGLang 拉起与调优</b><p>从权重拉取到 8 卡/4 卡启动命令、Docker 部署、RadixAttention 前缀缓存与性能压测。</p></div><span class="chapter-meta">约 30 分钟 ↗</span></a><a class="chapter" href="chapters/03-local-quantized-deploy.html"><span class="chapter-no">03</span><div><small>部署实战</small><b>轻量与本地部署：NVFP4、GGUF 与 llama.cpp 折中路径</b><p>没有 8 卡 H200 怎么跑？4 卡量化、大统一内存 Mac Studio 与 CPU/RAM Offload 实操预期。</p></div><span class="chapter-meta">约 20 分钟 ↗</span></a><a class="chapter" href="chapters/04-usage-and-tuning.html"><span class="chapter-no">04</span><div><small>使用与接入</small><b>怎么用好 DeepSeek Flash：API、多模态、1M 上下文与接入</b><p>OpenAI SDK 流式、V4.1-Flash 原生图文多模态、Tool Calling、1M 上下文缓存技巧与排障。</p></div><span class="chapter-meta">约 25 分钟 ↗</span></a><a class="chapter" href="chapters/05-popular-models-comparison.html"><span class="chapter-no">05</span><div><small>横向对比</small><b>热门开源模型简洁横向对比：DeepSeek Flash vs Qwen vs GLM</b><p>与 Qwen3.5/Qwen3.8、GLM-5.3-Flash 的参数、许可、硬件门槛与场景一页速查对比。</p></div><span class="chapter-meta">约 15 分钟 ↗</span></a></div>
+      <div class="map-grid">
+        <div class="map-sidebar">
+          <span>MODEL BACKBONE</span><b>40L CED + MoE + Engram</b><small>20 编码层(8B) + 20 解码层(16B) + 196B 记忆表</small>
+          <span>KV &amp; ATTENTION</span><b>CSA2 + FP4 KV (~890 B/tok)</b><small>Full / Reindex / Reuse 跨层共享</small>
+          <span>SERVING ENGINE</span><b>SGLang / vLLM (TP+EP+DSpark)</b><small>RadixAttention + HiCache 二级卸载</small>
+          <span>CLUSTER TOPOLOGY</span><b>前缀亲和网关 &amp; PD 分离</b><small>单机 8×H200 或跨机 Mooncake RDMA</small>
+        </div>
+        <div class="map-diagram">
+          <div class="map-label">ARCHITECTURE-TO-DEPLOYMENT STACK</div>
+          <div class="pipeline-visual">
+            <div class="pipe-node">L7 AI GATEWAY (Prefix-Affinity Hash)<small>按 session_id 粘性路由，保住 1M 前缀缓存命中</small></div>
+            <i>↓</i>
+            <div class="pipe-node">SGLang / vLLM SCHEDULER &amp; HICACHE<small>Chunked Prefill · RadixAttention · GPU HBM ↔ Host DDR5 二级缓存</small></div>
+            <i>↓</i>
+            <div class="pipe-node">40L CED + CSA2 + DSPARK ON NVLINK<small>TP/EP 并行 · Marlin/FlashInfer MoE · 半自回归投机解码</small></div>
+            <i>↓</i>
+            <div class="pipe-node pipe-final">HARDWARE &amp; QUANTIZATION TIERS<small>8×H200 全量 · 4×Blackwell NVFP4 · 512G 工作站混合卸载</small></div>
+          </div>
+        </div>
+      </div>
     </section>
+
+    <section class="section"><div class="section-head"><div><h2>模型原理深度剖析</h2></div><span class="section-index">00 — 02</span></div><div class="chapter-list"><a class="chapter" href="chapters/00-evolution-and-positioning.html"><span class="chapter-no">00</span><div><small>模型原理深度剖析</small><b>为什么需要 Flash：Agent 时代的算力账本与家族演进</b><p>算清重输入长程 Agent 的物理瓶颈，梳理从 V2/V3 到 V4-Flash (284B) 与 V4.1-Flash (552B+Engram) 的设计跃迁。</p></div><span class="chapter-meta">约 35 分钟 · 架构全景 ↗</span></a><a class="chapter" href="chapters/01-ced-and-csa2.html"><span class="chapter-no">01</span><div><small>模型原理深度剖析</small><b>核心架构深潜（上）：40 层 CED 非对称结构与 CSA2 极致 KV 压缩</b><p>拆解 20+20 因果编码-解码器如何砍半 Prefill，以及 CSA2、FP4 KV 与 SWA 重放如何把 KV 压到 ~890 B/tok。</p></div><span class="chapter-meta">约 45 分钟 · 含 KV 对比实验 ↗</span></a><a class="chapter" href="chapters/02-moe-engram-mhc-dspark.html"><span class="chapter-no">02</span><div><small>模型原理深度剖析</small><b>核心架构深潜（下）：稀疏 MoE、196B Engram 记忆、mHC 与 DSpark</b><p>理解“推理计算与事实记忆解耦”、流形约束超连接（Mega-mHC）与原生半自回归投机解码（DSpark）。</p></div><span class="chapter-meta">约 40 分钟 · 机制图解 ↗</span></a></div></section><section class="section"><div class="section-head"><div><h2>硬件拓扑与并行规划</h2></div><span class="section-index">03</span></div><div class="chapter-list"><a class="chapter" href="chapters/03-hardware-and-topology.html"><span class="chapter-no">03</span><div><small>硬件拓扑与并行规划</small><b>硬件规划与并行切分：TP / EP / DP 与四档算卡方案</b><p>图解 MoE 在 NVLink 与 RDMA 上的通信形态，测算全量、Engram 卸载、NVFP4 与 GGUF 真实硬件配置。</p></div><span class="chapter-meta">约 40 分钟 · 含算卡器 ↗</span></a></div></section><section class="section"><div class="section-head"><div><h2>生产部署与量化实战</h2></div><span class="section-index">04 — 05</span></div><div class="chapter-list"><a class="chapter" href="chapters/04-production-deploy-vllm-sglang.html"><span class="chapter-no">04</span><div><small>生产部署与量化实战</small><b>生产级部署架构：单机 8 卡、多机 PD 分离与 vLLM / SGLang 逐参拆解</b><p>完整生产部署拓扑图、HiCache/Mooncake 多级缓存、网关会话亲和路由与核心启动参数逐项原理解析。</p></div><span class="chapter-meta">约 50 分钟 · 生产蓝图 ↗</span></a><a class="chapter" href="chapters/05-quantization-and-local.html"><span class="chapter-no">05</span><div><small>生产部署与量化实战</small><b>量化原理与轻量折中：FP8、Blackwell NVFP4 与本地混合卸载</b><p>深入 E4M3 与 E2M1 分组量化敏感层边界，详解 4 卡 NVFP4 与大内存工作站 llama.cpp 混合卸载内存布局。</p></div><span class="chapter-meta">约 35 分钟 · 内存布局图 ↗</span></a></div></section><section class="section"><div class="section-head"><div><h2>应用接入与排障调优</h2></div><span class="section-index">06</span></div><div class="chapter-list"><a class="chapter" href="chapters/06-agent-long-context-practice.html"><span class="chapter-no">06</span><div><small>应用接入与排障调优</small><b>实战用好 DeepSeek Flash：多模态、1M 上下文工程与线上排障树</b><p>图文多模态调用、保住 1M 前缀缓存命中的上下文布局、DSH/平台接入模板与线上故障诊断决策树。</p></div><span class="chapter-meta">约 40 分钟 · 实战调优 ↗</span></a></div></section><section class="section"><div class="section-head"><div><h2>生态选型对比</h2></div><span class="section-index">07</span></div><div class="chapter-list"><a class="chapter" href="chapters/07-open-models-landscape.html"><span class="chapter-no">07</span><div><small>生态选型对比</small><b>热门开源模型简洁横向对比：DeepSeek Flash vs Qwen vs GLM</b><p>与 Qwen3.5/3.8、GLM-5.3-Flash 的架构、许可、硬件门槛对比及多模型分层网关路由方案。</p></div><span class="chapter-meta">约 20 分钟 · 选型速查 ↗</span></a></div></section>
 
     <section class="course-bottom">
-      <div><h2>先算清硬件与带宽，<br><em>再选量化和推理引擎。</em></h2></div>
-      <div><p>如果想进一步理解为什么 Decode 卡在显存带宽、Prefix Cache 如何省钱，可随时回看底层基础里的 Roofline 与 KV Cache 讲义。</p><a href="../../foundations/llm-and-inference.html">查看 04 · 大模型与推理系统基础 →</a></div>
+      <div><h2>看懂架构再配参数，<br><em>调优就不再是盲人摸象。</em></h2></div>
+      <div><p>每一个部署开关（<code>--enable-ep</code>、<code>DSPARK</code>、<code>HiCache</code>、<code>-ot</code> 卸载）背后都精准对应着模型的一项结构设计。</p><a href="chapters/03-hardware-and-topology.html">打开硬件与并行拓扑规划器 →</a></div>
     </section>
   </main>
-  <footer><span>AI Fieldnotes <b>·</b> 04 开源大模型部署实战</span><span><a href="../../index.html">返回工作台首页 ↑</a></span></footer>
+  <footer><span>AI Fieldnotes <b>·</b> 04 DeepSeek Flash 模型原理与部署实战</span><span><a href="../../index.html">返回工作台首页 ↑</a></span></footer>
   <script src="../../assets/catalog.js"></script>
   <script src="../../assets/workbench.js"></script>
 </body>

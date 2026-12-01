@@ -182,7 +182,26 @@
         </tbody>
       </table>
 
-      <h2 id="distributed">7. 分布式系统核心原语</h2>
+      
+<!-- FN02-BLUEPRINT -->
+<div class="arch-blueprint">
+  <div class="arch-title"><span>ISOLATION BOUNDARY SPECTRUM · CONTAINER vs GVISOR vs MICROVM</span><span>为什么不可信 Agent 代码不能只靠普通容器隔离</span></div>
+  <div class="arch-grid three">
+    <div class="arch-box">
+      <strong>普通容器（Docker / runc）</strong>
+      <span>应用进程 → <strong>直接调用宿主机 Linux 内核（300+ Syscalls）</strong>。<br>仅靠 Namespace/Cgroup 隔离视图，一旦触发内核漏洞即宿主机沦陷。</span>
+    </div>
+    <div class="arch-box">
+      <strong>用户态内核（gVisor / runsc）</strong>
+      <span>应用进程 → <strong>Sentry 用户态拦截并模拟 Syscall</strong> → 仅极少受限调用落宿主机内核。<br>大幅收敛内核攻击面，启动轻量。</span>
+    </div>
+    <div class="arch-box">
+      <strong>硬件微虚拟机（Firecracker MicroVM）</strong>
+      <span>应用进程 → <strong>独立精简 Guest Kernel</strong> → KVM 硬件虚拟化边界 → 宿主机。<br>多租户公网执行不可信代码与 Shell 的黄金安全标准。</span>
+    </div>
+  </div>
+</div>
+<h2 id="distributed">7. 分布式系统核心原语</h2>
       <p>
         一旦涉及外部 API、消息队列、异步文档解析 Worker 或多节点 Agent 调度，就必须按“随时会失败、重发、乱序”来设计：
       </p>

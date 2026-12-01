@@ -34,6 +34,38 @@
 <h2>3. 开源 LLMOps 观测生态选型</h2>
 <p>平台无需从零造日志检索轮子：底层采集强烈建议遵循 <strong>OpenTelemetry GenAI Semantic Conventions</strong>，后端可接入开源的 <strong>Langfuse</strong>（MIT，支持 Prompt 管理、Trace、评估和自托管）、<strong>Phoenix (Arize)</strong> 或 <strong>LangSmith</strong>（与 LangGraph 深度原生集成）。</p>
 
+
+<!-- AP07-BLUEPRINT -->
+<h2>3.5 线上观测 → 坏例回流 → 门禁评测 → 灰度发布的闭环蓝图</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>CONTINUOUS LLMOPS FLYWHEEL</span><span>让每一次线上用户点踩都变成下一次发版的自动化护栏</span></div>
+  <div class="pipeline">
+    <div><b>1 · 线上全量 OTel 采集</b><small>记录每次 Run 的 <code>release_id</code>、Span 瀑布、成本与用户反馈</small></div>
+    <i>→</i>
+    <div><b>2 · Bad Case 脱敏入库</b><small>点踩或工具报错的 Trace 一键脱敏转存进 Golden Dataset</small></div>
+    <i>→</i>
+    <div><b>3 · 发版前离线回归门禁</b><small>新草稿冻结为候选快照，自动跑完 200 条回归集对比基线</small></div>
+    <i>→</i>
+    <div class="pipeline-final"><b>4 · 金丝雀流量灰度</b><small>先切 5% 线上流量观察完成率与 P95 延迟，异常 1 秒切回旧 <code>release_id</code></small></div>
+  </div>
+</div>
+
+<div class="code-card"><div class="code-head"><span>OPENTELEMETRY GENAI SPAN ATTRIBUTES · 标准埋点字段规范</span><button data-copy="ap07-otel">复制</button></div><pre><code id="ap07-otel" class="language-json">{
+  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "span_name": "gen_ai.chat",
+  "attributes": {
+    "platform.tenant_id": "t_core_01",
+    "platform.app_release_id": "rel_20261201_v14",
+    "gen_ai.system": "sglang",
+    "gen_ai.request.model": "deepseek-v4.1-flash",
+    "gen_ai.request.temperature": 0.1,
+    "gen_ai.usage.input_tokens": 48210,
+    "gen_ai.usage.cache_read_input_tokens": 44800,
+    "gen_ai.usage.output_tokens": 312,
+    "gen_ai.latency.ttft_ms": 420,
+    "gen_ai.response.finish_reasons": ["tool_calls"]
+  }
+}</code></pre></div>
 <h2>4. 检查点</h2>
 <div class="checkpoint"><p>为什么把线上用户的“点踩对话”直接一键沉淀进离线回归集，是智能体平台提升质量性价比最高的机制？</p><details><summary>展开参考答案</summary><p>真实用户的长尾表达、脏数据、边界工具报错和真实权限组合很难靠工程师拍脑袋编出来。把每一次线上 Bad Case 脱敏后连同预期断言沉淀进回归集，就能确保“修好一个坑以后再也不会在改 Prompt 或升级模型时悄悄复发”。</p></details></div>
 

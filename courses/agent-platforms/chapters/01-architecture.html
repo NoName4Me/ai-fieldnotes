@@ -49,6 +49,49 @@
 <div class="insight"><b>边界失控点 A：在编排主进程里直接跑用户代码或联网插件</b><p>一旦某个租户的 Python 代码节点写了个死循环或发起内网 SSRF，整个平台主服务就会被打挂或被拖库。代码执行与外部 HTTP 插件必须拆到独立无状态隔离池并做出口白名单。</p></div>
 <div class="insight"><b>边界失控点 B：把“开发态草稿”和“线上运行态”混在同一张表</b><p>运营在画布里改了一半节点，如果直接影响线上 API 调用，会引发灾难。平台必须强制“编辑态 Draft → 发布成不可变 Release Snapshot（含 Prompt、模型、工具 Schema 版本）→ 线上只跑指定版本号”。</p></div>
 
+
+<!-- AP01-SEQ -->
+<h2>3.5 一次完整平台对话请求的数据面与控制面交互时序</h2>
+<p>把上面静态模块串成动态执行链路，一次生产级 API/对话请求在平台内部精确经历以下 7 个阶段，每一跳都有明确的超时与持久化职责：</p>
+<div class="code-card"><div class="code-head"><span>END-TO-END REQUEST EXECUTION TRACE · PLATFORM RUNTIME</span><button data-copy="ap01-trace">复制</button></div><pre><code id="ap01-trace" class="language-text">[Client] ──POST /v1/chat-messages (Bearer AppKey, user_id, inputs, query)──▶ [API Gateway]
+  │
+  ├─ 1. 控制面鉴权与快照加载 (Redis 缓存, &lt;3ms)
+  │     校验租户配额 → 读取 App 当前生效的不可变 Release Snapshot (wf_v14)
+  │
+  ├─ 2. 创建 Conversation / Message &amp; WorkflowRun 记录 (Postgres)
+  │     分配 trace_id 与 run_id，建立 Redis Stream 供 SSE 订阅（支持客户端断线重连）
+  │
+  ├─ 3. 编排引擎启动图调度 (Orchestrator Worker)
+  │     ├─ [Knowledge Node] 携带终端用户 ACL 调检索服务 → 返回带 chunk_id 的授权证据
+  │     ├─ [Code Node]      经内网 gRPC 调无状态 Sandbox Pool（禁内网、限 5s / 512MB）
+  │     ├─ [MCP/Tool Node]  经出站代理网关动态注入用户 OAuth Token 调业务系统
+  │     └─ [LLM Node]       携带 X-Session-ID 调 MaaS Gateway → 流式 Token 实时推向 SSE
+  │
+  └─ 4. 异步收尾结算 (Out-of-band Worker)
+        写入完整节点输入输出 Span (ClickHouse/OTel) · 扣减租户 Token 账单 · 触发异步长期记忆提取</code></pre></div>
+
+<h2>3.6 核心数据库核心表结构设计（Draft 与 Release 分离）</h2>
+<div class="code-card"><div class="code-head"><span>POSTGRESQL · APP DRAFT vs IMMUTABLE RELEASE SCHEMA</span><button data-copy="ap01-sql">复制</button></div><pre><code id="ap01-sql" class="language-sql">-- 1. 应用主表：仅记录当前线上指向哪个不可变版本（秒级回滚只需改 active_release_id！）
+CREATE TABLE apps (
+  id UUID PRIMARY KEY,
+  tenant_id UUID NOT NULL,
+  name TEXT NOT NULL,
+  draft_graph_json JSONB NOT NULL,      -- 画布实时自动保存的草稿，绝不直接服务线上流量
+  active_release_id UUID,               -- 指向已发布的稳定快照
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- 2. 不可变发布快照表：冻结编排图、Prompt、模型参数与工具 Schema 哈希
+CREATE TABLE app_releases (
+  id UUID PRIMARY KEY,
+  app_id UUID NOT NULL REFERENCES apps(id),
+  version_tag TEXT NOT NULL,            -- 如 "v1.4.0"
+  frozen_graph_json JSONB NOT NULL,     -- 完整冻结的节点与边拓扑
+  frozen_tool_schemas JSONB NOT NULL,   -- 发布时刻的插件/MCP Schema 快照
+  published_by UUID NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (app_id, version_tag)
+);</code></pre></div>
 <h2>4. 检查点</h2>
 <div class="checkpoint"><p>为什么企业级智能体平台通常把“工作流实时执行”和“文档解析/长耗时批量 Agent 任务”放到两套不同的计算资源池？</p><details><summary>展开参考答案</summary><p>在线对话要求低首字延迟（TTFT &lt; 2s）和稳定的 SSE 长连接；而文档 OCR、批量数据跑批或 10 分钟深调研任务是高 CPU/高内存/长耗时型。混部会导致批量任务打满 CPU、连接池或队列，直接拖垮所有在线用户的交互延迟。</p></details></div>
 

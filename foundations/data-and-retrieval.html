@@ -169,7 +169,22 @@
         <pre id="idx-out"></pre>
       </div>
 
-      <h2 id="queue-cache">5. 异步队列、缓存与多级一致性</h2>
+      
+<!-- FN05-BLUEPRINT -->
+<div class="arch-blueprint">
+  <div class="arch-title"><span>FILTERED VECTOR SEARCH ANATOMY · WHY POST-FILTER FAILS</span><span>当用户仅拥有 1% 文档权限时的真实检索行为对比</span></div>
+  <div class="arch-grid two">
+    <div class="arch-zone warn">
+      <div class="arch-zone-label"><span>❌ Post-Filter（先全局搜向量 Top-20 → 再验权限）</span></div>
+      <div class="arch-box"><strong>极高概率返回 0 条结果！</strong><span>全局最相似的 20 条有 99% 概率属于其他部门无权文档，后置剔除后候选集直接清空，造成“明明库里有文档却答不出”。</span></div>
+    </div>
+    <div class="arch-zone highlight">
+      <div class="arch-zone-label"><span>✓ Partition + Bitmap Iterative Filter（分区 + 边遍历边验权）</span></div>
+      <div class="arch-box"><strong>稳定保住高召回与零越权</strong><span>先按 <code>tenant_id</code> 锁定物理分片，再将当前用户 ACL 编译为 Roaring Bitmap 下推至 HNSW 图遍历（若候选 &lt; 2万条直接自动切换 SIMD 精确扫描）。</span></div>
+    </div>
+  </div>
+</div>
+<h2 id="queue-cache">5. 异步队列、缓存与多级一致性</h2>
       <p>
         文档解析（OCR/PDF 切分/Embedding）动辄几十秒，绝不能放在同步 HTTP 请求里，必须用异步消息队列解耦：
       </p>

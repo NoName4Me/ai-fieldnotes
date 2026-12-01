@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="完整生产部署拓扑图、HiCache/Mooncake 多级缓存、网关会话亲和路由与核心启动参数逐项原理解析。">
+  <title>04 · 生产级部署架构：单机 8 卡、多机 PD 分离与 vLLM / SGLang 逐参拆解 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="hide-mobile">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="active">DeepSeek Flash</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← DeepSeek Flash 总览</a><div class="nav-group-label">模型原理深度剖析</div><a href="00-evolution-and-positioning.html">00 · 为什么需要 Flash 与演进</a><a href="01-ced-and-csa2.html">01 · CED 结构与 CSA2 压缩</a><a href="02-moe-engram-mhc-dspark.html">02 · MoE、Engram 与 DSpark</a><div class="nav-group-label">硬件拓扑与并行规划</div><a href="03-hardware-and-topology.html">03 · 硬件规划与并行切分</a><div class="nav-group-label">生产部署与量化实战</div><a class="selected" href="04-production-deploy-vllm-sglang.html">04 · 生产部署架构与逐参拆解</a><a href="05-quantization-and-local.html">05 · FP8 / NVFP4 与本地卸载</a><div class="nav-group-label">应用接入与排障调优</div><a href="06-agent-long-context-practice.html">06 · 多模态、1M 上下文与排障</a><div class="nav-group-label">生态选型对比</div><a href="07-open-models-landscape.html">07 · 对比 Qwen / GLM 与选型</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 04 <span>生产部署与量化实战 · 约 50 分钟 · 生产蓝图</span></div>
+      <h1>生产级部署架构：单机 8 卡、多机 PD 分离与 vLLM / SGLang 逐参拆解</h1>
+      
+<p class="lead">这一章解决最核心的工程落地问题：<strong>一套真正能抗生产流量的 DeepSeek Flash 服务，从最外层客户端网关到 GPU 显存块到底长什么样？单机 8 卡和大集群 PD 分离分别怎么搭？每一个启动参数背后到底在控制什么硬件行为？</strong></p>
+
+<h2>1. 生产级单机 8 卡完整部署架构图（含前缀亲和网关与多级缓存）</h2>
+<p>千万不要把 <code>vllm serve</code> 或 <code>sglang.launch_server</code> 裸露在公网或直接挂在普通轮询负载均衡后面。一套完整的企业级单节点/多副本生产架构由<strong>流量接入网关层、推理调度与多级缓存层、GPU 并行执行层、主机卸载与监控层</strong>四部分组成：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>PRODUCTION DEPLOYMENT TOPOLOGY · SINGLE-NODE 8×GPU (H200 / B200)</span><span>会话前缀亲和路由 + GPU/DRAM/NVMe 三级存储协同</span></div>
+
+  <div class="arch-zone">
+    <div class="arch-zone-label"><span>Layer 1 · 接入与 AI 路由网关层（Envoy AI Gateway / LiteLLM / Nginx）</span><small>鉴权 · 限流 · 前缀缓存亲和</small></div>
+    <div class="arch-grid three">
+      <div class="arch-box"><strong>Auth &amp; Quota</strong><span>API Key / OAuth 校验，按租户限制 RPM/TPM 与最大上下文</span></div>
+      <div class="arch-box"><strong>Prefix-Affinity Router</strong><span>按 <code>session_id</code> 或 System Prompt 前缀哈希做一致性路由（防止多副本击穿缓存！）</span></div>
+      <div class="arch-box"><strong>SSE Streaming Proxy</strong><span>关闭代理缓冲（<code>proxy_buffering off</code>），区分 TTFT 超时与流空闲超时</span></div>
+    </div>
+  </div>
+
+  <div class="arch-connector">↓ OpenAI 兼容 HTTP/SSE (<code>/v1/chat/completions</code>) ↓</div>
+
+  <div class="arch-zone highlight">
+    <div class="arch-zone-label"><span>Layer 2 · 推理引擎主控与调度层（SGLang / vLLM Runtime）</span><small>Docker <code>--ipc=host --shm-size=32g</code></small></div>
+    <div class="arch-grid three">
+      <div class="arch-box"><strong>Tokenizer &amp; Vision Processor</strong><span>CPU 多进程异步分词、V4.1 图像编码预处理，零阻塞喂给调度器</span></div>
+      <div class="arch-box"><strong>Iteration Scheduler</strong><span>Continuous Batching + Chunked Prefill（防止 100K 大输入卡死正在吐字的请求）</span></div>
+      <div class="arch-box"><strong>RadixAttention / Paged BlockMgr</strong><span>前缀树自动共享重复 System/Repo KV 块，按 LRU 驱逐冷块</span></div>
+    </div>
+  </div>
+
+  <div class="arch-connector">↓ ZeroMQ / 共享内存广播控制块 · 启动 CUDA Graph ↓</div>
+
+  <div class="arch-zone info">
+    <div class="arch-zone-label"><span>Layer 3 · 8×GPU NVLink 全互联计算域（<code>TP=4/8 + EP</code>）</span><small>900 GB/s NVSwitch 高速互联</small></div>
+    <div class="arch-grid four">
+      <div class="arch-box"><strong>CED 20+20 骨干</strong><span>Encoder 8B 激活吃输入 → 投影全局 KV → Decoder 16B 激活生成</span></div>
+      <div class="arch-box"><strong>MoE Marlin/FlashInfer</strong><span>EP <code>All-to-All</code> 分发专家计算 + Mega-mHC 单遍融合算子</span></div>
+      <div class="arch-box"><strong>L1 Hot KV Pool (HBM)</strong><span>CSA2 跨层共享 + FP4/FP8 KV，毫秒级服务活跃请求</span></div>
+      <div class="arch-box"><strong>DSpark Drafter</strong><span>半自回归起草 + 主模型单步并行验证，倍增 Decode 吞吐</span></div>
+    </div>
+  </div>
+
+  <div class="arch-bus">↕ PCIe Gen5 ×16 DMA 异步换入换出（带宽 ~64 GB/s/卡） ↕</div>
+
+  <div class="arch-zone warn">
+    <div class="arch-zone-label"><span>Layer 4 · 主机内存卸载、本地存储与可观测底座</span><small>1TB DDR5 + NVMe + Prometheus</small></div>
+    <div class="arch-grid three">
+      <div class="arch-box"><strong>Host DDR5 Offload</strong><span>1) 196B <strong>Engram</strong> 稀疏查找表常驻内存<br>2) <strong>HiCache L2 KV</strong> 缓存暂停会话的百万级前缀</span></div>
+      <div class="arch-box"><strong>Local NVMe Model Vol</strong><span><code>/data/models</code> Safetensors 预拉取只读挂载，冷启动 &lt; 60 秒</span></div>
+      <div class="arch-box"><strong>OTel &amp; Prometheus</strong><span>实时暴露 <code>TTFT</code>、<code>TPOT</code>、<code>KV 占用率</code>、<code>Prefix 命中率</code>、<code>DSpark 接受率</code></span></div>
+    </div>
+  </div>
+</div>
+
+<h2>2. 大规模高并发进阶架构：Prefill / Decode 分离（PD Disaggregation）</h2>
+<p>当并发流量进一步涨到数十至上百 QPS、且大量请求带有 100K–1M 超长输入时，哪怕开启了 Chunked Prefill，<strong>同一组 GPU 既要扛算力吃紧的 Prefill，又要保延迟敏感的 Decode</strong>，依然会互相抢占显存带宽导致吐字一卡一卡（尾延迟尖峰）。此时工业界标准答案是 <strong>PD 分离部署</strong>：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>LARGE-SCALE CLUSTER · PREFILL-DECODE (PD) DISAGGREGATION</span><span>计算型 Prefill 池 + 带宽型 Decode 池 + RDMA KV 直传</span></div>
+  <div class="arch-grid three">
+    <div class="arch-box">
+      <strong>1. Prefill 节点池（如 <code>DEP2</code>）</strong>
+      <span>专职运行 20 层 CED Encoder 吞吐长文输入。采用小并行度、大算力吃满 Tensor Core，只优化 <strong>TTFT</strong>，算完立即把压缩后的全局 KV 发走并释放显存。</span>
+    </div>
+    <div class="arch-box">
+      <strong>2. 高速 KV 传输与共享层</strong>
+      <span>通过 <strong>Mooncake / Unified Cache Linker</strong> 走 400G InfiniBand / RoCE RDMA 零拷贝将 KV 传给 Decode 节点——<strong>因为 V4.1-Flash 的 KV 只有 ~890 B/tok，传 100K 上下文仅需 ~89 MB（RDMA 不到 2 毫秒！）</strong></span>
+    </div>
+    <div class="arch-box">
+      <strong>3. Decode 节点池（如 <code>DEP32</code>）</strong>
+      <span>专职攒超大并发 Batch + 开启 <strong>EP + DSpark</strong> 连续吐字。完全不受长文 Prefill 阻塞干扰，<strong>TPOT 曲线稳如直线</strong>！</span>
+    </div>
+  </div>
+</div>
+
+<h2>3. SGLang 生产级 Docker Compose 部署与逐参数原理解析</h2>
+<p>先确保权重已通过 <code>huggingface-cli download</code> 落盘至宿主机 NVMe 目录 <code>/data/models/DeepSeek-V4.1-Flash</code>，然后用可复现的 Compose 编排拉起服务：</p>
+
+<div class="code-card"><div class="code-head"><span>docker-compose.sglang.yml · 生产推荐配置</span><button data-copy="sgl-compose">复制</button></div><pre><code id="sgl-compose" class="language-yaml">services:
+  deepseek-flash-sglang:
+    image: lmsysorg/sglang:latest
+    container_name: deepseek-v41-flash
+    restart: unless-stopped
+    ipc: host                          # 必开：允许 NCCL / 多进程高速共享内存通信
+    shm_size: "32g"                    # 必设：防止多卡张量广播打爆默认 64MB /dev/shm
+    ulimits:
+      memlock: -1                      # 允许锁页内存（Pinned Memory），加速 Host↔GPU DMA
+    ports:
+      - "30000:30000"
+    volumes:
+      - /data/models:/models:ro        # 只读挂载本地高速 NVMe 权重卷
+    environment:
+      - NCCL_IB_DISABLE=0
+      - SGLANG_RAGGED_VERIFY_MODE=static
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    command: &gt;
+      python3 -m sglang.launch_server
+      --model-path /models/DeepSeek-V4.1-Flash
+      --served-model-name deepseek-v4.1-flash
+      --trust-remote-code
+      --tp 8
+      --enable-ep
+      --moe-runner-backend marlin
+      --mem-fraction-static 0.86
+      --kv-cache-dtype fp8_e4m3
+      --speculative-algorithm DSPARK
+      --enable-hierarchical-cache
+      --hicache-ratio 4
+      --enable-metrics
+      --host 0.0.0.0
+      --port 30000
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:30000/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 300s</code></pre></div>
+
+<h3>每个核心参数到底在干什么？（调优必读）</h3>
+<div class="param-list">
+  <div class="param-item">
+    <code>--tp 8 --enable-ep</code>
+    <div><strong>张量并行 + 专家并行协同</strong>：在单机 8 卡 NVLink 节点上同时启用专家分片（EP），避免把每个细粒度 MoE 专家切得过碎导致小矩阵算术强度过低，用 NVLink 承载高效的专家 <code>All-to-All</code>。若在 4×H200/B200 紧凑配置上跑，改为 <code>--tp 4 --enable-ep</code>。</div>
+  </div>
+  <div class="param-item">
+    <code>--moe-runner-backend marlin</code>
+    <div><strong>融合 MoE 算子后端</strong>：针对低比特/混合精度权重重排访存布局的高吞吐 Kernel（视 GPU 代际也可对比 <code>flashinfer</code> 或原生 <code>triton</code> 实测选择）。</div>
+  </div>
+  <div class="param-item">
+    <code>--mem-fraction-static 0.86</code>
+    <div><strong>静态显存水位红线</strong>：指定权重 + 预分配 KV 池共占总显存的 86%，特意留出 14% 余量给长上下文激活峰值、DSpark 验证缓冲区与 NCCL 通信，避免 100K+ 大请求瞬时 OOM。</div>
+  </div>
+  <div class="param-item">
+    <code>--kv-cache-dtype fp8_e4m3</code>
+    <div><strong>低精度 KV 存储</strong>：配合模型自身的 CSA2 压缩，进一步压低在线 KV 缓存带宽与容量占用。</div>
+  </div>
+  <div class="param-item">
+    <code>--speculative-algorithm DSPARK</code>
+    <div><strong>启用原生 DSpark 投机解码</strong>：激活模型内置的半自回归起草路径，在不损失生成分布的前提下显著降低单请求 TPOT。</div>
+  </div>
+  <div class="param-item">
+    <code>--enable-hierarchical-cache --hicache-ratio 4</code>
+    <div><strong>开启 GPU HBM ↔ 主机 DDR5 二级前缀缓存（HiCache）</strong>：在主机内存开辟相当于 GPU KV 池 4 倍容量的二级缓存！多轮 Agent 会话暂停思考或等待外部工具返回时，即使前缀从 HBM 被挤出，下一轮也能毫秒级从主机内存 DMA 拉回，彻底免去重算 100K Prefill。</div>
+  </div>
+</div>
+
+<h2>4. 对照方案：vLLM 生产启动与网关粘性路由配置</h2>
+<p>如果你团队的监控、K8s Operator 标准栈围绕 vLLM 构建，对应等价生产启动命令如下：</p>
+<div class="code-card"><div class="code-head"><span>VLLM PRODUCTION LAUNCH · BASH</span><button data-copy="vllm-prod">复制</button></div><pre><code id="vllm-prod" class="language-bash">vllm serve /data/models/DeepSeek-V4.1-Flash   --served-model-name deepseek-v4.1-flash   --trust-remote-code   --tensor-parallel-size 8   --enable-expert-parallel   --max-model-len 262144   --enable-prefix-caching   --chunked-prefill-enabled   --max-num-batched-tokens 16384   --gpu-memory-utilization 0.88   --speculative-config '{"method": "dspark"}'   --enable-auto-tool-choice   --host 0.0.0.0 --port 8000</code></pre></div>
+
+<p>当部署 <strong>2 台及以上 8 卡节点</strong>组成高可用集群时，前置 Nginx / Envoy 网关务必开启<strong>流式直通 + 会话一致性哈希</strong>：</p>
+<div class="code-card"><div class="code-head"><span>NGINX UPSTREAM · PREFIX-AFFINITY &amp; SSE STREAMING</span><button data-copy="nginx-conf">复制</button></div><pre><code id="nginx-conf" class="language-nginx">upstream deepseek_flash_pool {
+    # 按客户端传入的 X-Session-ID 做一致性哈希，保证同一多轮 Agent 命中同一节点的前缀缓存！
+    hash $http_x_session_id consistent;
+    server 10.0.10.11:30000 max_fails=2 fail_timeout=15s;
+    server 10.0.10.12:30000 max_fails=2 fail_timeout=15s;
+    keepalive 128;
+}
+
+server {
+    listen 443 ssl http2;
+    location /v1/ {
+        proxy_pass http://deepseek_flash_pool;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_buffering off;               # 必关：否则 SSE 流会被攒成一大块才吐给前端
+        proxy_cache off;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 600s;           # 长上下文 Prefill + 长生成需留足读超时
+    }
+}</code></pre></div>
+
+<h2>5. 上线前标准压测命令（不要凭感觉上线）</h2>
+<div class="code-card"><div class="code-head"><span>BENCHMARK SERVING · 实测 TTFT / TPOT / 吞吐</span><button data-copy="bench-cmd">复制</button></div><pre><code id="bench-cmd" class="language-bash"># 模拟典型 Agent 负载：32K 长输入 + 512 输出，并发请求率逐步递增
+python3 -m sglang.bench_serving   --backend sglang   --host 127.0.0.1 --port 30000   --dataset-name random   --random-input-len 32768   --random-output-len 512   --num-prompts 100   --request-rate 2</code></pre></div>
+
+<h2>6. 检查点</h2>
+<div class="checkpoint"><p>为什么在 DeepSeek-V4.1-Flash 上做 PD 分离（Prefill 与 Decode 跨节点分离）比在传统 70B GQA 模型上做 PD 分离网络压力小得多？</p><details><summary>展开参考答案</summary><p>PD 分离最大的工程瓶颈是“Prefill 节点算完后必须把整段输入产生的 KV Cache 通过网络传给 Decode 节点”。传统 70B GQA 模型每 Token KV 约 320 KB，100K 输入要传 ~32 GB 数据，极易打满网卡；而 V4.1-Flash 每 Token KV 仅 ~890 Bytes，100K 输入只需传 ~89 MB，传输量缩小了 300 多倍，普通高速 RDMA 毫秒级即可传完。</p></details></div>
+
+      <div class="lesson-footer"><a href="03-hardware-and-topology.html">← 03 · 上一章</a><a class="next" href="05-quantization-and-local.html">下一章：05 · 量化原理与轻量折中 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  
+</body>
+</html>

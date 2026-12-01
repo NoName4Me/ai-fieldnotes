@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="与 Qwen3.5/3.8、GLM-5.3-Flash 的架构、许可、硬件门槛对比及多模型分层网关路由方案。">
+  <title>07 · 热门开源模型简洁横向对比：DeepSeek Flash vs Qwen vs GLM · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="hide-mobile">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="active">DeepSeek Flash</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← DeepSeek Flash 总览</a><div class="nav-group-label">模型原理深度剖析</div><a href="00-evolution-and-positioning.html">00 · 为什么需要 Flash 与演进</a><a href="01-ced-and-csa2.html">01 · CED 结构与 CSA2 压缩</a><a href="02-moe-engram-mhc-dspark.html">02 · MoE、Engram 与 DSpark</a><div class="nav-group-label">硬件拓扑与并行规划</div><a href="03-hardware-and-topology.html">03 · 硬件规划与并行切分</a><div class="nav-group-label">生产部署与量化实战</div><a href="04-production-deploy-vllm-sglang.html">04 · 生产部署架构与逐参拆解</a><a href="05-quantization-and-local.html">05 · FP8 / NVFP4 与本地卸载</a><div class="nav-group-label">应用接入与排障调优</div><a href="06-agent-long-context-practice.html">06 · 多模态、1M 上下文与排障</a><div class="nav-group-label">生态选型对比</div><a class="selected" href="07-open-models-landscape.html">07 · 对比 Qwen / GLM 与选型</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 07 <span>生态选型对比 · 约 20 分钟 · 选型速查</span></div>
+      <h1>热门开源模型简洁横向对比：DeepSeek Flash vs Qwen vs GLM</h1>
+      
+<p class="lead">吃透了 DeepSeek Flash 的原理与部署后，我们跳出来看一眼整个 2026 开源大模型版图：<strong>DeepSeek Flash 并不是所有硬件和所有任务的万能锤</strong>。这里精选两个最具代表性、且与 DeepSeek Flash 高度互补的开源系列——<strong>Qwen（通义千问）</strong>与 <strong>GLM（智谱）</strong>——做清晰对标与组合选型，点到为止。</p>
+
+<h2>1. 三大主力开源模型家族核心指标与工程特性对比</h2>
+<table class="data-table"><thead><tr><th>对比维度</th><th>DeepSeek Flash 系列<br><small>V4-Flash / V4.1-Flash</small></th><th>Qwen 系列<br><small>Qwen3.5-122B / Qwen3.8-27B</small></th><th>GLM 系列<br><small>GLM-5.3 / GLM-5.3-Flash</small></th></tr></thead><tbody>
+<tr>
+  <td><strong>核心架构路线</strong></td>
+  <td>超大稀疏 MoE + 40L CED + CSA2 (~890 B/tok KV) + 196B Engram + DSpark</td>
+  <td><strong>Dense 与 MoE 双线齐全</strong>（27B 精品稠密；122B/10B 激活紧凑 MoE；235B 大型版）</td>
+  <td>面向长程软件工程深度调优的稀疏 MoE（旗舰 ~753B/40B 激活；Flash ~320B/18B 激活）</td>
+</tr>
+<tr>
+  <td><strong>模态与窗口</strong></td>
+  <td>V4.1 原生图文多模态 · <strong>原生 1M 窗口</strong></td>
+  <td>文本/视觉家族完备 · 128K – 1M+</td>
+  <td>代码与工具交互强化 · 200K+</td>
+</tr>
+<tr>
+  <td><strong>开源许可证</strong></td>
+  <td><strong>MIT License</strong>（极度宽松）</td>
+  <td><strong>Apache 2.0</strong>（专利条款完备，大厂法务最爱）</td>
+  <td>Flash 变体支持 <strong>MIT</strong>（旗舰以具体模型卡协议为准）</td>
+</tr>
+<tr>
+  <td><strong>最低生产硬件门槛</strong></td>
+  <td>偏高（NVFP4 需 4 卡 Blackwell；FP8/全量需 8×80G/141G 节点）</td>
+  <td><strong>全谱系覆盖、最低门槛极友好</strong>（27B INT4/FP8 单张 24G/48G 卡即可生产可用；122B 仅需 2 卡 80G）</td>
+  <td>中高（Flash ~320B 建议 4–8 卡企业级 GPU 节点）</td>
+</tr>
+<tr>
+  <td><strong>最突出的看家本领</strong></td>
+  <td><strong>100K–1M 重输入长文/代码库吞吐王</strong>，高并发 KV 显存极省，多模态理解一体</td>
+  <td><strong>单卡/双卡性价比之王</strong>、多语言覆盖最广、社区推理框架与微调工具链支持最快</td>
+  <td><strong>长程 Agentic Coding 专精</strong>（多文件仓库编辑、跑终端测试、自动修 Bug 循环稳定度极高）</td>
+</tr>
+</tbody></table>
+
+<h2>2. 企业内部最佳实践：不要“二选一”，而是搭分层模型网关</h2>
+<p>在真实生产平台（对接我们在 <a href="../../agent-platforms/chapters/06-gateway-routing.html">03 · 智能体平台第 06 章</a> 讲过的 MaaS 网关）中，最划算的做法往往是按硬件梯度与任务专长组合部署：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>MULTI-MODEL TIERED ROUTING BLUEPRINT</span><span>用最小硬件总成本覆盖全公司 95% 场景</span></div>
+  <div class="arch-grid three">
+    <div class="arch-box">
+      <strong>Tier A · 轻量高频路由/提取层</strong>
+      <span>部署 <strong>Qwen3.8-27B</strong>（1–2 张 L40S/4090）<br>承接意图分类、Query 改写、表单抽取、常规短问答，毫秒级响应、硬件极其便宜。</span>
+    </div>
+    <div class="arch-box">
+      <strong>Tier B · 长文知识与多模态主力层</strong>
+      <span>部署 <strong>DeepSeek-V4.1-Flash</strong>（8×H200 或 4×Blackwell NVFP4）<br>承接全公司 100K–1M 合同/财报/大文档 RAG、多模态看图诊断与多轮业务 Agent。</span>
+    </div>
+    <div class="arch-box">
+      <strong>Tier C · 专项编码与复杂攻坚层</strong>
+      <span>部署 <strong>GLM-5.3-Flash / 旗舰推理模型</strong>（或混合受信 API）<br>专门服务研发团队的跨文件仓库重构、自动化 PR 修复与复杂架构推演。</span>
+    </div>
+  </div>
+</div>
+
+<h2>3. 本专题全链路复盘清单（检验你是否已掌握 80%+ 核心知识）</h2>
+<ol>
+  <li>能讲清 DeepSeek-V4.1-Flash 为什么采用 <strong>20+20 层 CED</strong>（Prefill 8B / Decode 16B）且 Encoder 必须保留因果掩码。</li>
+  <li>能解释 <strong>~890 Bytes/Token</strong> 的 KV Cache 是如何靠 <strong>CSA2（Full/Reindex/Reuse 跨层共享）+ E2M1 FP4 + SWA 有界重放</strong>共同实现的。</li>
+  <li>理解 <strong>196B Engram 条件记忆模块</strong>为什么能卸载到主机 DDR5 内存，以及 <strong>DSpark</strong> 如何在 Decode 阶段提高算术强度。</li>
+  <li>面对给定预算，能独立画出<strong>前缀亲和网关 + vLLM/SGLang + TP/EP + HiCache</strong>（或大规模 <strong>PD 分离</strong>）的完整生产架构图，并知道每个核心启动参数的调优方向。</li>
+  <li>掌握 <strong>Prompt 静态前缀锚定布局</strong>与线上 TTFT 尖峰、OOM、量化退化的排障路径，并清楚何时该选 DeepSeek Flash、何时该换 Qwen 或 GLM。</li>
+</ol>
+
+      <div class="lesson-footer"><a href="06-agent-long-context-practice.html">← 06 · 上一章</a><a class="next" href="../index.html">返回专题总览 ↑</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  
+</body>
+</html>

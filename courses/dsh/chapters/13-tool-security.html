@@ -36,6 +36,20 @@ if (decision === "require-approval") {
   <li><strong>网络工具</strong>：强制出口策略与响应体上限；<strong>正则字符串过滤命令永远不是可靠沙箱</strong>（例如 <code>base64 -d | sh</code> 即可绕过关键字黑名单）。</li>
 </ul>
 
+
+<!-- DSH13-BP -->
+<div class="arch-blueprint">
+  <div class="arch-title"><span>DEFENSE-IN-DEPTH TOOL EXECUTION GATEWAY</span><span>模型输出视为不可信输入 · 四道关卡缺一不可</span></div>
+  <div class="pipeline">
+    <div><b>1 · Schema 校验</b><small>强类型与边界验证，拒绝畸形字段</small></div>
+    <i>→</i>
+    <div><b>2 · Policy 策略裁决</b><small>绑定用户身份判 <code>allow / deny / approval</code></small></div>
+    <i>→</i>
+    <div><b>3 · 参数哈希绑定审批</b><small>人工确认精确参数摘要；超时默认 Fail-Closed</small></div>
+    <i>→</i>
+    <div class="pipeline-final"><b>4 · 隔离沙箱执行</b><small>realpath 锁目录 · 出口禁私网 · cgroup 限配额</small></div>
+  </div>
+</div>
 <h2>4. 交互实验：工具安全守卫推演器</h2>
 <div class="lab" id="sec-lab">
   <div class="lab-head"><span>INTERACTIVE LAB · TOOL SECURITY GUARD</span><b>路径穿越、SSRF 与审批策略判定</b></div>

@@ -5,6 +5,21 @@
 <h2>3. 成本控制杠杆</h2><ul><li>解析：按质量路由，原生文本优先，必要页面才用 OCR/VLM。</li><li>Embedding：批处理、增量更新、去重，避免重复向量化。</li><li>Retrieval：先过滤再检索，控制候选量，避免不必要的多路 query。</li><li>Rerank：只处理候选池，按 query 风险与复杂度自适应。</li><li>Generation：上下文去重压缩，模型分层路由，缓存安全地复用。</li><li>Storage：原文对象存储，向量量化，旧 generation 生命周期清理。</li></ul>
 <h2>4. 发布与灾备清单</h2><div class="stage-list"><div><section><b>Backup</b><p>业务 DB、对象存储、索引快照、配置与密钥按策略备份。</p></section></div><div><section><b>Restore drill</b><p>定期演练恢复时间、数据一致性和索引重建。</p></section></div><div><section><b>Migration</b><p>数据库 schema、parser、embedding 和 index generation 升级可回滚。</p></section></div><div><section><b>Security</b><p>Secrets、TLS、网络出口、RBAC、审计、补丁与镜像来源。</p></section></div></div>
 <h2>5. PoC 到生产的典型差距</h2><p>PoC 关注功能跑通；生产还要处理租户权限、索引滞后、突发任务、重试风暴、失败回放、模型降级、速率限制、容量隔离、备份恢复、许可证和安全更新。上线前用故障注入验证队列/搜索/模型部分不可用时的行为。</p>
+
+<!-- KB18-BP -->
+<div class="arch-blueprint">
+  <div class="arch-title"><span>PRODUCTION RAG HIGH-AVAILABILITY TOPOLOGY</span><span>读写物理隔离：批量入库峰值绝不抖动在线问答延迟</span></div>
+  <div class="arch-grid two">
+    <div class="arch-zone highlight">
+      <div class="arch-zone-label"><span>在线低延迟查询链路（SLO: P95 TTFT &lt; 1.2s）</span></div>
+      <div class="arch-box"><strong>API Gateway → Online Retrieval Pod → Search Read Replicas + Rerank GPU + LLM Pool</strong><span>独立连接池、熔断超时与只读搜索副本，完全不受后台大批量导库影响。</span></div>
+    </div>
+    <div class="arch-zone info">
+      <div class="arch-zone-label"><span>离线弹性入库流水线（按队列积压自动扩缩 KEDA）</span></div>
+      <div class="arch-box"><strong>Connector → Kafka/Redis Queue → OCR/Parser Pool + Batch Embedding GPU → Primary Index</strong><span>异步削峰填谷，单租户一次导入 10 万份 PDF 自动限速排队，坏文件进 DLQ。</span></div>
+    </div>
+  </div>
+</div>
 <h2>6. 交互实验：RAG 生产容量与月度成本估算器</h2>
 <div class="lab" id="cap-lab">
   <div class="lab-head"><span>INTERACTIVE LAB · RAG CAPACITY &amp; COST</span><b>向量内存、存储体积与月度 Token 成本一阶估算</b></div>

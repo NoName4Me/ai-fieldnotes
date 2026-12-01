@@ -146,7 +146,23 @@
         <p>算术强度 <code>I = 总浮点运算量 (FLOPs) / 总显存读写字节数 (Bytes)</code>。每块芯片都有一个临界拐点（Ridge Point）<code>I* = 峰值算力 / 显存带宽</code>。当负载的 <code>I &lt; I*</code> 时是 <strong>Memory-bound</strong>（算力单元饿着等数据）；当 <code>I ≥ I*</code> 时才是 <strong>Compute-bound</strong>（算力吃满）。</p>
       </div>
 
-      <h2 id="gpu">5. GPU 与并行计算执行模型</h2>
+      
+<!-- FN01-BLUEPRINT -->
+<div class="arch-blueprint">
+  <div class="arch-title"><span>COMPUTE-MEMORY PYRAMID &amp; ROOFLINE INTUITION</span><span>越靠近算术核心越快但越小 · 数据搬运决定实际算力兑现率</span></div>
+  <div class="pipeline">
+    <div><b>Registers / Tensor Core</b><small>~1 ns · 几十 TB/s<br>矩阵乘加发生的终点</small></div>
+    <i>↔</i>
+    <div><b>GPU Shared Mem / L1 SRAM</b><small>数 ns · ~20 TB/s<br>FlashAttention 分块驻留区</small></div>
+    <i>↔</i>
+    <div><b>GPU HBM3 / HBM3e</b><small>~200 ns · 3.3–4.8 TB/s<br>权重与活跃 KV Cache 主场</small></div>
+    <i>↔</i>
+    <div><b>Host DDR5 DRAM</b><small>PCIe 32–64 GB/s<br>Engram / 二级 HiCache 卸载</small></div>
+    <i>↔</i>
+    <div class="pipeline-final"><b>NVMe SSD / RDMA 网络</b><small>5–50 GB/s<br>Safetensors 冷启动与跨机传输</small></div>
+  </div>
+</div>
+<h2 id="gpu">5. GPU 与并行计算执行模型</h2>
       <p>
         与 CPU 相反，GPU 把芯片面积主要给了海量算术单元（SM / Streaming Multiprocessor 与 Tensor Cores）和极宽的 HBM 显存总线，靠切换成千上万个轻量线程来掩盖访存延迟——它追求的是<strong>总吞吐</strong>，而不是单线程延迟。
       </p>

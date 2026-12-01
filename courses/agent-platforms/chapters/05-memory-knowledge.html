@@ -39,6 +39,44 @@
   <li><strong>引用协议透传</strong>：知识引擎返回的 <code>chunk_id / doc_url / page</code> 必须经编排引擎直通前端气泡渲染，避免在中间节点被纯文本拼接弄丢。</li>
 </ul>
 
+
+<!-- AP05-BLUEPRINT -->
+<h2>3.5 四级记忆与受控知识注入完整流水线图</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>MEMORY &amp; KNOWLEDGE ORCHESTRATION PIPELINE</span><span>读写分离：在线同步组装上下文 · 离线异步提炼长期记忆</span></div>
+  <div class="arch-zone highlight">
+    <div class="arch-zone-label"><span>在线读路径（Turn 准入前并发拉取，总预算 &lt; 120ms）</span></div>
+    <div class="arch-grid three">
+      <div class="arch-box"><strong>1. Session Projection</strong><span>按 <code>thread_id</code> 拉取近期对话 + 最新摘要（保留固定前缀不动）</span></div>
+      <div class="arch-box"><strong>2. Scoped User Memory</strong><span>严格限定 <code>(tenant_id, user_id)</code> 检索 Top-5 长期偏好/背景事实</span></div>
+      <div class="arch-box"><strong>3. Principal-Bound RAG</strong><span>透传<strong>当前登录用户</strong> ACL 组过滤知识库，返回带引用锚点片段</span></div>
+    </div>
+  </div>
+  <div class="arch-connector">↓ 本轮对话结束后，通过消息队列异步触发写路径（零阻塞用户响应！） ↓</div>
+  <div class="arch-zone info">
+    <div class="arch-zone-label"><span>离线写路径（Memory Extraction &amp; Consolidation Worker）</span></div>
+    <div class="pipeline">
+      <div><b>事实提取</b><small>小模型识别值得跨会话保留的明确事实（过滤闲聊与猜测）</small></div>
+      <i>→</i>
+      <div><b>冲突消解决策</b><small>对比相似旧记忆执行 <code>NOOP | ADD | UPDATE | SUPERSEDE</code></small></div>
+      <i>→</i>
+      <div class="pipeline-final"><b>带血缘入库</b><small>写入 <code>source_msg_id</code>、置信度与有效期，暴露给用户面板可删改</small></div>
+    </div>
+  </div>
+</div>
+
+<div class="code-card"><div class="code-head"><span>MEMORY CONSOLIDATION RECORD · POSTGRESQL + PGVECTOR</span><button data-copy="ap05-sql">复制</button></div><pre><code id="ap05-sql" class="language-sql">CREATE TABLE user_memories (
+  id UUID PRIMARY KEY,
+  tenant_id UUID NOT NULL,
+  user_id UUID NOT NULL,
+  fact_text TEXT NOT NULL,                 -- 如 "主力开发语言为 Go 与 TypeScript，偏好简洁表格输出"
+  category TEXT NOT NULL,                  -- preference | project_context | constraint
+  source_conversation_id UUID NOT NULL,    -- 可追溯从哪次对话提炼而来
+  superseded_by UUID,                      -- 旧事实被更新后软失效而非直接抹除历史
+  embedding VECTOR(1024) NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_mem_scope ON user_memories (tenant_id, user_id) WHERE superseded_by IS NULL;</code></pre></div>
 <h2>4. 检查点</h2>
 <div class="checkpoint"><p>管理员用自己的账号创建了一个“全公司 HR 问答 Agent”并发布给全员使用。为什么说“用 Agent 创建者的权限去查询知识库”是一个灾难级安全漏洞？</p><details><summary>展开参考答案</summary><p>这属于经典的混淆代理人（Confused Deputy）越权漏洞：普通员工通过该 Agent 可以间接查出只有管理员才有权查看的薪酬或人事机密文档。检索权限必须始终绑定<strong>当前发起查询的终端用户身份</strong>（或显式划定的最小公共权限集合）。</p></details></div>
 

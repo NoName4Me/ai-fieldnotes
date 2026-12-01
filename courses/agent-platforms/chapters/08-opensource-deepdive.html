@@ -44,6 +44,42 @@
   <a href="https://github.com/labring/FastGPT" target="_blank" rel="noreferrer">FastGPT GitHub 仓库 ↗</a>
 </div>
 
+
+<!-- AP08-BLUEPRINT -->
+<h2>2.5 四大开源项目内部架构取舍视觉对照</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>ARCHITECTURAL DNA COMPARISON</span><span>为什么不同技术背景的团队会对它们做出截然不同的评价</span></div>
+  <div class="arch-grid two">
+    <div class="arch-zone info">
+      <div class="arch-zone-label"><span>Coze Studio · Go DDD 微服务派</span><small>高并发后端工程规范</small></div>
+      <div class="arch-box">
+        <strong>ReactFlow 画布 → Go API/Domain 层 → NSQ 队列 → MySQL + ES + Milvus + MinIO</strong>
+        <span>优势：接口契约严密、Go 协程承载大并发流式网关开销极小、存储各司其职。<br>代价：基础设施组件重，本地改一个新节点需跨前后端与 DDD 多层。</span>
+      </div>
+    </div>
+    <div class="arch-zone highlight">
+      <div class="arch-zone-label"><span>Dify · Python 一体化敏捷派</span><small>最快从 0 到 1 交付全功能平台</small></div>
+      <div class="arch-box">
+        <strong>Next.js → Flask API + Celery 异步 Worker → Postgres + Redis + 可插拔向量库 + Dify-Sandbox</strong>
+        <span>优势：内置模型/工具插件市场最全，产品经理与算法工程师直接上手。<br>代价：重度二开时需小心跟上游高频版本迭代产生合并冲突。</span>
+      </div>
+    </div>
+    <div class="arch-zone">
+      <div class="arch-zone-label"><span>LangGraph · 状态机内核派</span><small>复杂自治 Agent 研发首选</small></div>
+      <div class="arch-box">
+        <strong>Python/TS StateGraph 代码 → Pregel Runtime → Postgres Checkpointer + LangSmith/Langfuse</strong>
+        <span>优势：无画布表达力天花板，原生支持任意复杂回环、并发归约与长时中断恢复。<br>代价：不送现成的多租户后台、知识库管理页和业务运营门户。</span>
+      </div>
+    </div>
+    <div class="arch-zone warn">
+      <div class="arch-zone-label"><span>FastGPT · 知识问答工作流派</span><small>全栈 TypeScript 紧凑架构</small></div>
+      <div class="arch-box">
+        <strong>Next.js 全栈 TS → MongoDB（应用与数据集）+ pgvector/Milvus（向量）</strong>
+        <span>优势：对 QA 问答对拆分、混合检索调试和中文企业客服场景打磨很细。<br>代价：商业分发或去品牌化前必须严格审查其开源协议附加条款。</span>
+      </div>
+    </div>
+  </div>
+</div>
 <h2>3. 检查点</h2>
 <div class="checkpoint"><p>为什么说 Coze Studio（Go + MySQL/ES/Milvus/NSQ/MinIO）在初期部署门槛上高于单机 Compose 跑起来的轻量工具，但更接近中大型企业微服务架构？</p><details><summary>展开参考答案</summary><p>它将元数据（MySQL）、缓存（Redis）、全文检索（ES）、向量检索（Milvus）、异步队列（NSQ）和对象存储（MinIO）按职责拆分成独立基础设施组件，并用 Go DDD 分层承载高并发编排——初期运维组件多，但在高并发扩展、资源独立伸缩和故障域隔离上留足了企业级空间。</p></details></div>
 

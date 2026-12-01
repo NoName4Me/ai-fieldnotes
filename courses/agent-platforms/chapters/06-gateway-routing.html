@@ -45,6 +45,51 @@
   </div>
 </div>
 
+
+<!-- AP06-BLUEPRINT -->
+<h2>1.5 模型网关（MaaS）内部处理流水线与合规熔断蓝图</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>AI MODEL GATEWAY (MaaS) REQUEST PIPELINE</span><span>统一鉴权配额 → 合规域过滤 → 前缀缓存一致性路由 → 账单对账</span></div>
+  <div class="pipeline">
+    <div><b>1 · 虚拟 Key 鉴权</b><small>解析 <code> tenant / app / env</code>，绝不向业务方暴露上游真实主 Key</small></div>
+    <i>→</i>
+    <div><b>2 · 双层令牌桶限流</b><small>Redis 原子检查 RPM 与预估输入 TPM + 月度预算硬上限</small></div>
+    <i>→</i>
+    <div><b>3 · 合规域与分层路由</b><small>机密数据锁死私有 vLLM/SGLang 池；按 <code>X-Session-ID</code> 粘性选节点</small></div>
+    <i>→</i>
+    <div><b>4 · 协议适配与熔断重试</b><small>归一化 <code>reasoning / tool_calls</code>；遇 429/503 在<strong>同合规域内</strong>平滑切换备用池</small></div>
+    <i>→</i>
+    <div class="pipeline-final"><b>5 · 流式计量记账</b><small>读取终态 <code>usage</code>（区分缓存命中价与原价）写入异步账本</small></div>
+  </div>
+</div>
+
+<div class="code-card"><div class="code-head"><span>LITELLM / GATEWAY ROUTING CONFIG · YAML 生产配置范式</span><button data-copy="ap06-yaml">复制</button></div><pre><code id="ap06-yaml" class="language-yaml">model_list:
+  # 主力私有化长文/多模态池（两台 8xH200 开启会话亲和）
+  - model_name: internal-flash-default
+    litellm_params:
+      model: openai/deepseek-v4.1-flash
+      api_base: http://10.0.10.11:30000/v1
+      api_key: os.environ/INTERNAL_VLLM_KEY
+      rpm: 600
+  - model_name: internal-flash-default
+    litellm_params:
+      model: openai/deepseek-v4.1-flash
+      api_base: http://10.0.10.12:30000/v1
+      api_key: os.environ/INTERNAL_VLLM_KEY
+      rpm: 600
+
+  # 同内网轻量降级池（防止主池满载时把内网数据泄露给公有云！）
+  - model_name: internal-fallback-qwen
+    litellm_params:
+      model: openai/qwen3.5-122b
+      api_base: http://10.0.10.21:8000/v1
+      api_key: os.environ/INTERNAL_VLLM_KEY
+
+router_settings:
+  routing_strategy: least-busy
+  fallbacks: [{"internal-flash-default": ["internal-fallback-qwen"]}]
+  num_retries: 2
+  timeout: 180</code></pre></div>
 <h2>2. 交互实验：模型路由与降级策略模拟器</h2>
 <div class="lab" id="gw-lab">
   <div class="lab-head"><span>INTERACTIVE LAB · MODEL GATEWAY ROUTER</span><b>根据场景、合规与故障状态推演网关路由决策</b></div>

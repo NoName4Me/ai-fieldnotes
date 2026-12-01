@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="图解 MoE 在 NVLink 与 RDMA 上的通信形态，测算全量、Engram 卸载、NVFP4 与 GGUF 真实硬件配置。">
+  <title>03 · 硬件规划与并行切分：TP / EP / DP 与四档算卡方案 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="hide-mobile">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="active">DeepSeek Flash</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← DeepSeek Flash 总览</a><div class="nav-group-label">模型原理深度剖析</div><a href="00-evolution-and-positioning.html">00 · 为什么需要 Flash 与演进</a><a href="01-ced-and-csa2.html">01 · CED 结构与 CSA2 压缩</a><a href="02-moe-engram-mhc-dspark.html">02 · MoE、Engram 与 DSpark</a><div class="nav-group-label">硬件拓扑与并行规划</div><a class="selected" href="03-hardware-and-topology.html">03 · 硬件规划与并行切分</a><div class="nav-group-label">生产部署与量化实战</div><a href="04-production-deploy-vllm-sglang.html">04 · 生产部署架构与逐参拆解</a><a href="05-quantization-and-local.html">05 · FP8 / NVFP4 与本地卸载</a><div class="nav-group-label">应用接入与排障调优</div><a href="06-agent-long-context-practice.html">06 · 多模态、1M 上下文与排障</a><div class="nav-group-label">生态选型对比</div><a href="07-open-models-landscape.html">07 · 对比 Qwen / GLM 与选型</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 03 <span>硬件拓扑与并行规划 · 约 40 分钟 · 含算卡器</span></div>
+      <h1>硬件规划与并行切分：TP / EP / DP 与四档算卡方案</h1>
+      
+<p class="lead">吃透了内部结构，现在进入硬核工程规划：<strong>手里有什么卡、怎么切分模型（TP / EP / DP / PP）、需要配多大的主机内存和网络带宽、能扛多少并发？</strong>这一章用清晰的硬件拓扑图和算卡器给你定死标准。</p>
+
+<h2>1. MoE 大模型必懂的四种并行切分方式（TP vs EP vs DP vs PP）</h2>
+<p>部署稠密模型（如 70B Dense）通常只需要无脑设一个 <code>--tp 4</code> 或 <code>--tp 8</code>；但面对 284B–552B 的稀疏 MoE 模型，选错并行方式会让通信延迟吞掉一半吞吐：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>PARALLELISM STRATEGIES FOR SPARSE MOE</span><span>不同并行策略切什么、走什么通信原语、需要什么硬件互联</span></div>
+  <div class="arch-grid two">
+    <div class="arch-box">
+      <strong>1. Tensor Parallel（TP · 张量并行）</strong>
+      <span><strong>切法</strong>：把每一层的矩阵按行/列切到 N 张卡上协同算。<br><strong>通信</strong>：每层触发高频同步 <code>AllReduce</code>。<br><strong>铁律</strong>：<strong>必须锁在单机 NVLink 域内（TP ≤ 8）</strong>，绝不跨机跑 TP！</span>
+    </div>
+    <div class="arch-box">
+      <strong>2. Expert Parallel（EP · 专家并行）</strong>
+      <span><strong>切法</strong>：每张卡存放一部分完整的 MoE 专家（如 256 个专家分给 8 张卡，每卡 32 个），避免专家矩阵被 TP 切得太碎导致小矩阵效率低下。<br><strong>通信</strong>：Token 按路由结果做 <code>All-to-All</code> 分发与回收。</span>
+    </div>
+    <div class="arch-box">
+      <strong>3. Data Parallel Attention（DP · 注意力数据并行）</strong>
+      <span><strong>切法</strong>：不同卡处理不同请求的 Attention（各自管各自的 KV Cache，不重复存副本），到 MoE 层再汇合做 EP <code>All-to-All</code>（即 SGLang/vLLM 常用的 <code>DP+EP / DEP</code> 模式）。<br><strong>优势</strong>：高并发吞吐利器！</span>
+    </div>
+    <div class="arch-box">
+      <strong>4. Pipeline Parallel（PP · 流水线并行）</strong>
+      <span><strong>切法</strong>：比如双机 16 卡装超全量模型时，机器 1 跑前 20 层（Encoder），机器 2 跑后 20 层（Decoder）。<br><strong>通信</strong>：仅在层切分点点对点传激活张量，<strong>跨机普通 RDMA/RoCE 也能跑</strong>。</span>
+    </div>
+  </div>
+</div>
+
+<h2>2. 四档真实硬件落地矩阵（从数据中心到个人工作站）</h2>
+<table class="data-table"><thead><tr><th>档位与目标版本</th><th>权重落盘 / HBM 占用</th><th>推荐服务器 / 工作站配置</th><th>推荐并行切分</th><th>适用定位</th></tr></thead><tbody>
+<tr>
+  <td><strong>Tier 1 · 旗舰原生多模态生产</strong><br><code>DeepSeek-V4.1-Flash</code></td>
+  <td>全包 ~510 GB（若开启 Engram 卸载主机 RAM，HBM 权重压至 ~320 GB）</td>
+  <td><strong>1 台 8×H200 (141GB×8 = 1.12TB HBM)</strong> 或 <strong>8×B200</strong> + NVSwitch + 1TB DDR5 + 2TB NVMe</td>
+  <td><code>TP=8</code> 或 <code>TP=4 + EP</code>（高并发开启 DP Attention）</td>
+  <td>企业主力生产集群：完整多模态 + 1M 窗口 + 百路并发</td>
+</tr>
+<tr>
+  <td><strong>Tier 2 · 高性价比生产集群</strong><br><code>V4-Flash FP8</code> / <code>V4.1 量化</code></td>
+  <td>~285 GB（FP8）</td>
+  <td><strong>1 台 8×H100 / H800 / H20 (80–96GB×8 = 640–768GB)</strong> + 768GB DDR5</td>
+  <td><code>TP=8 + EP</code></td>
+  <td>主流 80G 8 卡机主力方案，留足 200GB+ HBM 给并发 KV 与激活</td>
+</tr>
+<tr>
+  <td><strong>Tier 3 · 新一代 4 卡紧凑生产</strong><br><code>V4-Flash-NVFP4</code></td>
+  <td><strong>~145 GB</strong>（Blackwell 硬件原生 4-bit 浮点）</td>
+  <td><strong>4×B200 (192GB)</strong> 或 <strong>4×RTX PRO 6000 Blackwell (96GB×4 = 384GB)</strong></td>
+  <td><code>TP=4 + EP</code></td>
+  <td>中小团队最小高吞吐生产底座，硬件采购成本砍半</td>
+</tr>
+<tr>
+  <td><strong>Tier 4 · 本地研发与单人验证</strong><br><code>GGUF Q4 / Q3</code></td>
+  <td>~150 GB – 240 GB</td>
+  <td><strong>Mac Studio M2/M3 Ultra / M4 Max-Ultra (512GB 统一内存)</strong>，或 <strong>512GB DDR5 工作站 + 1–2×RTX 4090/5090</strong></td>
+  <td><code>llama.cpp</code> 注意力/共享层驻 GPU + 稀疏专家驻 RAM</td>
+  <td>离线调试 Agent 逻辑、个人长文分析（1–2 并发，非线上服务）</td>
+</tr>
+</tbody></table>
+
+<h2>3. 配套主机资源红线（别在阴沟里翻船）</h2>
+<div class="concept-grid">
+  <div>
+    <small>HOST DRAM</small>
+    <b>系统内存 ≥ 512 GB – 1 TB</b>
+    <p>一是权重初始化与分片加载需要内存缓冲；二是开启 <strong>Engram 查找表卸载</strong>与 SGLang <strong>HiCache（二级主机内存 KV 缓存）</strong>后，大容量多通道 DDR5 能直接当廉价准显存用。</p>
+  </div>
+  <div>
+    <small>IPC &amp; SHM</small>
+    <b>Docker <code>--shm-size ≥ 32g</code></b>
+    <p>多卡 PyTorch / NCCL / SGLang 进程间通过共享内存高速交换控制块与张量元数据。Docker 默认仅 <code>64MB</code> <code>/dev/shm</code>，不改必崩！务必加 <code>--shm-size 32g --ipc=host</code>。</p>
+  </div>
+  <div>
+    <small>STORAGE &amp; NUMA</small>
+    <b>NVMe RAID0 + NUMA 绑核</b>
+    <p>510GB 权重在 SATA SSD 上加载要 18 分钟，在 PCIe 4.0/5.0 NVMe 上仅需 ~50 秒；双路 CPU 服务器需确保每个 GPU 进程绑定在所属 PCIe Root Complex 同侧的 NUMA 节点上。</p>
+  </div>
+</div>
+
+<h2>4. 交互实验：DeepSeek Flash 算卡与并行拓扑规划器</h2>
+<div class="lab" id="df-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · HARDWARE &amp; PARALLELISM PLANNER</span><b>实时测算显存拆解、所需卡数与推荐并行参数</b></div>
+  <div class="lab-grid-inputs">
+    <label>部署模型与精度档位
+      <select id="df-model">
+        <option value="v41-full">DeepSeek-V4.1-Flash 全量原版 (~510 GB)</option>
+        <option value="v41-offload" selected>DeepSeek-V4.1-Flash + Engram 卸载主机 RAM (~320 GB HBM)</option>
+        <option value="v4-fp8">DeepSeek-V4-Flash FP8 (~285 GB)</option>
+        <option value="v4-nvfp4">DeepSeek-V4-Flash NVFP4 (~145 GB · 需 Blackwell)</option>
+        <option value="gguf-q4">社区 4-bit GGUF (~210 GB · 工作站/Mac 折中)</option>
+      </select>
+    </label>
+    <label>目标加速器规格
+      <select id="df-gpu">
+        <option value="141" selected>NVIDIA H200 SXM (141 GB · NVLink)</option>
+        <option value="80">NVIDIA H100 / H800 (80 GB · NVLink)</option>
+        <option value="96">NVIDIA H20 / RTX PRO 6000 Blackwell (96 GB)</option>
+        <option value="192">NVIDIA B200 (192 GB · NVLink)</option>
+        <option value="512">Apple Mac Studio (512 GB 统一内存)</option>
+        <option value="24">单卡/多卡 RTX 4090 (24 GB · PCIe)</option>
+      </select>
+    </label>
+    <label>单请求平均上下文长度（Tokens，最高 1,000,000）
+      <input id="df-ctx" type="number" min="4096" max="1000000" step="8192" value="131072">
+    </label>
+    <label>并发活跃请求数（Batch Size）
+      <input id="df-batch" type="number" min="1" max="256" value="24">
+    </label>
+  </div>
+  <div class="lab-metrics">
+    <div class="lab-metric"><small>HBM 权重占用</small><strong id="df-w">—</strong></div>
+    <div class="lab-metric"><small>并发总 KV Cache</small><strong id="df-kv">—</strong></div>
+    <div class="lab-metric"><small>总需求 / 推荐拓扑</small><strong id="df-cards">—</strong></div>
+  </div>
+  <pre id="df-out"></pre>
+</div>
+
+<h2>5. 检查点</h2>
+<div class="checkpoint"><p>手里有一台 8×H100 (80GB×8 = 640GB 总显存) 服务器，想部署 <code>DeepSeek-V4.1-Flash</code>（全包约 510GB）并支撑 32 路 128K 长上下文并发，直接全塞进 HBM 会遇到什么风险？应该怎么调？</p><details><summary>展开参考答案</summary><p>640GB 总显存按 <code>0.88–0.90</code> 安全水位只剩约 570GB 可用；扣除 510GB 权重和约 35–45GB 的激活工作区、CUDA Graph 及通信缓冲区后，留给 KV Cache 的空间只剩十几 GB，高并发或大 Prefill 极易 OOM。最佳做法是：1) 将 196B Engram 查找表卸载至主机 DDR5 内存（省出上百 GB HBM）；2) 开启 FP8/FP4 KV Cache 与 SGLang <code>--enable-hierarchical-cache</code> 把冷前缀溢出到主机 RAM。</p></details></div>
+
+      <div class="lesson-footer"><a href="02-moe-engram-mhc-dspark.html">← 02 · 上一章</a><a class="next" href="04-production-deploy-vllm-sglang.html">下一章：04 · 生产级部署架构 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const MODELS = {
+    'v41-full':    { name: 'DeepSeek-V4.1-Flash 全量原版', weightGB: 510, kvBpt: 890, ramNote: '建议主机 DDR5 ≥ 768GB–1TB 保障冷启动与二级 HiCache。' },
+    'v41-offload': { name: 'DeepSeek-V4.1-Flash (Engram 卸载主机 RAM)', weightGB: 320, kvBpt: 890, ramNote: '需 512GB–1TB 多通道 DDR5 承载 196B Engram 稀疏查找表。' },
+    'v4-fp8':      { name: 'DeepSeek-V4-Flash (FP8)', weightGB: 285, kvBpt: 1100, ramNote: '主流 8×80G/96G 节点黄金搭档，主机内存建议 ≥ 512GB。' },
+    'v4-nvfp4':    { name: 'DeepSeek-V4-Flash (NVFP4)', weightGB: 145, kvBpt: 950, ramNote: '要求 Blackwell 架构（B200 / RTX PRO 6000）原生硬件 FP4 支持。' },
+    'gguf-q4':     { name: '社区动态 4-bit GGUF（保护路由层）', weightGB: 210, kvBpt: 1200, ramNote: '适合 512GB Mac Studio 或大内存 Linux 工作站 (-ot 卸载路由专家)，限低并发。' }
+  };
+  const $ = id => document.getElementById(id);
+  function run() {
+    const m = MODELS[$('df-model').value];
+    const gpuGB = parseFloat($('df-gpu').value);
+    const ctx = Math.max(4096, parseInt($('df-ctx').value, 10) || 131072);
+    const batch = Math.max(1, parseInt($('df-batch').value, 10) || 1);
+
+    const kvGB = (m.kvBpt * ctx * batch) / (1024 ** 3);
+    const overheadGB = Math.max(12, m.weightGB * 0.10);
+    const totalGB = m.weightGB + kvGB + overheadGB;
+    const rawCards = Math.max(1, Math.ceil(totalGB / (gpuGB * 0.88)));
+    const tp = rawCards <= 1 ? 1 : rawCards <= 2 ? 2 : rawCards <= 4 ? 4 : rawCards <= 8 ? 8 : Math.ceil(rawCards / 8) * 8;
+
+    $('df-w').textContent = m.weightGB + ' GB';
+    $('df-kv').textContent = kvGB.toFixed(1) + ' GB';
+    $('df-cards').textContent = gpuGB === 512
+      ? (totalGB <= 450 ? '1 台 512G Mac' : '超单机上限')
+      : `${tp} × ${gpuGB}G (${totalGB.toFixed(0)}G 需求)`;
+
+    let plan = '';
+    if (gpuGB === 24) {
+      plan = '⚠️ 纯 GPU 显存严重不足！若为工作站，请配备 ≥384GB DDR5 主机内存并使用第 05 章 llama.cpp `-ot ".ffn_.*_exps.=CPU"` 混合卸载方案；若需高吞吐生产，请换用企业级多卡或改选 Qwen3.8-27B。';
+    } else if (gpuGB === 512) {
+      plan = totalGB <= 450
+        ? '✓ 单台 512GB Mac Studio 可完整装入统一内存（记得调高 iogpu.wired_limit_mb），适合 1–2 并发本地深度研发体验。'
+        : '⚠️ 超过单台 512GB 安全水位，请调小并发/窗口或选择更紧致的量化档位。';
+    } else if (tp <= 8) {
+      plan = `✓ 单机生产拓扑：推荐 1 台 ${tp}×${gpuGB}GB NVLink 服务器，启动参数设 --tp ${tp} --enable-ep --speculative-algorithm DSPARK --enable-hierarchical-cache。`;
+    } else {
+      plan = `⚡ 多机集群拓扑：总需求已超单机 8 卡，建议采用 ${tp / 8} 节点 RDMA 互联（跨机 PP 或大规模 PD 分离：Prefill 池 + Mooncake RDMA + Decode 池）。`;
+    }
+
+    $('df-out').textContent =
+      `模型档位：${m.name}\n` +
+      `显存账本：权重 ${m.weightGB} GB + 并发 KV ${kvGB.toFixed(1)} GB (${(m.kvBpt * ctx / 1048576).toFixed(0)} MB/请求 × ${batch}) + 激活/NCCL预留 ${overheadGB.toFixed(1)} GB = 共 ${totalGB.toFixed(1)} GB\n` +
+      `拓扑建议：${plan}\n` +
+      `主机要求：${m.ramNote}`;
+  }
+  ['df-model', 'df-gpu', 'df-ctx', 'df-batch'].forEach(id => $(id).addEventListener('input', run));
+  run();
+})();
+</script>
+</body>
+</html>

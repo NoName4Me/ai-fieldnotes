@@ -4,4 +4,15 @@
 <h2>3. 交付验收表</h2><table class="metric-table"><tr><th>维度</th><th>最低交付</th><th>可提升目标（按语料设定）</th></tr><tr><td>数据完整</td><td>同步状态可见，失败可重试。</td><td>可重放、增量和删除传播。</td></tr><tr><td>检索</td><td>计算 Recall@10 与 MRR。</td><td>按 query 类型建立分层目标。</td></tr><tr><td>答案</td><td>有引用，支持拒答。</td><td>Claim-level evidence validation。</td></tr><tr><td>安全</td><td>跨租户/无权限负向测试全通过。</td><td>自动 ACL 回归和审计。</td></tr><tr><td>性能</td><td>报告 P50/P95、token 和成本。</td><td>按负载压测并定义 SLO。</td></tr><tr><td>运维</td><td>部署、升级、备份/恢复文档。</td><td>故障注入、自动告警与回滚。</td></tr></table>
 <h2>4. 必须提交的实验报告</h2><p>报告 baseline 与每次改动的同一评估集结果；至少比较 fixed vs structure-aware chunking、dense vs hybrid、无 rerank vs rerank。记录质量、延迟、成本的 trade-off，并解释失败样本。不能只贴整体平均分。</p>
 <h2>5. 设计答辩问题</h2><div class="checkpoint"><p>1. 如何证明一个回答使用了最新且有权访问的证据？<br>2. 如何区分解析失败、索引缺失、召回失败和生成失败？<br>3. 替换 embedding 模型时如何迁移和回滚？<br>4. 如何证明缓存不会跨租户泄漏？<br>5. 为什么你选择的平台/框架/数据库适合当前工作负载？</p><details><summary>答辩评价维度</summary><p>边界清晰、决策有证据、指标可复现、错误可诊断、权限可验证、生命周期可维护、成本与业务价值相称。</p></details></div>
-<h2>完成标准</h2><p>你不仅能展示正常路径，还能演示一个过期文档、一个无权用户、一个解析失败文件和一个无答案 query 的行为，并从 Trace 中解释每一步发生了什么。</p><div class="lesson-footer"><a href="18-production.html">← 18 · 生产部署</a><a class="next" href="20-product-map.html">下一章：20 · 知识产品地图 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+<h2>完成标准</h2><p>你不仅能展示正常路径，还能演示一个过期文档、一个无权用户、一个解析失败文件和一个无答案 query 的行为，并从 Trace 中解释每一步发生了什么。</p>
+<!-- KB19-BP -->
+<h2>6. 企业知识系统全栈交付架构蓝图（毕业验收对照图）</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>END-TO-END ENTERPRISE KNOWLEDGE SYSTEM BLUEPRINT</span><span>把本专题 00–18 章全部串成一张可落地的生产架构图</span></div>
+  <div class="arch-grid three">
+    <div class="arch-box"><strong>数据与权限治理面</strong><span>IdP 身份同步 + 多源增量连接器 + 版面解析树 + 父子块版本血缘</span></div>
+    <div class="arch-box"><strong>混合检索与可信生成面</strong><span>Pre-filter ACL + BM25/Dense RRF + Cross-Encoder Rerank + 引用校验拒答</span></div>
+    <div class="arch-box"><strong>评估与持续运营面</strong><span>离线金标准回归集（Recall/nDCG/Faithfulness）+ 线上 OTel 追踪 + 坏答案派单闭环</span></div>
+  </div>
+</div>
+<div class="lesson-footer"><a href="18-production.html">← 18 · 生产部署</a><a class="next" href="20-product-map.html">下一章：20 · 知识产品地图 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
