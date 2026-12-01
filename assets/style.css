@@ -1364,6 +1364,24 @@ footer b {
   color: var(--ink);
 }
 
+.foundation-sidebar a.selected {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.foundation-sidebar a.is-done::after {
+  content: ' ✓';
+  color: var(--accent);
+}
+
+.foundation-sidebar .nav-group-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 8px 10px 4px;
+}
+
 .foundation-sidebar a:first-child {
   color: var(--accent-ink);
   font-weight: 600;

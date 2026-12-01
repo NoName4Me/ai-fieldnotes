@@ -1,1 +1,100 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="theme-color" content="#f8f7f4"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Foundations · AI Fieldnotes</title><link rel="stylesheet" href="../assets/style.css"></head><body><header class="topbar"><a class="brand" href="../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../index.html">工作台</a><a href="../courses/dsh/index.html">DSH</a><a href="../courses/knowledge-base/index.html">知识系统</a><a href="../foundations/index.html" class="active hide-mobile">基础知识</a><a class="github" href="https://github.com/NoName4Me/learn-ai-notebook" target="_blank" rel="noreferrer">GitHub ↗</a></nav></header><main class="foundation-main"><section class="foundation-hero"><div class="eyebrow">FOUNDATIONS / FROM SILICON TO AI SYSTEMS</div><h1>Understand the<br><em>whole stack.</em></h1><p>从电信号如何变成指令，到 GPU 如何执行矩阵乘法，再到 Transformer 如何生成 Token。建立理解 AI 系统所需的底层计算机与 AI 基础。</p></section><section class="foundation-intro"><h2>为什么要从底层学起？</h2><p>GPU 显存不足、KV Cache 命中率下降、向量检索变慢、Agent 工具调用阻塞，都需要沿着硬件、系统和算法解释瓶颈。每个主题支持就地概览与独立深读。</p></section><section class="foundation-grid"><a class="foundation-card" href="hardware-computing.html"><span>01 / HARDWARE</span><h2>计算机硬件与体系结构</h2><p>晶体管、逻辑门、CPU、指令集、缓存、内存、总线、GPU、并行计算、显存与互连。</p><b>从硅片到 GPU ↗</b></a><a class="foundation-card" href="systems-software.html"><span>02 / SYSTEMS</span><h2>系统软件与计算基础</h2><p>操作系统、进程线程、虚拟内存、文件系统、网络、容器、调度、并发与分布式系统。</p><b>从进程到集群 ↗</b></a><a class="foundation-card" href="math-and-ml.html"><span>03 / MATH & ML</span><h2>数学、算法与机器学习</h2><p>线性代数、概率统计、微积分、优化、损失函数、梯度下降、泛化与评估。</p><b>从向量到训练 ↗</b></a><a class="foundation-card" href="llm-and-inference.html"><span>04 / LLM SYSTEMS</span><h2>大模型与推理基础</h2><p>Token、Embedding、Transformer、Attention、训练阶段、量化、Batching、KV Cache 与推理服务。</p><b>从 Token 到生成 ↗</b></a></section><section class="foundation-map"><h2>贯通路线</h2><div class="foundation-chain"><span>物理器件</span><i>→</i><span>数字逻辑</span><i>→</i><span>CPU / GPU</span><i>→</i><span>OS / Runtime</span><i>→</i><span>数学 / 算法</span><i>→</i><span>模型</span><i>→</i><span>AI 应用</span></div><p>不是严格的先修依赖图，而是理解上层系统行为的一条主线。</p></section></main><footer><span>AI Fieldnotes <b>·</b> 底层基础知识底座</span><span><a href="../index.html">返回工作台首页 ↑</a></span></footer><script src="../assets/catalog.js"></script><script src="../assets/workbench.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="AI Foundations：从硬件算力、系统软件与分布式、数学与机器学习、大模型推理系统到数据存储与检索的五篇工程基础手册。">
+  <title>AI Foundations · 底层基础知识底座 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark">AI</span>
+      <span>AI Fieldnotes<small>个人 AI 工程工作台</small></span>
+    </a>
+    <nav>
+      <a href="../index.html">工作台</a>
+      <a href="../courses/dsh/index.html">DSH</a>
+      <a href="../courses/knowledge-base/index.html">知识系统</a>
+      <a href="../foundations/index.html" class="active hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/NoName4Me/learn-ai-notebook" target="_blank" rel="noreferrer">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <main class="foundation-main">
+    <section class="foundation-hero">
+      <h1>打通 AI 工程的<em>底层基础</em>。</h1>
+      <p>
+        显存为什么爆、Decode 为什么卡、工具超时为什么不能盲目重试、向量权限过滤为什么召回变空——这些线上问题最终都落回硬件、操作系统、数学、推理引擎与存储索引。每篇讲义均配有交互估算器或推演实验，支持按需随时查阅。
+      </p>
+      <div class="wb-progress-wrap" data-track-progress="foundations" style="max-width:360px;margin-top:22px;">
+        <div class="wb-progress-meta">
+          <span data-progress-count>已掌握 0 / 5</span>
+          <span data-progress-pct>0%</span>
+        </div>
+        <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+      </div>
+    </section>
+
+    <section class="foundation-grid">
+      <a class="foundation-card" href="hardware-computing.html">
+        <span>01 / HARDWARE &amp; ARCHITECTURE · 含 Roofline 估算器</span>
+        <h2>计算机硬件与体系结构</h2>
+        <p>晶体管与功耗墙、CPU/SIMD、缓存与内存数量级、Roofline 算术强度、GPU Warp 与共享内存、FP8/INT4 精度格式与 NVLink/RDMA 多卡互连。</p>
+        <b>进入第 01 篇 →</b>
+      </a>
+
+      <a class="foundation-card" href="systems-software.html">
+        <span>02 / SYSTEMS &amp; DISTRIBUTED · 含重试与隔离推演器</span>
+        <h2>系统软件与分布式基础</h2>
+        <p>内核态与系统调用、进程/协程/事件循环与协作式取消、虚拟内存与显存域、fsync/WAL、SSE/gRPC 流式背压、容器与 MicroVM 沙箱、幂等与租约原语。</p>
+        <b>进入第 02 篇 →</b>
+      </a>
+
+      <a class="foundation-card" href="math-and-ml.html">
+        <span>03 / MATH &amp; MACHINE LEARNING · 含向量度量实验器</span>
+        <h2>数学、算法与机器学习</h2>
+        <p>向量空间与 LoRA 低秩直觉、反向传播与 Norm、Softmax/交叉熵/KL 散度与评测统计、AdamW 显存拆解、任务指标选型与倒排/ANN 复杂度。</p>
+        <b>进入第 03 篇 →</b>
+      </a>
+
+      <a class="foundation-card" href="llm-and-inference.html">
+        <span>04 / LLM &amp; SERVING · 含部署显存与 KV 估算器</span>
+        <h2>大模型与推理系统基础</h2>
+        <p>BPE 分词与两类 Embedding、RoPE/GQA/MLA/MoE 现代架构、FlashAttention、后训练与 GRPO/LoRA、结构化解码、KV Cache 与 PagedAttention/PD 分离。</p>
+        <b>进入第 04 篇 →</b>
+      </a>
+
+      <a class="foundation-card" href="data-and-retrieval.html" style="grid-column: 1 / -1;">
+        <span>05 / DATA &amp; RETRIEVAL · 含检索索引与 ACL 过滤决策器</span>
+        <h2>数据存储与检索基础</h2>
+        <p>B+Tree vs LSM-Tree、MVCC 事务与 Event Sourcing、倒排索引与 BM25、HNSW/IVF-PQ/DiskANN 向量索引、Pre/Post-filter 权限陷阱、异步队列与语义缓存安全边界。</p>
+        <b>进入第 05 篇 →</b>
+      </a>
+    </section>
+
+    <section class="foundation-map">
+      <h2>从硅片到 AI 系统的贯通主线</h2>
+      <div class="foundation-chain">
+        <span>物理器件与算力</span><i>→</i>
+        <span>OS、并发与沙箱</span><i>→</i>
+        <span>数学、优化与表示</span><i>→</i>
+        <span>Transformer 与推理服务</span><i>→</i>
+        <span>存储、索引与队列</span><i>→</i>
+        <span>Agent 与知识系统</span>
+      </div>
+      <p>不必严格从头线性啃完：做部署调优时优先读 01 + 04，写 Agent 运行时与沙箱时优先读 02 + 05，调 RAG 召回与评测时优先读 03 + 05。</p>
+    </section>
+  </main>
+
+  <footer>
+    <span>AI Fieldnotes <b>·</b> 底层基础知识底座</span>
+    <span><a href="../index.html">返回工作台首页 ↑</a></span>
+  </footer>
+
+  <script src="../assets/catalog.js"></script>
+  <script src="../assets/workbench.js"></script>
+</body>
+</html>

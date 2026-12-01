@@ -1,1 +1,395 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="theme-color" content="#f8f7f4"><meta name="viewport" content="width=device-width,initial-scale=1"><title>计算机硬件与体系结构</title><link rel="stylesheet" href="../assets/style.css"></head><body><header class="topbar"><a class="brand" href="../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../index.html">工作台</a><a href="../courses/dsh/index.html">DSH</a><a href="../courses/knowledge-base/index.html">知识系统</a><a href="../foundations/index.html" class="active hide-mobile">基础知识</a><a class="github" href="https://github.com/NoName4Me/learn-ai-notebook" target="_blank" rel="noreferrer">GitHub ↗</a></nav></header><main class="foundation-doc"><aside class="foundation-sidebar"><a href="index.html">← 基础总览</a><a href="#signals">晶体管</a><a href="#logic">逻辑门</a><a href="#cpu">CPU</a><a href="#memory">内存层次</a><a href="#gpu">GPU</a><a href="#accelerators">AI 加速器</a><a href="#storage">存储与网络</a></aside><article class="foundation-article"><div class="eyebrow">01 / HARDWARE & ARCHITECTURE</div><h1>计算机硬件与体系结构</h1><p class="lead">AI 软件最终运行在真实设备上。理解硬件，是为了理解算力、带宽、延迟、并行度和容量这些工程约束从何而来。</p><h2 id="signals">1. 电信号与晶体管</h2><p>芯片通过电压区间表达逻辑状态。MOSFET 等晶体管充当可控开关，大量晶体管组成逻辑门、存储单元和计算单元。开关速度、漏电、功耗和制造工艺共同限制频率、密度与能效。数字电路通过噪声容限把连续电压映射为离散的 0/1。</p><h2 id="logic">2. 逻辑门与数字电路</h2><p>NOT、AND、OR、XOR 等逻辑门组合成加法器、比较器、多路选择器、触发器和寄存器。组合逻辑计算输入函数；时序逻辑保存状态。寄存器保存状态，组合逻辑变换状态，时钟推动同步状态迁移。</p><h2 id="cpu">3. CPU、指令集与流水线</h2><p>CPU 执行机器指令。典型阶段包括取指、译码、执行、访存、写回。现代 CPU 使用流水线、乱序执行、分支预测和多级缓存提升吞吐。ISA 是软件可见的指令集契约；微架构是芯片内部的具体实现。SIMD 允许一条指令处理多个数据元素。</p><h2 id="memory">4. 缓存与内存层次</h2><p>寄存器、L1/L2/L3 Cache、DRAM、SSD 和远端存储在容量、延迟、带宽与成本上差异巨大。缓存利用时间和空间局部性。延迟表示一次访问等待多久；带宽表示单位时间搬运多少数据；容量表示能容纳多少数据。NUMA、Cache Line 与一致性协议影响多核性能。</p><div class="foundation-callout"><b>为什么 LLM 推理关心带宽？</b><p>模型权重和 KV Cache 需要持续读写。若算术单元空等数据，增加峰值 FLOPS 不会等比例提升实际吞吐。Roofline 与算术强度可用于判断计算还是数据搬运受限。</p></div><h2 id="gpu">5. GPU 与并行计算</h2><p>GPU 以大量执行单元和高带宽内存服务吞吐型负载，适合矩阵乘法、卷积和向量运算，但并非更快的 CPU。小任务、复杂控制流或数据传输主导时未必更快。CUDA 将任务组织为 Grid、Block、Thread；性能受 occupancy、寄存器压力、共享内存、warp divergence、访存合并和 kernel launch overhead 影响。</p><h2 id="accelerators">6. AI 加速器、显存与互连</h2><p>Tensor Cores、TPU 矩阵单元等针对矩阵乘加和低精度格式优化。FP32、FP16、BF16、FP8、INT8 在精度、动态范围、吞吐和显存间权衡。多卡系统还受 PCIe、NVLink、主机到设备传输、InfiniBand/RoCE 拓扑与通信同步影响。</p><h2 id="storage">7. 存储与网络</h2><p>模型权重可能来自对象存储或 NVMe，数据集通过网络加载，服务请求还要回传结果。顺序吞吐、随机 IOPS、网络 RTT、丢包和拥塞分别影响不同阶段。</p><h2>8. 映射到 AI 工程</h2><table class="foundation-table"><tr><th>现象</th><th>底层原因</th><th>检查方向</th></tr><tr><td>模型加载慢</td><td>磁盘/网络读取、反序列化</td><td>IO 吞吐、文件布局、加载并行度</td></tr><tr><td>显存 OOM</td><td>权重、激活、KV、workspace 叠加</td><td>显存分项、batch、序列长度、精度</td></tr><tr><td>GPU 利用率低</td><td>CPU 瓶颈、数据等待、小 kernel</td><td>Profiler、数据管线、同步点</td></tr><tr><td>多卡扩展差</td><td>通信与同步开销</td><td>拓扑、通信占比、并行策略</td></tr></table><h2>自测</h2><ol><li>为什么小 batch 下 GPU 峰值算力未必转化为高吞吐？</li><li>显存容量和带宽分别限制什么？</li><li>跨卡通信为什么会影响训练扩展效率？</li></ol><div class="foundation-next"><a href="systems-software.html">下一篇：系统软件 →</a><a href="llm-and-inference.html">LLM 推理基础 →</a></div></article></main><footer><span>AI Fieldnotes <b>·</b> 底层基础知识底座</span><span><a href="../index.html">返回工作台首页 ↑</a></span></footer><script src="../assets/catalog.js"></script><script src="../assets/workbench.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="计算机硬件与体系结构：晶体管、CPU/GPU、缓存与内存层次、Roofline 算术强度、低精度格式与多卡互连拓扑。">
+  <title>01 · 计算机硬件与体系结构 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark">AI</span>
+      <span>AI Fieldnotes<small>个人 AI 工程工作台</small></span>
+    </a>
+    <nav>
+      <a href="../index.html">工作台</a>
+      <a href="../courses/dsh/index.html">DSH</a>
+      <a href="../courses/knowledge-base/index.html">知识系统</a>
+      <a href="../foundations/index.html" class="active hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/NoName4Me/learn-ai-notebook" target="_blank" rel="noreferrer">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <main class="foundation-doc">
+    <aside class="foundation-sidebar">
+      <a href="index.html">← 基础知识总览</a>
+      <div class="nav-group-label">基础知识模块</div>
+      <a class="selected" href="hardware-computing.html">01 · 硬件与体系结构</a>
+      <a href="systems-software.html">02 · 系统软件与分布式</a>
+      <a href="math-and-ml.html">03 · 数学与机器学习</a>
+      <a href="llm-and-inference.html">04 · 大模型与推理系统</a>
+      <a href="data-and-retrieval.html">05 · 数据存储与检索基础</a>
+    </aside>
+
+    <article class="foundation-article">
+      <h1>计算机硬件与体系结构</h1>
+      <p class="lead">
+        AI 软件最终运行在真实的物理设备上。理解硬件不是为了去画芯片版图，而是为了在面对“GPU 利用率低、Decode 吐字慢、显存 OOM、多卡扩展不线性”时，能直接定位到算力、显存带宽、容量或通信拓扑这四个物理约束。
+      </p>
+
+      <div class="callout">
+        <b>核心心智模型</b>
+        <p>所有计算性能问题都可以拆解为三件事：<strong>算得有多快（FLOPS）</strong>、<strong>数据搬得有多快（Bandwidth）</strong>、<strong>能装下多少（Capacity）</strong>。在现代 LLM 推理里，瓶颈往往不是算力不够，而是数据从显存搬进计算单元的速度跟不上。</p>
+      </div>
+
+      <h2 id="signals">1. 电信号、晶体管与功耗墙</h2>
+      <p>
+        数字芯片通过电压区间表示逻辑状态，MOSFET 晶体管充当可控开关。现代 CMOS 电路在开关翻转时消耗动态功耗，近似满足 <code>P ∝ C · V² · f</code>（电容 × 电压平方 × 频率），同时还存在随工艺微缩而上升的静态漏电功耗。
+      </p>
+      <p>
+        过去二十年 CPU 主频停滞在 3–5 GHz 附近，并不是做不到更高频率，而是撞上了<strong>功耗墙（Power Wall）</strong>和散热极限。这直接催生了现代计算的根本转向：从“把单个核心拉得更快”转向<strong>“把海量简单计算单元并行堆起来 + 针对矩阵乘法定制硬件（GPU / Tensor Core / NPU）”</strong>。
+      </p>
+
+      <h2 id="logic">2. 逻辑门、组合逻辑与时序电路</h2>
+      <p>
+        晶体管组成 NOT、AND、OR、XOR 等逻辑门，再搭出两类电路：
+      </p>
+      <div class="concept-grid two">
+        <div>
+          <small>COMBINATIONAL</small>
+          <b>组合逻辑</b>
+          <p>输出只取决于当前输入（加法器、乘法器、多路选择器）。在 AI 芯片里，矩阵乘加阵列（MAC / Systolic Array）的核心就是高度流水化的组合算术逻辑。</p>
+        </div>
+        <div>
+          <small>SEQUENTIAL</small>
+          <b>时序逻辑</b>
+          <p>由触发器和寄存器构成，在时钟沿保存状态。寄存器保存当前状态，组合逻辑计算下一状态，时钟周期必须大于关键路径传播延迟。</p>
+        </div>
+      </div>
+
+      <h2 id="cpu">3. CPU、指令集与并行层次</h2>
+      <p>
+        CPU 为<strong>低延迟、复杂分支控制流</strong>而设计。它的晶体管预算大量花在超标量乱序执行（Out-of-Order Execution）、分支预测器（Branch Predictor）和巨大的 L1/L2/L3 缓存上，目的是让单条串行线程尽可能快地跑完。
+      </p>
+      <ul>
+        <li><strong>ISA 与微架构分离</strong>：x86-64 / ARM64 是软件可见的指令集契约（ISA）；Intel/AMD/Apple Silicon 内部的发射宽度、重排序缓冲区、流水线深度是微架构实现。</li>
+        <li><strong>SIMD / 向量指令</strong>：AVX-512、ARM NEON 允许一条指令同时对多个浮点数做乘加。在 CPU 上跑向量相似度（点积/余弦）或量化推理（llama.cpp）时，SIMD 是决定吞吐的关键。</li>
+        <li><strong>AI 系统里 CPU 干什么</strong>：网络收发、HTTP/gRPC 序列化、Tokenizer 分词、请求调度、文档解析、Python 控制流和向 GPU 提交 CUDA Kernel。若 CPU 预处理慢，GPU 就会大量空转等待（starvation）。</li>
+      </ul>
+
+      <h2 id="memory">4. 缓存与内存层次：牢记数量级</h2>
+      <p>
+        处理器算力提升速度远快于内存访问延迟的改善，这就是<strong>内存墙（Memory Wall）</strong>。软件之所以跑得快，靠的是利用<strong>时间局部性</strong>（刚用过的数据很快再用）和<strong>空间局部性</strong>（访问某地址后大概率访问相邻地址），让数据尽量留在靠近计算单元的片上 SRAM 中。
+      </p>
+      <table class="foundation-table">
+        <thead>
+          <tr>
+            <th>存储层次</th>
+            <th>典型容量</th>
+            <th>典型延迟</th>
+            <th>典型带宽</th>
+            <th>AI 系统中的位置</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>寄存器 / GPU SRAM</strong></td>
+            <td>KB ~ 数十 MB</td>
+            <td>~1 ns（数周期）</td>
+            <td>10–30+ TB/s</td>
+            <td>FlashAttention 分块计算、矩阵累加器</td>
+          </tr>
+          <tr>
+            <td><strong>CPU L3 Cache</strong></td>
+            <td>数十 ~ 数百 MB</td>
+            <td>~10–20 ns</td>
+            <td>~0.5–1 TB/s</td>
+            <td>高频元数据、热点索引节点</td>
+          </tr>
+          <tr>
+            <td><strong>GPU HBM3 / HBM3e</strong></td>
+            <td>80 ~ 141 GB/卡</td>
+            <td>~100–300 ns</td>
+            <td>3.3 ~ 4.8 TB/s</td>
+            <td>模型权重、KV Cache、激活张量</td>
+          </tr>
+          <tr>
+            <td><strong>主机 DDR5 DRAM</strong></td>
+            <td>256 GB ~ 2 TB</td>
+            <td>~60–100 ns</td>
+            <td>~200–400 GB/s</td>
+            <td>向量数据库索引（HNSW）、KV Offload、分词队列</td>
+          </tr>
+          <tr>
+            <td><strong>本地 NVMe SSD</strong></td>
+            <td>TB 级</td>
+            <td>~10–100 μs</td>
+            <td>~5–14 GB/s</td>
+            <td>权重冷启动加载、DiskANN、Session 持久化</td>
+          </tr>
+          <tr>
+            <td><strong>对象存储 / 跨节点网络</strong></td>
+            <td>PB 级</td>
+            <td>~1–50 ms</td>
+            <td>~1–50 GB/s</td>
+            <td>原始文档库、Checkpoint 归档、远端模型拉取</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="insight">
+        <b>Roofline 模型与算术强度（Arithmetic Intensity）</b>
+        <p>算术强度 <code>I = 总浮点运算量 (FLOPs) / 总显存读写字节数 (Bytes)</code>。每块芯片都有一个临界拐点（Ridge Point）<code>I* = 峰值算力 / 显存带宽</code>。当负载的 <code>I &lt; I*</code> 时是 <strong>Memory-bound</strong>（算力单元饿着等数据）；当 <code>I ≥ I*</code> 时才是 <strong>Compute-bound</strong>（算力吃满）。</p>
+      </div>
+
+      <h2 id="gpu">5. GPU 与并行计算执行模型</h2>
+      <p>
+        与 CPU 相反，GPU 把芯片面积主要给了海量算术单元（SM / Streaming Multiprocessor 与 Tensor Cores）和极宽的 HBM 显存总线，靠切换成千上万个轻量线程来掩盖访存延迟——它追求的是<strong>总吞吐</strong>，而不是单线程延迟。
+      </p>
+      <div class="concept-grid">
+        <div>
+          <small>EXECUTION HIERARCHY</small>
+          <b>Grid → Block → Warp</b>
+          <p>CUDA 以 32 个线程组成一个 Warp 按 SIMT 锁步执行。同一 Warp 内出现分支分歧（Warp Divergence）会导致串行化掉速。</p>
+        </div>
+        <div>
+          <small>MEMORY COALESCING</small>
+          <b>访存合并与 Shared Memory</b>
+          <p>相邻线程访问连续显存地址可合并为极少事务；把反复读写的矩阵块搬进片上 Shared Memory（SRAM）可把带宽放大一个数量级。</p>
+        </div>
+        <div>
+          <small>LAUNCH OVERHEAD</small>
+          <b>Kernel 启动与 CUDA Graph</b>
+          <p>小算子频繁从 CPU 发射 Kernel 会让发射延迟盖过计算本身。算子融合（Kernel Fusion）和 CUDA Graph 能把整张子图打包一次发射。</p>
+        </div>
+      </div>
+
+      <h2 id="accelerators">6. 数值精度、Tensor Core 与多卡互连</h2>
+      <p>
+        大模型训练与推理几乎完全围绕矩阵乘法（GEMM）。降低数值精度可以同时带来三重红利：<strong>显存占用减半</strong>、<strong>显存搬运带宽翻倍</strong>、<strong>Tensor Core 峰值算力翻倍</strong>。关键在于保留足够的动态范围（指数位）防止溢出，以及足够的精度（尾数位）防止掉点。
+      </p>
+      <table class="foundation-table">
+        <thead>
+          <tr>
+            <th>格式</th>
+            <th>总位数</th>
+            <th>符号 / 指数 / 尾数</th>
+            <th>相对 FP16 显存</th>
+            <th>典型用途与特点</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>FP32</code></td>
+            <td>32 bit</td>
+            <td>1 / 8 / 23</td>
+            <td>2×</td>
+            <td>主权重副本（Master Weights）、累加器、数值敏感算子（Norm/Softmax）</td>
+          </tr>
+          <tr>
+            <td><code>FP16</code></td>
+            <td>16 bit</td>
+            <td>1 / 5 / 10</td>
+            <td>1×</td>
+            <td>精度细但动态范围小（最大约 65504），训练易溢出需 Loss Scaling</td>
+          </tr>
+          <tr>
+            <td><code>BF16</code></td>
+            <td>16 bit</td>
+            <td>1 / 8 / 7</td>
+            <td>1×</td>
+            <td>与 FP32 相同动态范围，现代大模型训练与推理的默认主力精度</td>
+          </tr>
+          <tr>
+            <td><code>FP8 (E4M3/E5M2)</code></td>
+            <td>8 bit</td>
+            <td>1 / 4 / 3 或 1 / 5 / 2</td>
+            <td>0.5×</td>
+            <td>Hopper/Blackwell 原生硬件加速，DeepSeek V3/R1 等原生 FP8 训练与高吞吐推理</td>
+          </tr>
+          <tr>
+            <td><code>INT8 / INT4 (AWQ/GPTQ)</code></td>
+            <td>8 / 4 bit</td>
+            <td>定点整数 + 分组 Scale</td>
+            <td>0.5× / 0.25×</td>
+            <td>推理权重压缩（W4A16 等），大幅缓解 Decode 阶段的显存容量与带宽瓶颈</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>
+        当单卡显存装不下模型或需要更高吞吐时，就会进入多卡与多机系统。此时<strong>互连带宽与集合通信（Collective Communication）</strong>会直接决定扩展效率：
+      </p>
+      <ul>
+        <li><strong>机内互连</strong>：PCIe Gen4/Gen5 单向仅 32–64 GB/s，而 NVLink + NVSwitch 可提供单卡 900 GB/s（Hopper）以上的全互联带宽——这也是 Tensor Parallel（张量并行，每层都要做 AllReduce）强烈要求放在机内 NVLink 域内的原因。</li>
+        <li><strong>机间网络</strong>：InfiniBand / RoCE v2（RDMA，绕过 CPU 与内核协议栈直接读写远端显存）提供 400–800 Gbps 网卡带宽，承载 Pipeline Parallel（流水线并行）、Expert Parallel（MoE 专家并行 All-to-All）或 Data Parallel。</li>
+      </ul>
+
+      <!-- Interactive Lab: Roofline & Bottleneck Estimator -->
+      <div class="lab" id="roofline-lab">
+        <div class="lab-head">
+          <span>INTERACTIVE LAB · ROOFLINE ESTIMATOR</span>
+          <b>算术强度与硬件瓶颈估算器</b>
+        </div>
+        <p style="margin-top:0;font-size:14px;">选择硬件与推理场景，观察模型是卡在“显存带宽（Memory-bound）”还是吃满了“计算算力（Compute-bound）”。</p>
+        <div class="lab-grid-inputs">
+          <label>
+            目标硬件
+            <select id="rf-hw">
+              <option value="h100">NVIDIA H100 SXM (989 TFLOPS BF16 · 3.35 TB/s)</option>
+              <option value="a100">NVIDIA A100 80G SXM (312 TFLOPS BF16 · 2.0 TB/s)</option>
+              <option value="4090">NVIDIA RTX 4090 (165 TFLOPS FP16 · 1.01 TB/s)</option>
+              <option value="m3max">Apple M3 Max (27 TFLOPS FP16 · 0.40 TB/s)</option>
+            </select>
+          </label>
+          <label>
+            权重精度
+            <select id="rf-prec">
+              <option value="2">BF16 / FP16 (2 Bytes/param)</option>
+              <option value="1">FP8 / INT8 (1 Byte/param)</option>
+              <option value="0.5">INT4 / AWQ (0.5 Byte/param)</option>
+            </select>
+          </label>
+          <label>
+            每次前向激活的 Token 数（Decode = Batch Size；Prefill = Batch × Prompt 长度）
+            <input id="rf-tokens" type="number" min="1" max="16384" value="1">
+          </label>
+          <label>
+            单次前向激活参数量（B，十亿）
+            <input id="rf-params" type="number" min="1" max="700" step="1" value="32">
+          </label>
+        </div>
+        <div class="lab-metrics">
+          <div class="lab-metric"><small>硬件拐点 Ridge Point</small><strong id="rf-ridge">—</strong></div>
+          <div class="lab-metric"><small>近似算术强度 (FLOP/Byte)</small><strong id="rf-ai">—</strong></div>
+          <div class="lab-metric"><small>理论上限速度</small><strong id="rf-tps">—</strong></div>
+        </div>
+        <pre id="rf-out">调整上方参数查看分析。</pre>
+      </div>
+
+      <h2 id="storage">7. 存储、网络与系统工程映射</h2>
+      <p>
+        冷启动拉取一个 70B（140 GB）模型权重时，本地 NVMe（7 GB/s）只需约 20 秒，而千兆网络（125 MB/s）要接近 20 分钟。在生产部署中，权重格式（<code>safetensors</code> 零拷贝 mmap 加载）、本地 NVMe 缓存层与并行分片下载往往决定了弹性扩容的冷启动时间。
+      </p>
+      <table class="foundation-table">
+        <thead>
+          <tr>
+            <th>线上现象</th>
+            <th>最可能的底层物理原因</th>
+            <th>优先排查方向</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>模型冷启动 / 切换慢</td>
+            <td>对象存储带宽、磁盘顺序读、反序列化 CPU 阻塞</td>
+            <td>本地 NVMe 镜像、safetensors、并行读取</td>
+          </tr>
+          <tr>
+            <td>显存 OOM</td>
+            <td>权重 + KV Cache + 激活工作区 + 显存碎片叠加</td>
+            <td>显存分项统计、降低 <code>max_num_seqs</code> / 上下文或量化</td>
+          </tr>
+          <tr>
+            <td>GPU 利用率高但吞吐低</td>
+            <td>Decode 小 Batch 处于 Memory-bound，SM 空等 HBM</td>
+            <td>提高 Continuous Batching 并发度、采用 FP8/INT4 量化</td>
+          </tr>
+          <tr>
+            <td>GPU 利用率锯齿抖动</td>
+            <td>CPU 分词/网络阻塞、频繁小 Kernel 启动、同步点</td>
+            <td>Nsight / PyTorch Profiler、开启 CUDA Graph、异步预处理</td>
+          </tr>
+          <tr>
+            <td>多卡扩展效率远低于线性</td>
+            <td>PCIe 通信瓶颈或 MoE All-to-All 负载均衡差</td>
+            <td>检查拓扑（<code>nvidia-smi topo -m</code>）、调整 TP/PP/EP 切分</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>8. 自测检查点</h2>
+      <div class="checkpoint">
+        <p>1. 为什么在 Batch Size = 1 的单用户 Decode 场景下，给模型从 BF16 量化到 INT4 能让吐字速度接近翻倍甚至更高，而给 GPU 堆更多 FLOPS 却几乎没用？</p>
+        <details>
+          <summary>展开参考答案</summary>
+          <p>单步 Decode 生成 1 个 Token 时，每个参数只参与约 2 次浮点运算（乘加），但必须从 HBM 读取整个权重矩阵。BF16 下算术强度只有约 1 FLOP/Byte，远低于 H100 的 ~295 FLOP/Byte 拐点，完全受限于 HBM 显存带宽。量化到 INT4 把每次读取的权重字节数砍成 1/4，直接减少 75% 显存搬运量，所以速度显著提升。</p>
+        </details>
+      </div>
+      <div class="checkpoint">
+        <p>2. 为什么 Tensor Parallel（张量并行）通常只在单机 NVLink 内部使用，跨机更偏向 Pipeline Parallel 或 Data Parallel？</p>
+        <details>
+          <summary>展开参考答案</summary>
+          <p>Tensor Parallel 在每个 Transformer 层的 Attention 和 FFN 之后都需要做两次同步 AllReduce，通信极其频繁且位于关键路径上；跨机网络带宽比机内 NVLink 低一个数量级、延迟高得多，跨机跑 TP 会让计算单元大部分时间都在等网络同步。</p>
+        </details>
+      </div>
+
+      <div class="foundation-next">
+        <a href="index.html">← 基础知识总览</a>
+        <a class="next" href="systems-software.html">下一篇：02 · 系统软件与分布式 →</a>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <span>AI Fieldnotes <b>·</b> 底层基础知识底座</span>
+    <span><a href="../index.html">返回工作台首页 ↑</a></span>
+  </footer>
+
+  <script src="../assets/catalog.js"></script>
+  <script src="../assets/workbench.js"></script>
+  <script>
+    (() => {
+      const HW = {
+        h100: { name: 'NVIDIA H100 SXM', tflops: 989, bw: 3.35 },
+        a100: { name: 'NVIDIA A100 80G', tflops: 312, bw: 2.0 },
+        '4090': { name: 'NVIDIA RTX 4090', tflops: 165, bw: 1.01 },
+        m3max: { name: 'Apple M3 Max', tflops: 27, bw: 0.4 }
+      };
+      const $ = id => document.getElementById(id);
+      function update() {
+        const hw = HW[$('rf-hw').value];
+        const bytesPerParam = parseFloat($('rf-prec').value);
+        const tokens = Math.max(1, parseInt($('rf-tokens').value, 10) || 1);
+        const paramsB = Math.max(1, parseFloat($('rf-params').value) || 32);
+
+        // Effective peak FLOPS scales modestly for FP8 on Hopper; keep conservative BF16 baseline note
+        const effTflops = (bytesPerParam === 1 && $('rf-hw').value === 'h100') ? hw.tflops * 2 : hw.tflops;
+        const ridge = (effTflops * 1e12) / (hw.bw * 1e12); // FLOP / Byte
+
+        // Matrix multiply approx: 2 * P * tokens FLOPs, reading P * bytesPerParam bytes (ignoring KV/activations for intuition)
+        const flops = 2 * paramsB * 1e9 * tokens;
+        const bytes = paramsB * 1e9 * bytesPerParam;
+        const ai = flops / bytes; // = 2 * tokens / bytesPerParam
+
+        const memTime = bytes / (hw.bw * 1e12); // seconds
+        const compTime = flops / (effTflops * 1e12); // seconds
+        const stepTime = Math.max(memTime, compTime);
+        const totalTps = tokens / stepTime;
+        const bound = ai < ridge ? 'MEMORY-BOUND（受显存带宽限制）' : 'COMPUTE-BOUND（已打满计算算力）';
+
+        $('rf-ridge').textContent = ridge.toFixed(0) + ' FLOP/B';
+        $('rf-ai').textContent = ai.toFixed(1) + ' FLOP/B';
+        $('rf-tps').textContent = totalTps >= 1000 ? (totalTps / 1000).toFixed(1) + 'k tok/s' : totalTps.toFixed(0) + ' tok/s';
+
+        const weightGB = paramsB * bytesPerParam;
+        const advice = ai < ridge
+          ? `当前算术强度 (${ai.toFixed(1)}) 远低于拐点 (${ridge.toFixed(0)})，提高 Batch Size 或进一步量化权重可直接提升吞吐。`
+          : `当前算术强度 (${ai.toFixed(1)}) 已越过拐点 (${ridge.toFixed(0)})，处于计算密集区（类似 Prefill 或大 Batch），继续增大 Batch 不会显著提升单卡总吞吐。`;
+        $('rf-out').textContent =
+          `设备：${hw.name} | 估算权重体积：${weightGB.toFixed(1)} GB\n` +
+          `瓶颈判定：${bound}\n` +
+          `单步理论耗时：${(stepTime * 1000).toFixed(2)} ms（访存 ${(memTime * 1000).toFixed(2)} ms vs 计算 ${(compTime * 1000).toFixed(2)} ms）\n` +
+          `工程解读：${advice}\n` +
+          `注：此为忽略 KV Cache 读写与通信损耗的一阶 Roofline 估算，用于建立数量级直觉。`;
+      }
+      ['rf-hw', 'rf-prec', 'rf-tokens', 'rf-params'].forEach(id => $(id).addEventListener('input', update));
+      update();
+    })();
+  </script>
+</body>
+</html>

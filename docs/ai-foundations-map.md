@@ -1,27 +1,22 @@
 # AI Foundations：基础知识地图
 
-为 DSH、Knowledge Systems 和后续专题提供统一的基础知识入口。课程页面中的概念采用两级阅读：就地展开简要说明；需要深入时打开对应专题。
+为 DSH、Knowledge Systems 以及后续智能体平台、开源大模型部署等专题提供统一的底层知识底座。每篇均包含核心原理、数量级直觉、交互估算器/推演器与自测检查点。
 
-| 主线 | 内容 | 页面 |
-|---|---|---|
-| 硬件与体系结构 | 晶体管、逻辑门、CPU、缓存、DRAM、GPU、显存、互连、存储与网络 | [硬件](../foundations/hardware-computing.html) |
-| 系统软件 | OS、进程线程、虚拟内存、I/O、网络、容器、并发、分布式系统 | [系统软件](../foundations/systems-software.html) |
-| 数学与 ML | 线性代数、概率统计、微积分、优化、泛化、算法复杂度 | [数学与机器学习](../foundations/math-and-ml.html) |
-| LLM 与推理 | Token、Transformer、Attention、训练、KV Cache、推理调度 | [LLM 基础](../foundations/llm-and-inference.html) |
-
-## 概念链接约定
-- 概览可在当前课程页快速读完；详情通过站内相对链接在新标签页打开。
-- 区分相近术语，例如 Token Embedding 与语义 Embedding、并发与并行、显存容量与带宽。
-- 概念说明回答是什么、为什么重要、在 AI 系统中出现在哪里、容易混淆什么。
+| 主线 | 核心内容 | 交互实验 | 页面 |
+|---|---|---|---|
+| 01 · 硬件与体系结构 | 晶体管与功耗墙、CPU/SIMD、存储延迟带宽量级、Roofline 算术强度、GPU Warp/SRAM、FP8/INT4 精度、NVLink/RDMA 互连 | Roofline 与瓶颈估算器 | [硬件与体系结构](../foundations/hardware-computing.html) |
+| 02 · 系统软件与分布式 | 内核态/Syscall、进程/协程/事件循环、协作式取消、虚拟内存/Pinned Memory、fsync/WAL、SSE/gRPC/背压、容器与 MicroVM 沙箱、幂等与 Lease | 重试语义与沙箱隔离推演器 | [系统软件与分布式](../foundations/systems-software.html) |
+| 03 · 数学与机器学习 | 向量度量与 LoRA 低秩直觉、反向传播与 Norm、Softmax/交叉熵/KL 散度与统计置信度、AdamW 显存拆解、泛化指标、倒排与 ANN 复杂度 | 点积/余弦/L2 排序差异实验器 | [数学与机器学习](../foundations/math-and-ml.html) |
+| 04 · 大模型与推理系统 | BPE 分词与两类 Embedding、RoPE/GQA/MLA/MoE、FlashAttention、后训练与 GRPO/LoRA、结构化解码、KV Cache/Prefix Caching、PagedAttention/PD 分离 | 开源大模型部署显存与 KV 估算器 | [大模型与推理系统](../foundations/llm-and-inference.html) |
+| 05 · 数据存储与检索基础 | B+Tree vs LSM-Tree、MVCC 与 Event Sourcing、倒排与 BM25、HNSW/IVF-PQ/DiskANN、Pre/Post-filter 权限陷阱、异步队列与语义缓存 | 向量索引与 ACL 过滤决策器 | [数据存储与检索基础](../foundations/data-and-retrieval.html) |
 
 ## 课程映射
-| 课程主题 | 基础知识 |
-|---|---|
-| DSH Agent Loop | 事件循环、异步 I/O、并发、取消、状态机、进程生命周期 |
-| DSH Tool Runtime | OS 权限、进程隔离、容器、网络出口、幂等与超时 |
-| DSH Session | 文件系统、事务、WAL、事件溯源、崩溃恢复 |
-| DSH Prompt / Context | Tokenizer、上下文窗口、KV Cache、Prefill / Decode |
-| Knowledge Embedding | 向量、点积、余弦距离、矩阵运算、数值精度 |
-| Vector DB / ANN | 数据结构、图索引、复杂度、内存局部性、磁盘 I/O |
 
-Foundations 解释通用原理；课程章节解释原理如何作用于具体系统。开源项目实现仍需独立引用版本、源码路径和测试证据。
+| 上层工程主题 | 对应底层基础 |
+|---|---|
+| DSH Agent Loop &amp; 并发取消 | 02 进程/协程/协作式取消、05 Event Sourcing |
+| DSH Tool Runtime 安全与沙箱 | 02 容器/gVisor/MicroVM、网络出口、幂等与超时 |
+| DSH Session 持久化与恢复 | 02 fsync/WAL、05 B+Tree/LSM-Tree/MVCC |
+| DSH Prompt / Context &amp; 模型协议 | 04 Tokenizer、KV Cache、Prefix Caching、流式解码 |
+| Knowledge Embedding &amp; 向量检索 | 03 向量度量与归一化、05 BM25/HNSW/IVF-PQ/过滤陷阱 |
+| 开源大模型部署（DeepSeek Flash 等） | 01 Roofline/FP8/NVLink、04 MLA/MoE/显存估算/PD 分离 |

@@ -201,7 +201,8 @@ main.lesson-layout > .lesson-toc {
   font-weight: 600;
 }
 
-.lesson code {
+.lesson code,
+.foundation-article code {
   padding: 2px 6px;
   border-radius: 4px;
   background: var(--inline-code-bg);
@@ -210,7 +211,8 @@ main.lesson-layout > .lesson-toc {
 }
 
 /* Semantic Learning Callouts (Clean 1px borders + tinted surfaces, no thick border-left) */
-.lesson .callout {
+.lesson .callout,
+.foundation-article .callout {
   padding: 18px 20px;
   border-radius: var(--radius-md);
   border: 1px solid var(--accent-border);
@@ -218,7 +220,8 @@ main.lesson-layout > .lesson-toc {
   margin: 24px 0;
 }
 
-.lesson .callout > b {
+.lesson .callout > b,
+.foundation-article .callout > b {
   display: block;
   font-size: 14px;
   font-weight: 650;
@@ -226,18 +229,21 @@ main.lesson-layout > .lesson-toc {
   margin-bottom: 6px;
 }
 
-.lesson .callout p {
+.lesson .callout p,
+.foundation-article .callout p {
   margin: 0;
   font-size: 15px;
   color: var(--ink);
   line-height: 1.75;
 }
 
-.lesson .callout p + p {
+.lesson .callout p + p,
+.foundation-article .callout p + p {
   margin-top: 8px;
 }
 
-.lesson .insight {
+.lesson .insight,
+.foundation-article .insight {
   padding: 18px 20px;
   border-radius: var(--radius-md);
   border: 1px solid var(--warn-border);
@@ -245,7 +251,8 @@ main.lesson-layout > .lesson-toc {
   margin: 24px 0;
 }
 
-.lesson .insight > b {
+.lesson .insight > b,
+.foundation-article .insight > b {
   display: block;
   font-size: 14px;
   font-weight: 650;
@@ -253,7 +260,8 @@ main.lesson-layout > .lesson-toc {
   margin-bottom: 6px;
 }
 
-.lesson .insight p {
+.lesson .insight p,
+.foundation-article .insight p {
   margin: 0;
   font-size: 15px;
   color: var(--ink);
@@ -716,7 +724,8 @@ main.lesson-layout > .lesson-toc {
   color: var(--accent-ink);
 }
 
-.lesson button:not(.master-btn):not(.cmd-trigger):not(.theme-toggle) {
+.lesson button:not(.master-btn):not(.cmd-trigger):not(.theme-toggle),
+.foundation-article button:not(.master-btn):not(.cmd-trigger):not(.theme-toggle) {
   cursor: pointer;
   background: var(--accent);
   color: #ffffff;
@@ -729,12 +738,77 @@ main.lesson-layout > .lesson-toc {
   transition: background 140ms var(--ease), border-color 140ms var(--ease);
 }
 
-[data-theme="dark"] .lesson button:not(.master-btn):not(.cmd-trigger):not(.theme-toggle) {
+[data-theme="dark"] .lesson button:not(.master-btn):not(.cmd-trigger):not(.theme-toggle),
+[data-theme="dark"] .foundation-article button:not(.master-btn):not(.cmd-trigger):not(.theme-toggle) {
   color: #0b1615;
 }
 
-.lesson button:not(.master-btn):not(.cmd-trigger):not(.theme-toggle):hover {
+.lesson button:not(.master-btn):not(.cmd-trigger):not(.theme-toggle):hover,
+.foundation-article button:not(.master-btn):not(.cmd-trigger):not(.theme-toggle):hover {
   background: var(--accent-hover);
+}
+
+.lab-grid-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px 16px;
+  margin-bottom: 14px;
+}
+
+.lab-grid-inputs label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.lab-grid-inputs input,
+.lab-grid-inputs select {
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  padding: 8px 11px;
+  font-family: var(--mono);
+  font-size: 13.5px;
+}
+
+.lab-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.lab-metric {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.lab-metric small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.lab-metric strong {
+  font-family: var(--mono);
+  font-size: 16px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 760px) {
+  .lab-grid-inputs,
+  .lab-metrics {
+    grid-template-columns: 1fr;
+  }
 }
 
 .lesson button.secondary {

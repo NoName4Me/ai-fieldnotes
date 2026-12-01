@@ -1,5 +1,289 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="theme-color" content="#f8f7f4"><meta name="viewport" content="width=device-width,initial-scale=1"><title>数学、算法与机器学习</title><link rel="stylesheet" href="../assets/style.css"></head><body><header class="topbar"><a class="brand" href="../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../index.html">工作台</a><a href="../courses/dsh/index.html">DSH</a><a href="../courses/knowledge-base/index.html">知识系统</a><a href="../foundations/index.html" class="active hide-mobile">基础知识</a><a class="github" href="https://github.com/NoName4Me/learn-ai-notebook" target="_blank" rel="noreferrer">GitHub ↗</a></nav></header><main class="foundation-doc"><aside class="foundation-sidebar"><a href="index.html">← 基础总览</a><a href="#linear">线性代数</a><a href="#calculus">微积分</a><a href="#probability">概率统计</a><a href="#optimization">优化训练</a><a href="#generalization">泛化评估</a><a href="#algorithms">算法复杂度</a></aside><article class="foundation-article"><div class="eyebrow">03 / MATHEMATICS & ML</div><h1>数学、算法与机器学习</h1><p class="lead">深度学习是参数化函数、数据、损失、梯度和优化算法的组合。理解基础，才能判断模型训练与检索算法为什么有效、何时失效。</p><h2 id="linear">1. 线性代数：向量、矩阵与张量</h2><p>向量表示有序数值；矩阵表示线性变换；张量是更高维数组。Embedding 把对象映射到向量空间，点积、余弦相似度和 L2 距离用于比较表示。矩阵乘法是神经网络核心计算。</p><div class="foundation-formula">cos(u,v) = (u · v) / (||u|| ||v||)</div><p>维度不是越高越好：它增加存储、传输和检索成本。归一化、距离度量和模型训练目标必须一致。</p><h2 id="calculus">2. 微积分与反向传播</h2><p>导数描述局部变化率；偏导数描述多变量函数对某参数的变化；梯度由所有参数偏导组成。反向传播利用链式法则高效计算复合函数的梯度。梯度是当前点附近的局部信息，学习率过大会震荡或发散，过小则训练缓慢。</p><h2 id="probability">3. 概率与统计</h2><p>条件概率描述已知信息下事件的可能性；贝叶斯公式连接先验、似然和后验。期望、方差、抽样分布和置信区间用于理解噪声、模型输出和评测结果。数据泄漏会让评估过于乐观，分布偏移会让离线结果无法代表线上。</p><h2 id="optimization">4. 损失函数与优化</h2><p>模型训练通常最小化经验风险。回归常见 MSE，分类常见 Cross Entropy，语言模型常以 next-token prediction 的交叉熵为目标。</p><pre class="foundation-code"><code>logits = model(tokens)
-loss = cross_entropy(logits[:, :-1], tokens[:, 1:])
-loss.backward()
-optimizer.step()
-optimizer.zero_grad()</code></pre><p>SGD、Momentum、Adam/AdamW 在动量和自适应学习率上不同。权重衰减、梯度裁剪、学习率调度、混合精度和梯度累积影响训练稳定性和资源占用。</p><h2 id="generalization">5. 泛化与评估</h2><p>真正关心的是未见数据上的表现。过拟合表示模型过度适应训练样本；正则化、数据增强、早停和更好的数据覆盖有助泛化。准确率、Precision/Recall、F1、AUC、困惑度、Recall@K 不能互换，指标必须对应任务。</p><h2 id="algorithms">6. 算法复杂度与数据结构</h2><p>时间复杂度描述输入规模增长时计算量级，空间复杂度描述额外内存。哈希表、堆、树、图、倒排索引和 ANN 结构解决不同查询问题。RAG 组合倒排、向量索引、过滤与重排，每阶段都有独立复杂度和数据访问成本。</p><div class="foundation-callout"><b>连接到知识库</b><p>Embedding 负责语义表示；ANN 索引加速近邻搜索；Reranker 对候选做细粒度相关性判断。它们解决不同问题。</p></div><h2>自测</h2><ol><li>点积和余弦相似度何时产生不同排序？</li><li>训练集准确率为何不等于泛化能力？</li><li>Reranker 为何找不回未进入候选集的文档？</li></ol><div class="foundation-next"><a href="llm-and-inference.html">下一篇：大模型与推理 →</a><a href="../courses/knowledge-base/chapters/06-embedding-index.html">Embedding 与索引 ↗</a></div></article></main><footer><span>AI Fieldnotes <b>·</b> 底层基础知识底座</span><span><a href="../index.html">返回工作台首页 ↑</a></span></footer><script src="../assets/catalog.js"></script><script src="../assets/workbench.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="数学、算法与机器学习基础：线性代数与低秩分解、自动微分与反向传播、信息论与统计评测、优化器显存拆解、泛化与检索算法复杂度。">
+  <title>03 · 数学、算法与机器学习 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark">AI</span>
+      <span>AI Fieldnotes<small>个人 AI 工程工作台</small></span>
+    </a>
+    <nav>
+      <a href="../index.html">工作台</a>
+      <a href="../courses/dsh/index.html">DSH</a>
+      <a href="../courses/knowledge-base/index.html">知识系统</a>
+      <a href="../foundations/index.html" class="active hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/NoName4Me/learn-ai-notebook" target="_blank" rel="noreferrer">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <main class="foundation-doc">
+    <aside class="foundation-sidebar">
+      <a href="index.html">← 基础知识总览</a>
+      <div class="nav-group-label">基础知识模块</div>
+      <a href="hardware-computing.html">01 · 硬件与体系结构</a>
+      <a href="systems-software.html">02 · 系统软件与分布式</a>
+      <a class="selected" href="math-and-ml.html">03 · 数学与机器学习</a>
+      <a href="llm-and-inference.html">04 · 大模型与推理系统</a>
+      <a href="data-and-retrieval.html">05 · 数据存储与检索基础</a>
+    </aside>
+
+    <article class="foundation-article">
+      <h1>数学、算法与机器学习</h1>
+      <p class="lead">
+        深度学习并不是魔法，它是<strong>高维线性变换 + 非线性激活 + 概率目标函数 + 梯度优化</strong>的工程组合。理解这些数学工具，才能准确判断 Embedding 相似度为什么失真、LoRA 为什么省显存、训练为什么震荡，以及评测结论到底有没有统计显著性。
+      </p>
+
+      <div class="callout">
+        <b>核心心智模型</b>
+        <p>做 AI 工程不需要背完所有数学证明，但必须掌握四套直觉：<strong>线性代数（表示与矩阵维度）</strong>、<strong>微积分（梯度流与数值稳定性）</strong>、<strong>概率与信息论（交叉熵、采样与统计置信度）</strong>，以及<strong>数据结构复杂度（倒排与 ANN 检索）</strong>。</p>
+      </div>
+
+      <h2 id="linear">1. 线性代数：向量空间、相似度与低秩直觉</h2>
+      <p>
+        神经网络的每一层都在做张量形状变换：把输入矩阵 <code>[Batch, SeqLen, d_in]</code> 乘以权重矩阵 <code>[d_in, d_out]</code>，投影到新的特征空间。记住三个最常用的工程概念：
+      </p>
+      <ul>
+        <li><strong>三种距离度量的关系</strong>：点积 <code>u · v = ||u|| · ||v|| · cos(θ)</code> 同时受方向和向量长度影响；余弦相似度 <code>cos(u, v)</code> 只看夹角方向；欧氏距离 <code>||u - v||₂</code> 对归一化后的单位向量满足 <code>||u - v||₂² = 2(1 - u · v)</code>——也就是说<strong>当向量都做过 L2 归一化后，点积、余弦和 L2 产生的 Top-K 排序完全等价</strong>；未归一化时则会分歧。</li>
+        <li><strong>维度诅咒与 Matryoshka 表示</strong>：Embedding 维度越高（如 3072 vs 768），存储、内存带宽和距离计算开销线性上升，且高维空间中随机向量趋于正交。现代支持 MRL（Matryoshka Representation Learning）的模型允许截取前 256/512 维做粗排，兼顾召回与成本。</li>
+        <li><strong>低秩分解（SVD / LoRA 直觉）</strong>：微调大模型时权重变化量 <code>ΔW ∈ R^(d×k)</code> 往往具有很低的内在秩，可近似分解为两个瘦长矩阵乘积 <code>B · A</code>（其中 <code>r ≪ min(d, k)</code>），把可训练参数从 <code>d × k</code> 降到 <code>r × (d + k)</code>，减少 99%+ 可训练参数与优化器状态显存。</li>
+      </ul>
+
+      <!-- Interactive Lab: Vector Similarity Comparator -->
+      <div class="lab" id="vec-lab">
+        <div class="lab-head">
+          <span>INTERACTIVE LAB · VECTOR METRICS</span>
+          <b>点积、余弦与 L2 排序差异实验器</b>
+        </div>
+        <p style="margin-top:0;font-size:14px;">查询向量固定为 <code>q = (1.0, 0.2)</code>。试着调大文档 B 的模长（模拟未归一化向量），观察三种指标如何给出完全相反的排序。</p>
+        <div class="lab-grid-inputs">
+          <label>
+            文档 A 方向角（与查询非常接近，默认 5°）
+            <input id="vec-a-deg" type="number" min="0" max="180" value="5">
+          </label>
+          <label>
+            文档 A 模长 ||A||
+            <input id="vec-a-norm" type="number" min="0.1" max="20" step="0.1" value="1.0">
+          </label>
+          <label>
+            文档 B 方向角（偏离查询更远，默认 42°）
+            <input id="vec-b-deg" type="number" min="0" max="180" value="42">
+          </label>
+          <label>
+            文档 B 模长 ||B||（试着改成 2.5 或 4.0）
+            <input id="vec-b-norm" type="number" min="0.1" max="20" step="0.1" value="2.5">
+          </label>
+        </div>
+        <div class="lab-metrics">
+          <div class="lab-metric"><small>Dot Product 胜出</small><strong id="vec-win-dot">—</strong></div>
+          <div class="lab-metric"><small>Cosine 胜出</small><strong id="vec-win-cos">—</strong></div>
+          <div class="lab-metric"><small>L2 距离（越小越近）胜出</small><strong id="vec-win-l2">—</strong></div>
+        </div>
+        <pre id="vec-out"></pre>
+      </div>
+
+      <h2 id="calculus">2. 微积分、反向传播与数值稳定性</h2>
+      <p>
+        反向传播（Backpropagation）本质上是把微积分的<strong>链式法则</strong>高效应用在计算图上：前向传播记录中间激活值，反向传播从 Loss 出发逐层把梯度回传给每个参数，时间复杂度与一次前向传播同量级。
+      </p>
+      <div class="concept-grid two">
+        <div>
+          <small>GRADIENT FLOW</small>
+          <b>为什么必须有残差连接与 Norm？</b>
+          <p>几十上百层矩阵连乘极易让梯度指数级衰减（消失）或爆炸。残差连接 <code>y = x + F(x)</code> 为梯度提供了无损高速公路（导数恒含 <code>+1</code>）；LayerNorm / RMSNorm 把激活值拉回稳定分布，保证深层网络可训练。</p>
+        </div>
+        <div>
+          <small>MEMORY VS COMPUTE</small>
+          <b>激活检查点（Activation Checkpointing）</b>
+          <p>反向传播需要前向保存的所有中间激活张量，这是长上下文训练爆显存的主因。Checkpointing 丢弃部分中间激活，反向时按需重算——用约 +30% 计算时间换取数倍显存下降。</p>
+        </div>
+      </div>
+
+      <h2 id="probability">3. 概率论、信息论与评测统计</h2>
+      <p>
+        语言模型本质上是一个条件概率分布估计器：给定上文 <code>x₁…xₜ₋₁</code>，预测下一个 Token 的概率 <code>P(xₜ | x₁…xₜ₋₁)</code>。几个高频核心概念必须打通：
+      </p>
+      <ul>
+        <li><strong>Softmax 与数值安全</strong>：<code>softmax(zᵢ) = exp(zᵢ - max(z)) / Σ exp(zⱼ - max(z))</code> 把无界 Logits 映射成和为 1 的概率分布；减去最大值是防止 <code>exp()</code> 浮点上溢的标准工程技巧。</li>
+        <li><strong>交叉熵（Cross-Entropy）与困惑度（Perplexity）</strong>：交叉熵 <code>H = -log P(真实 Token)</code> 度量模型对真实答案的“惊讶程度”；<code>PPL = exp(平均交叉熵)</code> 可直观理解为模型每一步平均在多少个等概率候选词里犹豫。</li>
+        <li><strong>KL 散度（KL Divergence）</strong>：度量两个概率分布之间的偏离程度。在 RLHF / GRPO 对齐训练中，常加入 KL 惩罚项防止策略模型偏离基础参考模型太远而“奖励劫持（Reward Hacking）”。</li>
+        <li><strong>小样本评测陷阱</strong>：如果离线测试集只有 30 条样本，准确率从 70% 提到 76%（只多对了 2 条），95% 置信区间宽度可能高达 ±15%，完全可能只是随机波动。对于非确定性 Agent 任务，需要扩大样本量、固定随机种子或多次运行报告方差。</li>
+      </ul>
+
+      <h2 id="optimization">4. 损失函数、优化器与训练显存拆解</h2>
+      <pre class="foundation-code"><code># 标准语言模型训练单步核心循环
+logits = model(input_ids)                                  # [B, T, Vocab]
+loss = cross_entropy(logits[:, :-1], input_ids[:, 1:])     # Next-token prediction
+loss.backward()                                            # 链式法则累积梯度
+clip_grad_norm_(model.parameters(), max_norm=1.0)          # 梯度裁剪防爆炸
+optimizer.step()                                           # AdamW 更新参数与一/二阶矩
+optimizer.zero_grad(set_to_none=True)                      # 清空梯度准备下一步</code></pre>
+
+      <div class="insight">
+        <b>为什么 7B 模型全参微调（AdamW 混合精度）至少需要 ~112 GB 显存，而不是 14 GB？</b>
+        <p>推理 BF16 权重只占 <code>2 × 7B = 14 GB</code>；但混合精度 AdamW 训练时，每个参数需要维护：BF16 权重（2B）+ BF16 梯度（2B）+ FP32 主权重副本（4B）+ FP32 一阶动量 m（4B）+ FP32 二阶动量 v（4B）= <strong>16 Bytes / 参数 = 112 GB</strong>（还没算激活张量！）。这就是 ZeRO 分片与 LoRA/QLoRA 成为刚需的根本原因。</p>
+      </div>
+
+      <h2 id="generalization">5. 泛化、过拟合与任务指标选择</h2>
+      <p>
+        训练集 Loss 持续下降不代表模型在真实线上变好了。必须警惕<strong>过拟合</strong>、<strong>训练/测试数据泄漏</strong>和<strong>线上分布偏移（Distribution Shift）</strong>。更重要的是，不同任务必须使用对应的评估指标，绝不能混用：
+      </p>
+      <table class="foundation-table">
+        <thead>
+          <tr>
+            <th>任务场景</th>
+            <th>核心指标</th>
+            <th>直觉含义与注意点</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>不平衡二分类（如安全风控/拒答）</td>
+            <td>Precision / Recall / F1 / PR-AUC</td>
+            <td>99% 负样本下“全猜负”也有 99% Accuracy，Accuracy 毫无意义</td>
+          </tr>
+          <tr>
+            <td>RAG 召回阶段</td>
+            <td>Recall@K</td>
+            <td>正确证据有没有进入 Top-K 候选；漏召回则 Reranker 和 LLM 永远救不回来</td>
+          </tr>
+          <tr>
+            <td>搜索 / Rerank 排序阶段</td>
+            <td>MRR / nDCG@K</td>
+            <td>不仅看有没有召回，更惩罚“排在后面”的结果（对数位置折损）</td>
+          </tr>
+          <tr>
+            <td>生成与 Agent 任务</td>
+            <td>Faithfulness / 业务断言通过率</td>
+            <td>语义相似度（ROUGE/BLEU）无法检测事实幻觉或工具副作用是否正确</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 id="algorithms">6. AI 工程高频算法与数据结构复杂度</h2>
+      <p>
+        上层 RAG 延迟、上下文检索效率和多租户内存开销，底层都由数据结构复杂度与缓存局部性决定：
+      </p>
+      <table class="foundation-table">
+        <thead>
+          <tr>
+            <th>数据结构 / 算法</th>
+            <th>查询复杂度</th>
+            <th>内存与局部性特点</th>
+            <th>在 AI 系统中的角色</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>暴力扫描（Flat）</strong></td>
+            <td><code>O(N · d)</code></td>
+            <td>连续内存顺读，SIMD 友好，100% 精确召回</td>
+            <td>十万级以下向量库，或小租户精确过滤</td>
+          </tr>
+          <tr>
+            <td><strong>倒排索引（Inverted Index）</strong></td>
+            <td><code>O(命中倒排链长度)</code></td>
+            <td>压缩 Posting List + 跳表交集</td>
+            <td>全文搜索、BM25 关键词检索、元数据过滤</td>
+          </tr>
+          <tr>
+            <td><strong>HNSW（分层小世界图）</strong></td>
+            <td><code>O(log N · efSearch)</code></td>
+            <td>全内存随机图跳转，内存占用高（原向量 + 邻接表）</td>
+            <td>毫秒级高召回向量检索主力索引</td>
+          </tr>
+          <tr>
+            <td><strong>IVF + PQ（倒排聚类 + 乘积量化）</strong></td>
+            <td><code>O(nprobe/nlist · N)</code></td>
+            <td>向量压缩 4×–32×，显著省内存，但牺牲部分精度</td>
+            <td>亿级向量低成本粗排（通常配合重排恢复精度）</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>7. 自测检查点</h2>
+      <div class="checkpoint">
+        <p>1. 为什么文档向量和查询向量不做 L2 归一化时，点积（Dot Product）和余弦相似度（Cosine）会给出不同的 Top-K 排序？</p>
+        <details>
+          <summary>展开参考答案</summary>
+          <p>因为点积等于 <code>||u|| · ||v|| · cos(θ)</code>。若文档向量模长差异大，一个方向偏差较大但模长很长的向量，其点积可能超过方向更一致但模长较短的向量。只有当所有向量 L2 归一化为单位长度（模长为 1）后，点积才与余弦完全一致。</p>
+        </details>
+      </div>
+      <div class="checkpoint">
+        <p>2. 在 RAG 系统中，为什么说换更强的 Reranker 永远解决不了 Recall@K 偏低的问题？</p>
+        <details>
+          <summary>展开参考答案</summary>
+          <p>Reranker 只对第一阶段召回进来的有限候选集（比如 Top-50）做精排打分，它看不到候选集之外的任何文档。如果目标证据因为切分错误、关键词缺失或向量空间未命中而根本没进入 Top-50，Reranker 再强也无法凭空把它找回来。</p>
+        </details>
+      </div>
+
+      <div class="foundation-next">
+        <a href="systems-software.html">← 02 · 系统软件与分布式</a>
+        <a class="next" href="llm-and-inference.html">下一篇：04 · 大模型与推理系统 →</a>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <span>AI Fieldnotes <b>·</b> 底层基础知识底座</span>
+    <span><a href="../index.html">返回工作台首页 ↑</a></span>
+  </footer>
+
+  <script src="../assets/catalog.js"></script>
+  <script src="../assets/workbench.js"></script>
+  <script>
+    (() => {
+      const $ = id => document.getElementById(id);
+      function run() {
+        const q = [1.0, 0.0]; // reference query along 0°
+        const aDeg = parseFloat($('vec-a-deg').value) || 0;
+        const aNorm = Math.max(0.05, parseFloat($('vec-a-norm').value) || 1);
+        const bDeg = parseFloat($('vec-b-deg').value) || 0;
+        const bNorm = Math.max(0.05, parseFloat($('vec-b-norm').value) || 1);
+
+        const toVec = (deg, norm) => {
+          const rad = deg * Math.PI / 180;
+          return [Math.cos(rad) * norm, Math.sin(rad) * norm];
+        };
+        const a = toVec(aDeg, aNorm);
+        const b = toVec(bDeg, bNorm);
+
+        const dot = (u, v) => u[0] * v[0] + u[1] * v[1];
+        const norm = u => Math.hypot(u[0], u[1]);
+        const cos = (u, v) => dot(u, v) / (norm(u) * norm(v));
+        const l2 = (u, v) => Math.hypot(u[0] - v[0], u[1] - v[1]);
+
+        const dotA = dot(q, a), dotB = dot(q, b);
+        const cosA = cos(q, a), cosB = cos(q, b);
+        const l2A = l2(q, a), l2B = l2(q, b);
+
+        const winDot = dotA >= dotB ? '文档 A' : '文档 B';
+        const winCos = cosA >= cosB ? '文档 A' : '文档 B';
+        const winL2 = l2A <= l2B ? '文档 A' : '文档 B';
+
+        $('vec-win-dot').textContent = winDot;
+        $('vec-win-cos').textContent = winCos;
+        $('vec-win-l2').textContent = winL2;
+
+        const diverge = (winDot !== winCos || winL2 !== winCos)
+          ? '注意：由于文档向量未归一化（模长不等），三种度量给出了相互矛盾的 Top-1！建库和查询前务必与 Embedding 模型训练目标保持一致。'
+          : '当前配置下三种度量排序一致（当所有向量模长为 1 时必然恒定一致）。';
+
+        $('vec-out').textContent =
+          `文档 A (夹角 ${aDeg}°, 模长 ${aNorm.toFixed(1)}): Dot=${dotA.toFixed(3)} | Cosine=${cosA.toFixed(3)} | L2=${l2A.toFixed(3)}\n` +
+          `文档 B (夹角 ${bDeg}°, 模长 ${bNorm.toFixed(1)}): Dot=${dotB.toFixed(3)} | Cosine=${cosB.toFixed(3)} | L2=${l2B.toFixed(3)}\n` +
+          `结论：${diverge}`;
+      }
+      ['vec-a-deg', 'vec-a-norm', 'vec-b-deg', 'vec-b-norm'].forEach(id => $(id).addEventListener('input', run));
+      run();
+    })();
+  </script>
+</body>
+</html>

@@ -102,10 +102,11 @@ window.AI_NOTEBOOK_CATALOG = {
       status: 'reference',
       statusLabel: '通用底座 · 随时查阅',
       items: [
-        { id: 'fn-01', no: '01', group: '基础知识', title: '计算机硬件与体系结构', path: 'foundations/hardware-computing.html', tags: 'hardware cpu gpu hbm cache 晶体管 显存 硬件' },
-        { id: 'fn-02', no: '02', group: '基础知识', title: '系统软件与计算基础', path: 'foundations/systems-software.html', tags: 'os process thread virtual memory network container 并发 操作系统' },
-        { id: 'fn-03', no: '03', group: '基础知识', title: '数学、算法与机器学习', path: 'foundations/math-and-ml.html', tags: 'linear algebra probability calculus optimization 线性代数 概率 梯度下降' },
-        { id: 'fn-04', no: '04', group: '基础知识', title: '大模型与推理基础', path: 'foundations/llm-and-inference.html', tags: 'token embedding transformer attention kv cache prefill decode quantization 推理' }
+        { id: 'fn-01', no: '01', group: '基础知识', title: '计算机硬件与体系结构', path: 'foundations/hardware-computing.html', tags: 'hardware cpu gpu hbm cache roofline fp8 nvlink 晶体管 显存 硬件' },
+        { id: 'fn-02', no: '02', group: '基础知识', title: '系统软件与分布式基础', path: 'foundations/systems-software.html', tags: 'os process thread virtual memory network container sandbox wal idempotency 并发 操作系统 沙箱' },
+        { id: 'fn-03', no: '03', group: '基础知识', title: '数学、算法与机器学习', path: 'foundations/math-and-ml.html', tags: 'linear algebra probability calculus optimization lora adamw cosine dot 线性代数 概率 梯度下降' },
+        { id: 'fn-04', no: '04', group: '基础知识', title: '大模型与推理系统基础', path: 'foundations/llm-and-inference.html', tags: 'token embedding transformer attention gqa mla moe flashattention kv cache prefill decode vram 推理 部署' },
+        { id: 'fn-05', no: '05', group: '基础知识', title: '数据存储与检索基础', path: 'foundations/data-and-retrieval.html', tags: 'btree lsm mvcc wal bm25 hnsw ivf pq diskann pre-filter post-filter acl queue cache 存储 索引 检索' }
       ]
     }
   ],

@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="数据存储、索引与检索底层基础：B+Tree 与 LSM-Tree、MVCC 事务、BM25 倒排、HNSW/IVF-PQ/DiskANN 向量索引、ACL 过滤陷阱与消息队列缓存。">
+  <title>05 · 数据存储与检索基础 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark">AI</span>
+      <span>AI Fieldnotes<small>个人 AI 工程工作台</small></span>
+    </a>
+    <nav>
+      <a href="../index.html">工作台</a>
+      <a href="../courses/dsh/index.html">DSH</a>
+      <a href="../courses/knowledge-base/index.html">知识系统</a>
+      <a href="../foundations/index.html" class="active hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/NoName4Me/learn-ai-notebook" target="_blank" rel="noreferrer">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <main class="foundation-doc">
+    <aside class="foundation-sidebar">
+      <a href="index.html">← 基础知识总览</a>
+      <div class="nav-group-label">基础知识模块</div>
+      <a href="hardware-computing.html">01 · 硬件与体系结构</a>
+      <a href="systems-software.html">02 · 系统软件与分布式</a>
+      <a href="math-and-ml.html">03 · 数学与机器学习</a>
+      <a href="llm-and-inference.html">04 · 大模型与推理系统</a>
+      <a class="selected" href="data-and-retrieval.html">05 · 数据存储与检索基础</a>
+    </aside>
+
+    <article class="foundation-article">
+      <h1>数据存储与检索基础</h1>
+      <p class="lead">
+        无论是知识库（RAG / 向量检索 / 权限过滤 / 增量同步），还是 Agent 的 Session Event Store 与异步任务队列，底层都离不开存储引擎、索引结构、事务隔离与异步消息。掌握这一层，才能在做架构选型和线上排障时不盲从黑盒产品。
+      </p>
+
+      <div class="callout">
+        <b>核心心智模型</b>
+        <p>所有存储与索引设计都在围绕<strong>读放大、写放大、空间放大（RUM 权衡）</strong>以及<strong>召回率 vs 延迟 vs 内存成本</strong>之间做交换。没有“全能数据库”，只有最匹配你读写模式与过滤条件的索引组合。</p>
+      </div>
+
+      <h2 id="engines">1. 存储引擎核心：B+Tree vs LSM-Tree</h2>
+      <p>
+        绝大多数业务数据库和本地持久化引擎（PostgreSQL、MySQL、SQLite、RocksDB）底层都属于这两大流派之一：
+      </p>
+      <table class="foundation-table">
+        <thead>
+          <tr>
+            <th>维度</th>
+            <th>B+Tree（PostgreSQL / SQLite / InnoDB）</th>
+            <th>LSM-Tree（RocksDB / Cassandra / 多数搜索引擎段文件）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>写入路径</strong></td>
+            <td>写 WAL + 原地更新内存数据页（可能触发页分裂和随机刷盘）</td>
+            <td>写 WAL + 追加进内存 MemTable，满后顺序刷成不可变 SSTable</td>
+          </tr>
+          <tr>
+            <td><strong>读取路径</strong></td>
+            <td>固定 3–4 层树跳转定位数据页，点查与范围查延迟极稳</td>
+            <td>需合并查询 MemTable 与多层 SSTable（靠 Bloom Filter 加速跳过）</td>
+          </tr>
+          <tr>
+            <td><strong>后台代价</strong></td>
+            <td>页碎片与 Vacuum（PG 清理死元组）</td>
+            <td>Compaction（后台合并压缩文件，可能抢占磁盘 I/O 引发尾延迟抖动）</td>
+          </tr>
+          <tr>
+            <td><strong>AI 系统常见用途</strong></td>
+            <td>租户/权限元数据、文档版本表、Session 事务与状态表</td>
+            <td>高频追加日志、倒排段文件（Lucene）、高写吞吐追踪存储（Trace）</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 id="transactions">2. 事务、MVCC 与事件溯源</h2>
+      <p>
+        当多个并发请求同时读写同一份文档状态或同一个 Agent Session 时，<strong>MVCC（多版本并发控制）</strong>通过为每行数据保存版本号，实现了“读不阻塞写、写不阻塞读”的快照隔离（Snapshot Isolation）。
+      </p>
+      <ul>
+        <li><strong>隔离级别的工程直觉</strong>：<code>Read Committed</code> 避免脏读，但同一事务内两次查询可能看到不同数据；<code>Repeatable Read / Snapshot</code> 保证读取一致快照，但并发更新同一行需处理写冲突重试或用悲观锁（<code>SELECT FOR UPDATE</code>）。</li>
+        <li><strong>Event Sourcing + Projection（CQRS）</strong>：在 DSH 的 Session 或知识库文档血缘中，把“追加不可变事实日志”作为唯一真相源（Source of Truth），再异步构建查询视图（模型历史、全文索引、向量索引）。好处是可审计、可重建；代价是主存与搜索索引之间存在<strong>最终一致性窗口</strong>（刚删完文档，搜索里可能还会短暂出现几百毫秒）。</li>
+      </ul>
+
+      <h2 id="lexical">3. 词法检索底层：倒排索引与 BM25</h2>
+      <p>
+        向量检索擅长同义词与语义泛化，但对<strong>精确专有名词、错误码（如 <code>ERR_4092</code>）、函数名、合同编号</strong>天生迟钝。因此工业级知识系统几乎必配倒排索引（Elasticsearch / OpenSearch / PG FTS / Tantivy）：
+      </p>
+      <ul>
+        <li><strong>倒排索引结构</strong>：把文档分词后，按 <code>Term → [DocID 列表 + 词频 TF + 位置]</code> 组织，查询时快速求交集/并集。中文分词器（结巴 / IK / N-gram）的粒度直接影响精确召回。</li>
+        <li><strong>BM25 打分直觉</strong>：核心看三件事——词在当前文档里出现越多越重要（但<strong>词频饱和</strong>，出现 50 次不比 10 次强 5 倍）、词在全库越稀有权重越高（<strong>IDF 逆文档频率</strong>）、以及<strong>文档长度归一化</strong>（避免超长灌水文档占便宜）。</li>
+      </ul>
+
+      <h2 id="ann">4. 向量检索底层：ANN 索引与过滤陷阱</h2>
+      <p>
+        亿级高维向量做暴力精确近邻（Flat）太慢，于是采用<strong>近似最近邻（ANN）</strong>以微小召回损失换取百倍加速：
+      </p>
+      <div class="concept-grid">
+        <div>
+          <small>GRAPH INDEX</small>
+          <b>HNSW（分层小世界图）</b>
+          <p>类似跳表的多层邻接图：上层稀疏做长距离跳跃，下层稠密做精细搜索。毫秒级延迟、高召回（95%+），但<strong>全内存开销极大</strong>（向量 + 图边约原始体积 1.5–2×）且逻辑删除难回收。</p>
+        </div>
+        <div>
+          <small>PARTITION + COMPRESS</small>
+          <b>IVF + PQ / SQ</b>
+          <p>先用聚类（K-means）划分 Voronoi 桶（IVF），查时只扫最近的 <code>nprobe</code> 个桶；配合标量量化（SQ8）或乘积量化（PQ）把向量压小 4×–16×，适合内存吃紧的大规模场景，通常需用原向量做精排。</p>
+        </div>
+        <div>
+          <small>SSD-NATIVE</small>
+          <b>DiskANN（Vamana 图）</b>
+          <p>内存中只放极小压缩向量用于路由，把全量向量与图邻接表放在高速 NVMe SSD 上，用极少随机读完成十亿级低成本检索。</p>
+        </div>
+      </div>
+
+      <div class="insight">
+        <b>企业 RAG 头号性能/召回杀手：ACL 权限过滤（Pre-filter vs Post-filter）</b>
+        <p><strong>Post-filter（先搜向量 Top-K，再按租户/权限过滤）</strong>在用户只拥有 1% 文档权限时会导致结果集直接变空！<strong>Pre-filter（先按权限筛出允许的 DocID 位图，再搜向量）</strong>如果直接套在 HNSW 上，当允许节点极稀疏时图会“断路”，搜索陷入局部死胡同。现代向量库靠<strong>迭代图遍历（Iterative Filtering）</strong>、<strong>按租户物理分片/分区</strong>或<strong>过滤选择度极低时自动回退暴力扫描（Brute-force Fallback）</strong>来解决。</p>
+      </div>
+
+      <!-- Interactive Lab: Index & Filter Strategy Advisor -->
+      <div class="lab" id="idx-lab">
+        <div class="lab-head">
+          <span>INTERACTIVE LAB · RETRIEVAL INDEX ADVISOR</span>
+          <b>向量索引与权限过滤策略决策器</b>
+        </div>
+        <p style="margin-top:0;font-size:14px;">输入知识库规模、权限过滤比例与内存约束，推演最合适的索引结构与潜在风险。</p>
+        <div class="lab-grid-inputs">
+          <label>
+            Chunk 向量总规模
+            <select id="idx-scale">
+              <option value="small">10 万以内（个人 / 团队级）</option>
+              <option value="medium" selected>100 万 ~ 2000 万（中型企业级）</option>
+              <option value="large">1 亿以上（大规模平台级）</option>
+            </select>
+          </label>
+          <label>
+            单次查询 ACL/元数据过滤命中比例（选择度）
+            <select id="idx-sel">
+              <option value="high">高（> 30%，如全员公开知识库）</option>
+              <option value="mid" selected>中（5% ~ 30%，部门级权限）</option>
+              <option value="low">极低（< 1%，细粒度文档/单用户私有）</option>
+            </select>
+          </label>
+          <label>
+            内存预算
+            <select id="idx-mem">
+              <option value="ample" selected>充足（可全内存部署）</option>
+              <option value="tight">紧张（希望尽量压低 RAM 成本）</option>
+            </select>
+          </label>
+          <label>
+            更新与删除频率
+            <select id="idx-mut">
+              <option value="low">低（按天/按周批量更新）</option>
+              <option value="high" selected>高（文档实时增删改 + 权限常变）</option>
+            </select>
+          </label>
+        </div>
+        <pre id="idx-out"></pre>
+      </div>
+
+      <h2 id="queue-cache">5. 异步队列、缓存与多级一致性</h2>
+      <p>
+        文档解析（OCR/PDF 切分/Embedding）动辄几十秒，绝不能放在同步 HTTP 请求里，必须用异步消息队列解耦：
+      </p>
+      <ul>
+        <li><strong>队列关键设计</strong>：任务必须具备<strong>幂等性</strong>（重复消费同一版本文档不能产生两份重复 Chunk）、<strong>可见性超时（Visibility Timeout / Lease）</strong>防止 Worker 崩溃任务永久挂死、以及<strong>死信队列（DLQ）</strong>隔离毒丸文档（如损坏 PDF）避免反复重试堵死整条管线。</li>
+        <li><strong>缓存与失效</strong>：普通接口缓存（Redis）要防缓存穿透/雪崩；在 RAG 中若引入<strong>语义缓存（Semantic Cache）</strong>复用相似问题的答案，必须把<strong>用户权限/租户 ID + 知识库版本号</strong>拼进缓存键，否则会造成严重的跨权限信息泄露或返回过期政策！</li>
+      </ul>
+
+      <h2>6. 自测检查点</h2>
+      <div class="checkpoint">
+        <p>1. 为什么在多租户细粒度权限场景下，单纯使用 Post-filter 做向量检索非常危险？</p>
+        <details>
+          <summary>展开参考答案</summary>
+          <p>Post-filter 先全库召回 Top-K（如 Top-20），再把用户无权查看的文档剔除。如果用户只对全库 1% 的文档有权限，Top-20 里大概率一条都没有，导致明明有相关文档却返回空结果（召回崩溃）。应使用租户物理分区 + 带位图感知的迭代过滤，极低选择度时自动回退精确扫描。</p>
+        </details>
+      </div>
+      <div class="checkpoint">
+        <p>2. 在知识库里，为什么语义缓存（Semantic Cache）比普通数据库缓存更容易引发安全事故？</p>
+        <details>
+          <summary>展开参考答案</summary>
+          <p>两个不同角色的用户问出语义几乎相同的问题（如“今年年终奖方案是什么”），但他们能看到的文档权限和适用地区可能完全不同。如果缓存只按问题向量相似度命中而不绑定租户、权限组和文档版本，就会把高管或某部门的机密回答直接返回给无权用户。</p>
+        </details>
+      </div>
+
+      <div class="foundation-next">
+        <a href="llm-and-inference.html">← 04 · 大模型与推理系统</a>
+        <a class="next" href="../courses/knowledge-base/index.html">进入专题：Knowledge Systems →</a>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <span>AI Fieldnotes <b>·</b> 底层基础知识底座</span>
+    <span><a href="../index.html">返回工作台首页 ↑</a></span>
+  </footer>
+
+  <script src="../assets/catalog.js"></script>
+  <script src="../assets/workbench.js"></script>
+  <script>
+    (() => {
+      const $ = id => document.getElementById(id);
+      function run() {
+        const scale = $('idx-scale').value;
+        const sel = $('idx-sel').value;
+        const mem = $('idx-mem').value;
+        const mut = $('idx-mut').value;
+
+        let indexRec = '';
+        if (scale === 'small') {
+          indexRec = 'Flat 暴力扫描（或轻量 pgvector HNSW）即可：十万级以内内存和延迟都很低，无需引入复杂集群，可与 PG 关系权限天然同库事务一致。';
+        } else if (scale === 'medium') {
+          indexRec = mem === 'ample'
+            ? 'HNSW + 标量量化（SQ8）+ 倒排混合检索：兼顾毫秒级延迟与 95%+ 召回；SQ8 可在几乎不掉精度的前提下把向量内存砍半。'
+            : 'IVF-SQ8 / DiskANN + 原始向量重排：显著压缩常驻内存，用磁盘或量化粗排，再对 Top-200 回表精排恢复精度。';
+        } else {
+          indexRec = '分片 IVF-PQ / DiskANN（SSD 索引）+ 独立 Rerank 服务：亿级规模纯 HNSW 内存成本极高，必须按租户/时间分区并结合磁盘或量化索引。';
+        }
+
+        const filterNotes = {
+          high: '过滤风险低：Pre-filter 与 HNSW 迭代过滤均表现稳定。',
+          mid: '过滤风险中：避免盲目 Post-filter，选用支持 ACORN / 迭代图过滤的引擎，并将高频租户字段建为分区键。',
+          low: '过滤风险高！禁止 Post-filter（极易召回为空），也不宜在全局大 HNSW 上强行过滤。应优先按租户/知识库物理分区，或在过滤后候选 < 5万条时直接回退暴力扫描。'
+        };
+
+        const mutNote = mut === 'high'
+          ? '高频增删提示：HNSW 原地删除会产生大量墓碑节点导致图退化，需关注后台段合并（Segment Compaction）与版本双写切换。'
+          : '低频更新提示：可定期离线全量/增量重建段索引，保持图质量与查询尾延迟稳定。';
+
+        $('idx-out').textContent =
+          `[推荐索引方案]\n${indexRec}\n\n` +
+          `[ACL / 元数据过滤评估]\n${filterNotes[sel]}\n\n` +
+          `[写入与维护注意]\n${mutNote}`;
+      }
+      ['idx-scale', 'idx-sel', 'idx-mem', 'idx-mut'].forEach(id => $(id).addEventListener('change', run));
+      run();
+    })();
+  </script>
+</body>
+</html>
