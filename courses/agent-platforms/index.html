@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="智能体平台架构与生态：编排引擎、MCP/Skills/A2A 协议、安全沙箱、模型网关、Coze Studio/Dify/LangGraph/FastGPT 架构对比与选型。">
+  <title>03 · 智能体平台架构与生态 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../assets/style.css">
+  <link rel="stylesheet" href="course.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../index.html">工作台</a><a href="../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../courses/agent-platforms/index.html" class="active">智能体平台</a><a href="../../courses/model-deployment/index.html" class="hide-mobile">模型部署</a><a href="../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main>
+    <section class="course-hero">
+      <div class="course-hero-grid">
+        <div>
+          <h1>智能体平台<br><em>架构与生态</em>。</h1>
+          <p>从单个 Agent Loop 迈向多租户智能体平台。系统拆解可视化编排与有状态循环图、MCP / Skills / A2A 协议、代码与浏览器沙箱、模型网关治理，以及 Coze Studio、Dify、LangGraph、FastGPT 的真实架构权衡。</p>
+          <div class="course-facts">
+            <span><b>10</b> 个章节</span>
+            <span><b>4</b> 个交互决策实验</span>
+            <span><b>深度 + 广度</b> 架构剖析</span>
+          </div>
+          <div class="course-hero-actions">
+            <a class="primary" href="chapters/00-landscape.html">从全景开始 →</a>
+            <a class="btn-secondary" href="chapters/08-opensource-deepdive.html">直达主流开源平台对比</a>
+          </div>
+        </div>
+        <div class="course-stamp">
+          <div class="stamp-ring">TRACK 03 <small>AGENT PLATFORMS</small></div>
+          <div class="stamp-copy">Control Plane for Scale,<br>Code &amp; Sandbox for Depth.<span>— 平台治理与核心运行时分层</span></div>
+          <div class="wb-progress-wrap" data-track-progress="agent-platforms">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 10</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="course-disclaimer">内容结合 Coze Studio、Dify、LangGraph、FastGPT、MCP 与 A2A 等 2025–2026 主流开源架构与协议整理。开源项目演进迅速，生产选型请以对应仓库最新 Release 与 LICENSE 为准。</div>
+    </section>
+
+    <section id="architecture" class="section course-map">
+      <div class="section-head">
+        <div><h2>平台四层架构速览</h2></div>
+        <a class="text-link" href="chapters/01-architecture.html">进入架构拆解 →</a>
+      </div>
+      <div class="map-grid">
+        <div class="map-sidebar">
+          <span>STUDIO SURFACE</span><b>画布与渠道入口</b><small>编辑器、调试台、Chat SDK、IM</small>
+          <span>CONTROL PLANE</span><b>治理与发布控制面</b><small>多租户 RBAC、版本快照、计费审计</small>
+          <span>ORCHESTRATION</span><b>编排与状态引擎</b><small>DAG / 循环图、Checkpoint、HITL</small>
+          <span>EXECUTION</span><b>网关、协议与沙箱</b><small>MaaS、MCP/A2A、MicroVM、RAG</small>
+        </div>
+        <div class="map-diagram">
+          <div class="map-label">PLATFORM CAPABILITY STACK</div>
+          <div class="pipeline-visual">
+            <div class="pipe-node">STUDIO &amp; CHANNELS<small>Visual Canvas · Prompt/Skill IDE · OpenAPI · IM Bots</small></div>
+            <i>↓</i>
+            <div class="pipe-node">CONTROL PLANE<small>Tenant/RBAC · Release Snapshots · Quotas · LLMOps Trace</small></div>
+            <i>↓</i>
+            <div class="pipe-node">ORCHESTRATION ENGINE<small>DAG Workflow · Stateful Cyclic Graph · Checkpoint · HITL</small></div>
+            <i>↓</i>
+            <div class="pipe-node pipe-final">EXECUTION &amp; ECOSYSTEM<small>Model Gateway · MCP / Skills / A2A · Sandbox Pool · Knowledge</small></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="syllabus" class="section syllabus">
+      <div class="section-head">
+        <div><h2>十章完整目录</h2></div>
+        <span class="section-index">00 — 09</span>
+      </div>
+      <div class="chapter-list"><a class="chapter" href="chapters/00-landscape.html"><span class="chapter-no">00</span><div><small>全局与分层</small><b>智能体平台全景：Runtime、Framework 与 Platform</b><p>厘清底层运行时、开发框架与企业级智能体平台的职责边界与生态版图。</p></div><span class="chapter-meta">约 25 分钟 ↗</span></a><a class="chapter" href="chapters/01-architecture.html"><span class="chapter-no">01</span><div><small>全局与分层</small><b>平台总体架构：控制面、编排面与执行面</b><p>拆解租户权限、画布编排、模型网关、工具运行、沙箱与观测的解耦设计。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a><a class="chapter" href="chapters/02-workflow-engine.html"><span class="chapter-no">02</span><div><small>核心引擎与协议</small><b>编排引擎核心：DAG Workflow vs Stateful Cyclic Graph</b><p>对比可视化有向无环图与有状态循环图、Checkpoint 与人工介入（HITL）。</p></div><span class="chapter-meta">约 40 分钟 · 含交互实验 ↗</span></a><a class="chapter" href="chapters/03-tools-mcp-skills.html"><span class="chapter-no">03</span><div><small>核心引擎与协议</small><b>工具与协作协议：OpenAPI、MCP、Skills 与 A2A</b><p>纵向工具接入标准（MCP/Skills）与横向多 Agent 协作协议（A2A）的工程契约。</p></div><span class="chapter-meta">约 40 分钟 · 含交互实验 ↗</span></a><a class="chapter" href="chapters/04-sandbox-execution.html"><span class="chapter-no">04</span><div><small>核心引擎与协议</small><b>代码执行与安全沙箱架构</b><p>Code Interpreter、浏览器沙箱、Docker/gVisor/MicroVM、热池预热与网络出口控制。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a><a class="chapter" href="chapters/05-memory-knowledge.html"><span class="chapter-no">05</span><div><small>底座与治理</small><b>平台的记忆、会话与知识底座集成</b><p>短期会话、长期用户记忆、工作区共享状态与多租户 RAG 挂载机制。</p></div><span class="chapter-meta">约 30 分钟 ↗</span></a><a class="chapter" href="chapters/06-gateway-routing.html"><span class="chapter-no">06</span><div><small>底座与治理</small><b>模型网关（MaaS）、路由、配额与成本治理</b><p>统一协议适配、多模型路由降级、Prefix Cache 亲和与 Credits/Token 计量。</p></div><span class="chapter-meta">约 35 分钟 · 含交互实验 ↗</span></a><a class="chapter" href="chapters/07-observability-eval.html"><span class="chapter-no">07</span><div><small>底座与治理</small><b>平台级可观测性、版本快照与灰度评测</b><p>不可变发布快照、全链路 Span 追踪、无副作用 Replay 与上线回归门禁。</p></div><span class="chapter-meta">约 30 分钟 ↗</span></a><a class="chapter" href="chapters/08-opensource-deepdive.html"><span class="chapter-no">08</span><div><small>开源剖析与选型</small><b>主流开源平台架构剖析：Coze Studio / Dify / LangGraph / FastGPT</b><p>穿透功能列表，比较四类代表项目的技术栈、状态模型、存储依赖与扩展上限。</p></div><span class="chapter-meta">约 45 分钟 ↗</span></a><a class="chapter" href="chapters/09-build-vs-buy.html"><span class="chapter-no">09</span><div><small>开源剖析与选型</small><b>选型、二次开发与自建决策框架</b><p>什么时候直接上开源平台、什么时候基于代码框架或 Harness 自建、PoC 清单。</p></div><span class="chapter-meta">约 30 分钟 · 含交互实验 ↗</span></a></div>
+    </section>
+
+    <section class="course-bottom">
+      <div><h2>先分清抽象层，<br><em>再决定采买还是自建。</em></h2></div>
+      <div><p>配合 01 · DSH（单 Agent 运行时内核）与 02 · Knowledge Systems（知识库底座）一起阅读，就能把整个企业级 AI 应用技术栈完全串成闭环。</p><a href="chapters/09-build-vs-buy.html">直接看选型与自建框架 →</a></div>
+    </section>
+  </main>
+  <footer><span>AI Fieldnotes <b>·</b> 03 智能体平台架构与生态</span><span><a href="../../index.html">返回工作台首页 ↑</a></span></footer>
+  <script src="../../assets/catalog.js"></script>
+  <script src="../../assets/workbench.js"></script>
+</body>
+</html>

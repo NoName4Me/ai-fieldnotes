@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="原版 510GB、NVFP4 145GB 与 GGUF 量化三档硬件清单、Engram 主机内存卸载与算卡工具。">
+  <title>01 · 硬件要求与显存/内存规划 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="hide-mobile">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="active">模型部署</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 模型部署总览</a><div class="nav-group-label">模型架构与定位</div><a href="00-deepseek-flash-overview.html">00 · DeepSeek Flash 速览</a><div class="nav-group-label">硬件与规划</div><a class="selected" href="01-hardware-sizing.html">01 · 硬件要求与显存/内存规划</a><div class="nav-group-label">部署实战</div><a href="02-deploy-vllm-sglang.html">02 · 生产级部署实战</a><a href="03-local-quantized-deploy.html">03 · 轻量与本地部署</a><div class="nav-group-label">使用与接入</div><a href="04-usage-and-tuning.html">04 · 怎么用好 DeepSeek Flash</a><div class="nav-group-label">横向对比</div><a href="05-popular-models-comparison.html">05 · 热门开源模型简洁横向对比</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 01 <span>硬件与规划 · 约 25 分钟 · 含算卡器</span></div>
+      <h1>硬件要求与显存/内存规划</h1>
+      
+<p class="lead">部署 DeepSeek Flash 的第一条铁律：<strong>先算权重装不装得下、再看显存带宽够不够快，最后才看 KV Cache 和并发。</strong>这一章把原版、NVFP4 量化和本地 GGUF 三档硬件需求全部摊开算清楚。</p>
+<details class="concept-note"><summary>基础概念：HBM 带宽、NVLink 拓扑与 Roofline 算术强度</summary><p>MoE 推理 Decode 阶段依然强依赖显存带宽与机内 NVLink 互联速度，PCIe 多卡跑 TP=8 通信损耗会非常明显。</p><a href="../../../foundations/hardware-computing.html#accelerators" target="_blank" rel="noreferrer">深入学习：01 · 计算机硬件与体系结构 ↗</a></details>
+
+<h2>1. 三档部署形态与硬件最低/推荐配置</h2>
+<table class="data-table"><thead><tr><th>部署档位</th><th>权重磁盘 / 显存体量</th><th>典型硬件配置</th><th>适用场景</th></tr></thead><tbody>
+<tr>
+  <td><strong>生产原版（V4.1-Flash 全量 / FP8）</strong></td>
+  <td>完整 Checkpoint 约 <strong>510 GB</strong>（配合主机 RAM 卸载 Engram 查找表可减轻 HBM 压力）</td>
+  <td><strong>单机 8×H200 (141GB)</strong> 或 <strong>8×B200 / GB300</strong>（NVLink 全互联）+ 1TB+ 主机 DDR5 内存 + 高速 NVMe</td>
+  <td>企业生产高并发、多模态 + 1M 长上下文、要求完整原生精度</td>
+</tr>
+<tr>
+  <td><strong>高效量化生产（V4-Flash / NVFP4）</strong></td>
+  <td>NVFP4（如 <code>nvidia/DeepSeek-V4-Flash-NVFP4</code>）约 <strong>~145 GB</strong>；V4-Flash FP8 约 ~285 GB</td>
+  <td><strong>4×Blackwell (B200/RTX PRO 6000)</strong> 或 <strong>4×/8×H100 (80GB) / H200</strong></td>
+  <td>追求性价比的私有化生产部署，在几乎不掉精度的前提下砍半卡数</td>
+</tr>
+<tr>
+  <td><strong>本地 / 工作站折中（GGUF 3-bit / 4-bit）</strong></td>
+  <td>视版本与量化档约 <strong>120 GB – 280 GB</strong></td>
+  <td><strong>512GB 统一内存 Mac Studio</strong>，或 <strong>大内存主机（256–512GB RAM）+ 1–4 张 RTX 4090/5090</strong> 混合卸载</td>
+  <td>个人研究、离线体验、单用户低并发测试（不适合高并发线上服务）</td>
+</tr>
+</tbody></table>
+
+<h2>2. 除 GPU 外的 3 个容易忽略的硬件瓶颈</h2>
+<ul>
+  <li><strong>主机内存（System RAM）</strong>：加载 510GB 权重或启用 Engram 查找表主机内存卸载时，建议主机 DDR5 内存 <strong>≥ 权重体积的 1.5×（即 512GB – 1TB）</strong>，否则冷启动加载阶段会直接触发 Linux OOM Killer。</li>
+  <li><strong>本地 NVMe 磁盘</strong>：至少预留 <strong>1.2 TB 可用 NVMe 空间</strong>（缓存原始权重 + 可能的量化转换产物），顺序读 ≥ 5 GB/s，否则每次拉起服务光读盘就要等 10 分钟以上。</li>
+  <li><strong>机内互联拓扑</strong>：Tensor Parallel（TP=4/8）强烈建议 <strong>NVLink / NVSwitch</strong>；如果只有普通 PCIe 互联，优先缩小 TP、采用混合 Expert/Pipeline 并行或更紧致的量化以减少卡间 AllReduce 同步。</li>
+</ul>
+
+<h2>3. 交互实验：DeepSeek Flash 硬件与显存算卡器</h2>
+<div class="lab" id="df-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · DEEPSEEK FLASH SIZING</span><b>按版本、量化、并发与目标 GPU 实时估算所需卡数</b></div>
+  <div class="lab-grid-inputs">
+    <label>选择模型与权重格式
+      <select id="df-model">
+        <option value="v41-full" selected>DeepSeek-V4.1-Flash（原版完整权重 ~510 GB）</option>
+        <option value="v41-offload">DeepSeek-V4.1-Flash（Engram 表卸载主机 RAM，HBM 核心 ~320 GB 估算）</option>
+        <option value="v4-fp8">DeepSeek-V4-Flash（FP8 权重 ~285 GB）</option>
+        <option value="v4-nvfp4">DeepSeek-V4-Flash（NVFP4 量化 ~145 GB）</option>
+        <option value="gguf-q4">社区 4-bit GGUF（本地折中 ~165–260 GB）</option>
+      </select>
+    </label>
+    <label>单卡显存规格（或统一内存）
+      <select id="df-gpu">
+        <option value="80">NVIDIA H100 / A100 / H20 (80 GB)</option>
+        <option value="141" selected>NVIDIA H200 (141 GB)</option>
+        <option value="192">NVIDIA B200 (192 GB)</option>
+        <option value="24">RTX 4090 (24 GB，仅适合混合卸载或小模型)</option>
+        <option value="512">Mac Studio 512 GB 统一内存（单机）</option>
+      </select>
+    </label>
+    <label>单请求平均上下文长度（Tokens，最高 1,000,000）
+      <input id="df-ctx" type="number" min="4096" max="1000000" step="8192" value="65536">
+    </label>
+    <label>目标并发活跃请求数（Batch Size）
+      <input id="df-batch" type="number" min="1" max="256" value="16">
+    </label>
+  </div>
+  <div class="lab-metrics">
+    <div class="lab-metric"><small>权重 HBM 占用</small><strong id="df-w">—</strong></div>
+    <div class="lab-metric"><small>总 KV Cache（CSA2/FP4）</small><strong id="df-kv">—</strong></div>
+    <div class="lab-metric"><small>建议最少卡数 / 机器</small><strong id="df-cards">—</strong></div>
+  </div>
+  <pre id="df-out"></pre>
+</div>
+
+      <div class="lesson-footer"><a href="00-deepseek-flash-overview.html">← 00 · DeepSeek Flash 速览</a><a class="next" href="02-deploy-vllm-sglang.html">下一章：02 · 生产级部署实战 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const MODELS = {
+    'v41-full':    { name: 'DeepSeek-V4.1-Flash (全量)', weightGB: 510, kvBpt: 890, ramNote: '建议主机 RAM ≥ 768 GB 保障冷启动加载。' },
+    'v41-offload': { name: 'DeepSeek-V4.1-Flash (Engram 卸载主机 RAM)', weightGB: 320, kvBpt: 890, ramNote: '需 512 GB+ 高带宽 DDR5 主机 RAM 承载 Engram 查找表。' },
+    'v4-fp8':      { name: 'DeepSeek-V4-Flash (FP8)', weightGB: 285, kvBpt: 1100, ramNote: '建议主机 RAM ≥ 512 GB。' },
+    'v4-nvfp4':    { name: 'DeepSeek-V4-Flash (NVFP4)', weightGB: 145, kvBpt: 950, ramNote: '需支持 FP4 的 Blackwell 架构 GPU（如 B200 / RTX PRO 6000）。' },
+    'gguf-q4':     { name: '社区 4-bit GGUF（本地折中）', weightGB: 210, kvBpt: 1200, ramNote: '适合大统一内存（512GB Mac Studio）或 CPU+GPU 混合卸载，仅推荐单人低并发。' }
+  };
+  const $ = id => document.getElementById(id);
+  function run() {
+    const m = MODELS[$('df-model').value];
+    const gpuGB = parseFloat($('df-gpu').value);
+    const ctx = Math.max(1024, parseInt($('df-ctx').value, 10) || 65536);
+    const batch = Math.max(1, parseInt($('df-batch').value, 10) || 1);
+
+    const kvGB = (m.kvBpt * ctx * batch) / (1024 ** 3);
+    const overheadGB = Math.max(8, m.weightGB * 0.08);
+    const totalGB = m.weightGB + kvGB + overheadGB;
+    const cards = Math.max(1, Math.ceil(totalGB / (gpuGB * 0.90)));
+
+    $('df-w').textContent = m.weightGB + ' GB';
+    $('df-kv').textContent = kvGB.toFixed(1) + ' GB';
+    $('df-cards').textContent = gpuGB === 512 ? (totalGB <= 460 ? '1 台 512GB Mac' : '超出单台上限') : `${cards} 卡 (${totalGB.toFixed(0)} GB)`;
+
+    let advice = '';
+    if (gpuGB === 24) {
+      advice = '⚠️ 单卡 24GB 远装不下此模型权重！不要强行纯卡硬跑；如需单卡本地体验，建议改选 Qwen3.8-27B 量化版，或使用大主机内存做 llama.cpp 混合卸载。';
+    } else if (gpuGB === 512) {
+      advice = totalGB <= 460
+        ? '✓ 512GB 统一内存单机可装下（推荐 GGUF / MLX 量化），但并发请控制在 1–2 路以内，吞吐受统一内存带宽上限约束。'
+        : '⚠️ 当前配置总内存需求已超单台 512GB 可用安全水位，请降低并发 Batch 或换用更紧致量化。';
+    } else {
+      const tp = cards <= 1 ? 1 : cards <= 2 ? 2 : cards <= 4 ? 4 : cards <= 8 ? 8 : cards;
+      advice = `推荐配置：${tp} × ${gpuGB}GB GPU（vLLM/SGLang 设 --tensor-parallel-size ${tp}），尽量保证单机 NVLink 互联。`;
+    }
+
+    $('df-out').textContent =
+      `模型：${m.name}\n` +
+      `显存拆解：权重 ${m.weightGB} GB + 并发 KV Cache ${kvGB.toFixed(1)} GB (${(m.kvBpt * ctx / 1024 / 1024).toFixed(0)} MB/请求 × ${batch}) + 激活与运行时预留 ${overheadGB.toFixed(1)} GB = ${totalGB.toFixed(1)} GB\n` +
+      `${advice}\n` +
+      `配套提示：${m.ramNote}`;
+  }
+  ['df-model', 'df-gpu', 'df-ctx', 'df-batch'].forEach(id => $(id).addEventListener('input', run));
+  run();
+})();
+</script>
+</body>
+</html>

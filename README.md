@@ -33,6 +33,20 @@
 - [专题目录与学习路线](courses/knowledge-base/)
 - [Tencent/WeKnora](https://github.com/Tencent/WeKnora)
 
+### 03 · 智能体平台架构与生态（Agent Platforms）
+
+**Control Plane for Scale, Code & Sandbox for Depth.** 10 章深度+广度体系：覆盖平台三面分层架构、DAG Workflow vs Stateful Cyclic Graph、MCP / Skills / A2A 协议生态、MicroVM 安全沙箱、记忆与模型网关治理，以及 Coze Studio / Dify / LangGraph / FastGPT 架构对比与自建决策。
+
+- [在线课程入口](https://noname4me.github.io/learn-ai-notebook/courses/agent-platforms/)
+- [专题目录](courses/agent-platforms/)
+
+### 04 · 开源大模型部署实战：DeepSeek Flash
+
+聚焦最新开源的 **DeepSeek-V4.1-Flash / V4-Flash**（稀疏 MoE + 原生 1M 上下文 + CSA2/FP4 KV 压缩），6 章实战覆盖硬件显存规划与算卡器、vLLM / SGLang 生产拉起、NVFP4 / GGUF 本地折中部署、多模态与长上下文 API 调用，以及与 Qwen、GLM 的简洁横向对比。
+
+- [在线课程入口](https://noname4me.github.io/learn-ai-notebook/courses/model-deployment/)
+- [专题目录](courses/model-deployment/)
+
 ## 设计原则
 
 - **Source-first**：观点尽量追溯到具体源码或上游架构文档。

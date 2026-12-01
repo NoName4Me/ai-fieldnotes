@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="统一协议适配、多模型路由降级、Prefix Cache 亲和与 Credits/Token 计量。">
+  <title>06 · 模型网关（MaaS）、路由、配额与成本治理 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="active">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="hide-mobile">模型部署</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 智能体平台总览</a><div class="nav-group-label">全局与分层</div><a href="00-landscape.html">00 · 智能体平台全景</a><a href="01-architecture.html">01 · 平台总体架构</a><div class="nav-group-label">核心引擎与协议</div><a href="02-workflow-engine.html">02 · 编排引擎核心</a><a href="03-tools-mcp-skills.html">03 · 工具与协作协议</a><a href="04-sandbox-execution.html">04 · 代码执行与安全沙箱架构</a><div class="nav-group-label">底座与治理</div><a href="05-memory-knowledge.html">05 · 平台的记忆、会话与知识底座集成</a><a class="selected" href="06-gateway-routing.html">06 · 模型网关（MaaS）、路由、配额与成本治理</a><a href="07-observability-eval.html">07 · 平台级可观测性、版本快照与灰度评测</a><div class="nav-group-label">开源剖析与选型</div><a href="08-opensource-deepdive.html">08 · 主流开源平台架构剖析</a><a href="09-build-vs-buy.html">09 · 选型、二次开发与自建决策框架</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 06 <span>底座与治理 · 约 35 分钟 · 含交互实验</span></div>
+      <h1>模型网关（MaaS）、路由、配额与成本治理</h1>
+      
+<p class="lead">在一个多团队、多模型的智能体平台里，如果每个 Agent 各自直连 OpenAI / DeepSeek / 自建 vLLM，很快就会面临密钥满天飞、限流雪崩、账单无法归因和供应商故障全线瘫痪。<strong>Model Gateway（MaaS 网关）</strong>就是统一收口这一层。</p>
+<details class="concept-note"><summary>基础概念：TTFT、TPOT、Prefix Caching 与流式协议</summary><p>不同模型和自建推理引擎的瓶颈差异巨大，网关路由必须感知延迟指标和前缀缓存亲和性。</p><a href="../../../foundations/llm-and-inference.html#serving" target="_blank" rel="noreferrer">深入学习：04 · 大模型与推理系统（推理引擎与 SLO） ↗</a></details>
+
+<h2>1. 模型网关的核心能力矩阵</h2>
+<div class="concept-grid two">
+  <div>
+    <small>PROTOCOL NORMALIZATION</small>
+    <b>统一接口与能力抽象</b>
+    <p>对外暴露统一的 OpenAI 兼容协议（Chat / Responses / Embeddings / Rerank），对内屏蔽不同云厂商、Bedrock/Vertex 以及自建 vLLM/SGLang 在推理思考字段、工具调用格式和错误码上的差异。</p>
+  </div>
+  <div>
+    <small>ROUTING &amp; FALLBACK</small>
+    <b>分层路由与故障转移</b>
+    <p>按任务复杂度把简单分类/摘要路由给高性价比 Flash 模型（如 DeepSeek-V4.1-Flash / Qwen），复杂推理路由给旗舰模型；主通道 429/5xx 连续熔断时自动切备用供应商或备用区域。</p>
+  </div>
+  <div>
+    <small>CACHE-AWARE ROUTING</small>
+    <b>Prefix Cache 亲和路由</b>
+    <p>对于自建多副本 vLLM/SGLang 集群，随机轮询（Round-Robin）会把同一个 Agent 会话打到不同副本导致 Prefix Cache 全部失效！网关应对 <code>session_id</code> 或前缀哈希做一致性哈希粘性路由。</p>
+  </div>
+  <div>
+    <small>QUOTA &amp; CHARGEBACK</small>
+    <b>多租户配额、限流与成本归因</b>
+    <p>按租户/应用/用户维度设置 RPM、TPM 与月度美元预算熔断；精准区分 Input / Cached Input / Output Token 计费并写入成本账单。</p>
+  </div>
+</div>
+
+<h2>2. 交互实验：模型路由与降级策略模拟器</h2>
+<div class="lab" id="gw-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · MODEL GATEWAY ROUTER</span><b>根据场景、合规与故障状态推演网关路由决策</b></div>
+  <div class="lab-grid-inputs">
+    <label>请求任务类型
+      <select id="gw-task">
+        <option value="classify">高频轻量路由 / 意图分类 / 摘要抽取</option>
+        <option value="agent" selected>多轮 Agentic 长上下文分析（已缓存 40K 前缀）</option>
+        <option value="code">高难度跨仓库重构与架构推理</option>
+      </select>
+    </label>
+    <label>数据合规等级
+      <select id="gw-comp">
+        <option value="public">允许公有云商业 API</option>
+        <option value="private" selected>敏感内部数据（仅允许私有化/VPC 自建模型）</option>
+      </select>
+    </label>
+    <label>主路由通道健康状态
+      <select id="gw-health">
+        <option value="ok" selected>健康（P95 正常，错误率 &lt; 0.5%）</option>
+        <option value="429">触发 429 限流 / 503 过载</option>
+      </select>
+    </label>
+  </div>
+  <pre id="gw-out"></pre>
+</div>
+
+<h2>3. 检查点</h2>
+<div class="checkpoint"><p>为什么在多副本自建推理集群前使用普通的 Round-Robin 负载均衡，会让多轮 Agent 对话的首字延迟（TTFT）明显恶化？</p><details><summary>展开参考答案</summary><p>多轮 Agent 对话每一轮都会携带前面几万 Token 的相同前缀。如果第 1 轮打到节点 A、第 2 轮轮询打到节点 B，节点 B 上没有该会话的 KV Cache，必须从头重新做一次完整 Prefill。改用基于 <code>session_id</code> 或前缀哈希的一致性哈希路由（并配合负载溢出感知）才能保住 Prefix Cache 命中率。</p></details></div>
+
+      <div class="lesson-footer"><a href="05-memory-knowledge.html">← 05 · 平台的记忆、会话与知识底座集成</a><a class="next" href="07-observability-eval.html">下一章：07 · 平台级可观测性、版本快照与灰度评测 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function run() {
+    const task = $('gw-task').value;
+    const comp = $('gw-comp').value;
+    const health = $('gw-health').value;
+    const target = comp === 'private'
+      ? (task === 'code' ? '自建高阶推理模型集群（如 DeepSeek 旗舰 / Qwen 大参数）' : '自建高吞吐开源模型（如 DeepSeek-V4.1-Flash / Qwen3.5）')
+      : (task === 'classify' ? '低成本 Flash API / 自建小模型' : task === 'agent' ? '长上下文高缓存性价比模型（如 DeepSeek Flash）' : '前沿旗舰推理模型');
+    const affinity = task === 'agent'
+      ? '开启 session_id 一致性哈希粘性路由，保住 40K Prefix Cache 命中，将 TTFT 压低 3×–5×。'
+      : '无强长前缀依赖，使用最小在途连接数（Least In-flight）负载均衡即可。';
+    const fb = health === '429'
+      ? '触发熔断降级：当前主副本限流/过载，网关按策略自动将新请求切至同合规域备用副本（注意：严禁把敏感私有数据降级溢流到未授权公有云 API！）。'
+      : '通道健康：按主路由策略正常分发并记录 Input / Cached / Output Token 账单。';
+    $('gw-out').textContent = `[目标模型档位] ${target}\n[路由亲和策略] ${affinity}\n[健康与降级]   ${fb}`;
+  }
+  ['gw-task', 'gw-comp', 'gw-health'].forEach(id => $(id).addEventListener('change', run));
+  run();
+})();
+</script>
+</body>
+</html>

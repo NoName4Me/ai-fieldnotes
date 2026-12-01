@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="什么时候直接上开源平台、什么时候基于代码框架或 Harness 自建、PoC 清单。">
+  <title>09 · 选型、二次开发与自建决策框架 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="active">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="hide-mobile">模型部署</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 智能体平台总览</a><div class="nav-group-label">全局与分层</div><a href="00-landscape.html">00 · 智能体平台全景</a><a href="01-architecture.html">01 · 平台总体架构</a><div class="nav-group-label">核心引擎与协议</div><a href="02-workflow-engine.html">02 · 编排引擎核心</a><a href="03-tools-mcp-skills.html">03 · 工具与协作协议</a><a href="04-sandbox-execution.html">04 · 代码执行与安全沙箱架构</a><div class="nav-group-label">底座与治理</div><a href="05-memory-knowledge.html">05 · 平台的记忆、会话与知识底座集成</a><a href="06-gateway-routing.html">06 · 模型网关（MaaS）、路由、配额与成本治理</a><a href="07-observability-eval.html">07 · 平台级可观测性、版本快照与灰度评测</a><div class="nav-group-label">开源剖析与选型</div><a href="08-opensource-deepdive.html">08 · 主流开源平台架构剖析</a><a class="selected" href="09-build-vs-buy.html">09 · 选型、二次开发与自建决策框架</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 09 <span>开源剖析与选型 · 约 30 分钟 · 含交互实验</span></div>
+      <h1>选型、二次开发与自建决策框架</h1>
+      
+<p class="lead">绝大多数团队最容易犯两个极端错误：要么一开始就全套从零自研“造一个大而全的平台”导致半年没业务上线；要么把高度复杂的核心自治 Agent 硬塞进低代码画布里越改越痛苦。选型的关键是<strong>分层组合（Buy/Adopt the Control Plane, Build the Core Agent）</strong>。</p>
+
+<h2>1. 三条主流落地路线</h2>
+<table class="data-table"><thead><tr><th>路线</th><th>典型组合</th><th>上线速度</th><th>长期演进上限</th></tr></thead><tbody>
+<tr><td><strong>路线 A：开箱平台优先</strong></td><td>直接部署 Dify / Coze Studio / FastGPT</td><td>极快（1–2 周上线）</td><td>适合 80% 常规问答、表单工作流与部门助手</td></tr>
+<tr><td><strong>路线 B：混合架构（最推荐）</strong></td><td>平台管模型网关/门户/权限/常规流 + 核心复杂 Agent 用 LangGraph/DSH 写成微服务经 API/MCP 接入</td><td>快（按场景渐进）</td><td>兼顾业务敏捷交付与核心研发可控性</td></tr>
+<tr><td><strong>路线 C：全自研专属平台</strong></td><td>自研 Harness 内核 + 自建沙箱池 + 独立观测/网关</td><td>慢（数月起）</td><td>仅在 AI Agent 本身就是你的核心商业壁垒产品时值得投入</td></tr>
+</tbody></table>
+
+<h2>2. 交互实验：智能体平台选型决策器</h2>
+<div class="lab" id="buy-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · BUILD VS BUY ADVISOR</span><b>结合团队背景与场景生成平台架构建议</b></div>
+  <div class="lab-grid-inputs">
+    <label>核心业务场景
+      <select id="bb-scene">
+        <option value="qa">企业内部知识问答、客服 SOP、常规审批助手</option>
+        <option value="mixed" selected>既有大量常规业务流，又有 1–2 个高难度自主研发/分析 Agent</option>
+        <option value="product">打造对外商业化的自主编码 / 通用 Agent SaaS 产品</option>
+      </select>
+    </label>
+    <label>团队主力技术栈
+      <select id="bb-stack">
+        <option value="go">Go 后端为主，重视微服务可维护性</option>
+        <option value="py" selected>Python / AI 算法与全栈为主</option>
+        <option value="ts">TypeScript / Node.js 全栈为主</option>
+      </select>
+    </label>
+    <label>是否要求商用 SaaS 分发（注意许可证约束）
+      <select id="bb-lic">
+        <option value="internal" selected>仅企业内部自用</option>
+        <option value="saas">对外多租户商业 SaaS 售卖</option>
+      </select>
+    </label>
+  </div>
+  <pre id="bb-out"></pre>
+</div>
+
+<h2>3. 上线前必须跑通的 6 项平台 PoC 压测</h2>
+<ol>
+  <li><strong>权限隔离负向测试</strong>：A 租户员工尝试通过 Prompt 诱导或直接改请求参数读取 B 租户知识库/工具。</li>
+  <li><strong>长上下文与并发 SSE 压测</strong>：50–200 并发流式会话下观察网关内存、首字延迟与取消释放是否干净。</li>
+  <li><strong>沙箱逃逸与资源炸弹测试</strong>：在代码节点跑无限循环、10GB 内存申请、访问 <code>169.254.169.254</code> 验证是否被硬拦截。</li>
+  <li><strong>中断与恢复演练</strong>：工作流停在人工审批节点时重启后端服务，确认审批后能精确续跑不丢状态。</li>
+  <li><strong>故障降级演练</strong>：人为断开主模型 API，验证网关是否在阈值内自动切到备用模型或自建 DeepSeek Flash 集群。</li>
+  <li><strong>许可证与升级演练</strong>：核查目标版本的实际 LICENSE 与二开隔离方式，确认上游发新版时不会被魔改代码锁死。</li>
+</ol>
+
+      <div class="lesson-footer"><a href="08-opensource-deepdive.html">← 08 · 主流开源平台架构剖析</a><a class="next" href="../index.html">返回智能体平台总览 ↑</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function run() {
+    const scene = $('bb-scene').value;
+    const stack = $('bb-stack').value;
+    const lic = $('bb-lic').value;
+    let rec = '';
+    if (scene === 'qa') {
+      rec = stack === 'go'
+        ? '推荐：基于 Coze Studio（Go+DDD）或直接部署 Dify，快速交付内部知识问答与常规流程。'
+        : '推荐：优先 Dify（Python 生态丰富、开箱 RAG + 画布成熟）；若重度偏文档知识库与中文客服也可评估 FastGPT / WeKnora。';
+    } else if (scene === 'mixed') {
+      rec = '推荐：混合架构！用开源平台（Dify / Coze Studio）承担门户、权限、模型网关和常规流程；将 1–2 个高难度核心 Agent 用 LangGraph 或参考 DSH 写成独立代码服务，通过 API/MCP 接入平台统一治理。';
+    } else {
+      rec = '推荐：核心运行时自研（参考 DSH 插件与事件溯源 + 独立 Firecracker MicroVM 沙箱 + LangGraph/自研图引擎），外围观测复用 Langfuse/OTel，避免被低代码平台的天花板与许可证绑死。';
+    }
+    const licNote = lic === 'saas'
+      ? '\n\n⚠️ 商业 SaaS 许可证提醒：务必逐条核验开源平台 LICENSE（如 Dify/FastGPT 对多租户商用/去品牌化的附加限制），核心商业壁垒层优先选用 MIT / Apache 2.0 组件或自研。'
+      : '\n\n✓ 企业内部自用：合规风险较低，重点关注二开代码与上游主干解耦，防止后续无法跟进升级。';
+    $('bb-out').textContent = rec + licNote;
+  }
+  ['bb-scene', 'bb-stack', 'bb-lic'].forEach(id => $(id).addEventListener('change', run));
+  run();
+})();
+</script>
+</body>
+</html>

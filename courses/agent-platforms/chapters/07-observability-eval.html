@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="不可变发布快照、全链路 Span 追踪、无副作用 Replay 与上线回归门禁。">
+  <title>07 · 平台级可观测性、版本快照与灰度评测 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="active">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="hide-mobile">模型部署</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 智能体平台总览</a><div class="nav-group-label">全局与分层</div><a href="00-landscape.html">00 · 智能体平台全景</a><a href="01-architecture.html">01 · 平台总体架构</a><div class="nav-group-label">核心引擎与协议</div><a href="02-workflow-engine.html">02 · 编排引擎核心</a><a href="03-tools-mcp-skills.html">03 · 工具与协作协议</a><a href="04-sandbox-execution.html">04 · 代码执行与安全沙箱架构</a><div class="nav-group-label">底座与治理</div><a href="05-memory-knowledge.html">05 · 平台的记忆、会话与知识底座集成</a><a href="06-gateway-routing.html">06 · 模型网关（MaaS）、路由、配额与成本治理</a><a class="selected" href="07-observability-eval.html">07 · 平台级可观测性、版本快照与灰度评测</a><div class="nav-group-label">开源剖析与选型</div><a href="08-opensource-deepdive.html">08 · 主流开源平台架构剖析</a><a href="09-build-vs-buy.html">09 · 选型、二次开发与自建决策框架</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 07 <span>底座与治理 · 约 30 分钟</span></div>
+      <h1>平台级可观测性、版本快照与灰度评测</h1>
+      
+<p class="lead">没有观测和评测能力的智能体平台只能用来做 Demo，无法稳定迭代。平台必须把“版本发布”、“全链路 Trace 调试”、“线上 Bad Case 回流”和“回归集门禁”闭环打通。</p>
+
+<h2>1. 不可变版本快照（Release Snapshot）</h2>
+<p>任何一次线上 Agent 执行的行为由 5 个变量共同决定：<strong>Prompt/Workflow 编排定义 + 模型版本与采样参数 + 工具/MCP Schema 版本 + 知识库检索配置 + 平台引擎版本</strong>。平台发布时必须把这五元组冻结为不可变 <code>release_id</code>，否则线上出问题根本无法追溯是改了 Prompt、换了模型还是动了知识库参数。</p>
+
+<h2>2. 平台级观测的四层视角</h2>
+<table class="data-table"><thead><tr><th>观测层</th><th>核心回答的问题</th><th>关键指标 / 视图</th></tr></thead><tbody>
+<tr><td><strong>单次执行 Trace（开发者）</strong></td><td>哪一步慢了？模型当时实际看到了什么上下文？为什么调错工具？</td><td>Waterfall 瀑布图、Prompt Diff、脱敏输入输出、工具原始耗时</td></tr>
+<tr><td><strong>应用健康看板（业务 Owner）</strong></td><td>今天成功率掉了吗？哪个节点报错最多？成本飙升是谁引起的？</td><td>任务完成率、工具失败率、TTFT/E2E P95、单次任务成本</td></tr>
+<tr><td><strong>反馈与标注流（运营/Steward）</strong></td><td>用户点踩的真实根因是什么？</td><td>一键把线上坏 Trace 转存为离线评测集样本（Dataset Curation）</td></tr>
+<tr><td><strong>灰度与回归门禁（发布平台）</strong></td><td>新版 Prompt / 新模型比线上基线更好还是回退了？</td><td>离线回归集得分对比 + 5%/20% 流量 A/B 灰度 + 一键回滚</td></tr>
+</tbody></table>
+
+<h2>3. 开源 LLMOps 观测生态选型</h2>
+<p>平台无需从零造日志检索轮子：底层采集强烈建议遵循 <strong>OpenTelemetry GenAI Semantic Conventions</strong>，后端可接入开源的 <strong>Langfuse</strong>（MIT，支持 Prompt 管理、Trace、评估和自托管）、<strong>Phoenix (Arize)</strong> 或 <strong>LangSmith</strong>（与 LangGraph 深度原生集成）。</p>
+
+<h2>4. 检查点</h2>
+<div class="checkpoint"><p>为什么把线上用户的“点踩对话”直接一键沉淀进离线回归集，是智能体平台提升质量性价比最高的机制？</p><details><summary>展开参考答案</summary><p>真实用户的长尾表达、脏数据、边界工具报错和真实权限组合很难靠工程师拍脑袋编出来。把每一次线上 Bad Case 脱敏后连同预期断言沉淀进回归集，就能确保“修好一个坑以后再也不会在改 Prompt 或升级模型时悄悄复发”。</p></details></div>
+
+      <div class="lesson-footer"><a href="06-gateway-routing.html">← 06 · 模型网关（MaaS）、路由、配额与成本治理</a><a class="next" href="08-opensource-deepdive.html">下一章：08 · 主流开源平台架构剖析 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  
+</body>
+</html>

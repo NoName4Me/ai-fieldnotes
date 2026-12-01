@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="为什么叫 Flash？读懂超大稀疏 MoE、原生 1M 上下文、CSA2 极致 KV 压缩与 Engram 记忆表。">
+  <title>00 · DeepSeek Flash 速览：V4-Flash 与 V4.1-Flash 架构特点 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="hide-mobile">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="active">模型部署</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 模型部署总览</a><div class="nav-group-label">模型架构与定位</div><a class="selected" href="00-deepseek-flash-overview.html">00 · DeepSeek Flash 速览</a><div class="nav-group-label">硬件与规划</div><a href="01-hardware-sizing.html">01 · 硬件要求与显存/内存规划</a><div class="nav-group-label">部署实战</div><a href="02-deploy-vllm-sglang.html">02 · 生产级部署实战</a><a href="03-local-quantized-deploy.html">03 · 轻量与本地部署</a><div class="nav-group-label">使用与接入</div><a href="04-usage-and-tuning.html">04 · 怎么用好 DeepSeek Flash</a><div class="nav-group-label">横向对比</div><a href="05-popular-models-comparison.html">05 · 热门开源模型简洁横向对比</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 00 <span>模型架构与定位 · 约 20 分钟</span></div>
+      <h1>DeepSeek Flash 速览：V4-Flash 与 V4.1-Flash 架构特点</h1>
+      
+<p class="lead">很多工程师看到“Flash”会直觉以为它是一个 7B/14B 小模型，结果一拉权重发现几百 GB 直接傻眼。<strong>DeepSeek Flash 的“快”，不是靠缩小总知识容量，而是靠“超大稀疏 MoE + 极低单步激活参数 + 极致 KV Cache 压缩”换来的高吞吐与低推理成本。</strong></p>
+<details class="concept-note"><summary>基础概念：Dense vs MoE、MLA/稀疏注意力与 KV Cache</summary><p>MoE 决定“装权重需要很大显存/内存，但每个 Token 计算量很小”；KV 压缩则决定 1M 上下文能不能真跑起来。</p><a href="../../../foundations/llm-and-inference.html#transformer" target="_blank" rel="noreferrer">深入学习：04 · 大模型与推理系统基础 ↗</a></details>
+
+<h2>1. DeepSeek Flash 最新两代开源规格速查</h2>
+<table class="data-table"><thead><tr><th>维度</th><th>DeepSeek-V4-Flash</th><th>DeepSeek-V4.1-Flash（最新多模态继任）</th></tr></thead><tbody>
+<tr><td><strong>开源许可</strong></td><td>MIT License</td><td>MIT License</td></tr>
+<tr><td><strong>模态能力</strong></td><td>文本 / 代码 / Agent</td><td><strong>原生多模态</strong>（文本 + 图像联合理解）</td></tr>
+<tr><td><strong>总参数量</strong></td><td>约 <strong>284B</strong>（MoE）</td><td>约 <strong>552B</strong> 骨干（含 Engram 条件记忆查找表完整包约 510GB / 可达 ~763B 参数口径）</td></tr>
+<tr><td><strong>单 Token 激活参数</strong></td><td>约 <strong>13B</strong></td><td>Prefill 约 <strong>8B</strong> · Decode 约 <strong>16B</strong></td></tr>
+<tr><td><strong>核心结构</strong></td><td>混合稀疏注意力（CSA + HCA）+ mHC</td><td>40 层 Causal Encoder-Decoder（20 编码 + 20 解码）+ <strong>CSA2</strong></td></tr>
+<tr><td><strong>原生上下文窗口</strong></td><td><strong>1M Tokens</strong></td><td><strong>1M Tokens</strong></td></tr>
+<tr><td><strong>KV Cache 占用</strong></td><td>极致压缩，适配 1M 长文</td><td>CSA2 + FP4/MXFP KV 压至约 <strong>~890 Bytes / Token</strong>（百万上下文单请求 KV 不到 1 GB！）</td></tr>
+</tbody></table>
+
+<h2>2. 三个直接决定部署方案的架构特征</h2>
+<div class="concept-grid">
+  <div>
+    <small>FEATURE 01</small>
+    <b>“大身板、小计算”</b>
+    <p>总权重需要按数百 GB 规划多卡显存或大内存，但每个 Token 仅激活 8B–16B 参数——一旦装得下，单步推理延迟与吞吐远优于同总参稠密模型。</p>
+  </div>
+  <div>
+    <small>FEATURE 02</small>
+    <b>百万上下文不再被 KV 爆显存</b>
+    <p>传统 70B GQA 模型跑 1M 上下文单请求 KV 动辄 300+ GB；V4.1-Flash 的 CSA2 + FP4 KV 把它压到 ~890 B/tok（1M ≈ 0.85 GB），让长文档与多轮 Agent 真正具备生产可行性。</p>
+  </div>
+  <div>
+    <small>FEATURE 03</small>
+    <b>Engram 记忆查找表可卸载主机 RAM</b>
+    <p>V4.1-Flash 权重中有相当比例是稀疏条件记忆查找表（Engram），在多卡服务器（如 8×H200）部署时，可将查找表卸载到主机 DDR5 内存，省下宝贵 HBM 给高并发请求。</p>
+  </div>
+</div>
+
+<div class="callout"><b>什么时候优先选 DeepSeek-V4.1-Flash / V4-Flash？</b><p>最适合<strong>重输入（长文档/代码库/多轮 Agent 历史）、高频工具调用、需要原生图文理解、同时追求 MIT 可商用许可与极致每 Token 吞吐成本</strong>的企业私有化集群场景。如果你的硬件只有单张 24GB 消费卡，它并不适合原版直跑——见第 01、03 与 05 章的替代与折中建议。</p></div>
+
+      <div class="lesson-footer"><a href="../index.html">← 模型部署总览</a><a class="next" href="01-hardware-sizing.html">下一章：01 · 硬件要求与显存/内存规划 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  
+</body>
+</html>

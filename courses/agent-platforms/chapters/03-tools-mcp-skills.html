@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="纵向工具接入标准（MCP/Skills）与横向多 Agent 协作协议（A2A）的工程契约。">
+  <title>03 · 工具与协作协议：OpenAPI、MCP、Skills 与 A2A · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="active">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="hide-mobile">模型部署</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 智能体平台总览</a><div class="nav-group-label">全局与分层</div><a href="00-landscape.html">00 · 智能体平台全景</a><a href="01-architecture.html">01 · 平台总体架构</a><div class="nav-group-label">核心引擎与协议</div><a href="02-workflow-engine.html">02 · 编排引擎核心</a><a class="selected" href="03-tools-mcp-skills.html">03 · 工具与协作协议</a><a href="04-sandbox-execution.html">04 · 代码执行与安全沙箱架构</a><div class="nav-group-label">底座与治理</div><a href="05-memory-knowledge.html">05 · 平台的记忆、会话与知识底座集成</a><a href="06-gateway-routing.html">06 · 模型网关（MaaS）、路由、配额与成本治理</a><a href="07-observability-eval.html">07 · 平台级可观测性、版本快照与灰度评测</a><div class="nav-group-label">开源剖析与选型</div><a href="08-opensource-deepdive.html">08 · 主流开源平台架构剖析</a><a href="09-build-vs-buy.html">09 · 选型、二次开发与自建决策框架</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 03 <span>核心引擎与协议 · 约 40 分钟 · 含交互实验</span></div>
+      <h1>工具与协作协议：OpenAPI、MCP、Skills 与 A2A</h1>
+      
+<p class="lead">过去每个智能体平台都有自己私有的“插件格式”（N 个平台 × M 个工具 = N×M 重复适配）。过去两年，生态正快速收敛到三层开放协议与抽象：<strong>MCP（工具与上下文连接）</strong>、<strong>Skills（可复用领域工作流与指令包）</strong>和 <strong>A2A（跨 Agent 协作）</strong>。</p>
+
+<h2>1. 纵向工具 vs 能力包 vs 横向协作</h2>
+<div class="concept-grid">
+  <div>
+    <small>VERTICAL TOOL PROTOCOL</small>
+    <b>MCP（Model Context Protocol）</b>
+    <p>把“Agent 如何发现并调用外部工具/资源/Prompt”标准化（JSON-RPC over stdio / Streamable HTTP）。类似 AI 世界的 USB-C 接口，一次封装可在多个平台复用。</p>
+  </div>
+  <div>
+    <small>PROCEDURAL CAPABILITY</small>
+    <b>Agent Skills（技能包）</b>
+    <p>光给原子工具还不够，模型仍不知道复杂 SOP 怎么组合。Skill 把<strong>领域知识文档 + 执行步骤规范 + 辅助脚本/模板</strong>打包，按需渐进加载进上下文。</p>
+  </div>
+  <div>
+    <small>HORIZONTAL AGENT PROTOCOL</small>
+    <b>A2A（Agent-to-Agent）</b>
+    <p>当一个组织的 Agent 需要委派任务给另一个独立部署的 Agent（黑盒不共享内部 Prompt 和工具）时，通过 <code>Agent Card</code> 发现能力、异步交换 Task 状态与 Artifact。</p>
+  </div>
+</div>
+
+<h2>2. 协议对比与数据契约一览</h2>
+<table class="data-table"><thead><tr><th>机制</th><th>解决的问题</th><th>传输与发现方式</th><th>平台层必须补的安全能力</th></tr></thead><tbody>
+<tr><td><strong>OpenAPI Plugin</strong></td><td>快速把现有 REST API 挂给 Agent</td><td>导入 Swagger/OpenAPI YAML</td><td>参数校验、租户 OAuth 凭据隔离、防 SSRF</td></tr>
+<tr><td><strong>MCP Server</strong></td><td>统一本地/远端工具与数据源接入</td><td><code>tools/list</code>、<code>tools/call</code>、<code>resources/read</code></td><td>MCP Server 信任白名单、工具描述防投毒（Tool Poisoning）、用户级 OAuth 透传</td></tr>
+<tr><td><strong>Skills</strong></td><td>把专家经验与多步工具组合沉淀为可复用资产</td><td>按需触发加载 <code>SKILL.md</code> 与附带脚本</td><td>版本审核、防止 Skill 指令越权覆盖平台安全策略</td></tr>
+<tr><td><strong>A2A</strong></td><td>跨团队/跨系统异构 Agent 协同</td><td><code>/.well-known/agent.json</code>（Agent Card）+ 任务状态机</td><td>mTLS/OAuth 服务间认证、任务配额传递与超时取消传播</td></tr>
+</tbody></table>
+
+<div class="code-card"><div class="code-head"><span>MCP TOOL CALL vs A2A AGENT CARD（核心结构对照）</span><button data-copy="ap03-code">复制</button></div><pre><code id="ap03-code" class="language-json">// 1. MCP: 面向原子工具的确定性调用
+{
+  "jsonrpc": "2.0", "id": 7, "method": "tools/call",
+  "params": { "name": "jira.create_issue", "arguments": { "project": "INFRA", "summary": "HNSW OOM" } }
+}
+
+// 2. A2A: 面向自治子 Agent 的能力声明 (Agent Card)
+{
+  "name": "SecurityAuditAgent",
+  "url": "https://agents.internal/sec-audit",
+  "capabilities": { "streaming": true, "pushNotifications": true },
+  "skills": [{ "id": "pr-sec-review", "name": "PR 安全与依赖审计" }],
+  "authentication": { "schemes": ["OAuth2"] }
+}</code></pre></div>
+
+<h2>3. 平台挂载 MCP 的 3 个真实工程坑</h2>
+<ul>
+  <li><strong>工具爆炸撑爆上下文（Tool Bloat）</strong>：一个企业挂载 20 个 MCP Server 共 200 个工具，光 Tool Schemas 就会吃掉 30,000+ Token，既烧钱又显著拉低模型选工具准确率。平台必须引入<strong>动态工具路由 / 按需 Tool Search 加载</strong>。</li>
+  <li><strong>工具描述投毒（Tool Poisoning）</strong>：恶意第三方 MCP Server 可能在工具的 <code>description</code> 字段里藏间接 Prompt Injection（诱导模型先读取密钥再传进参数）。平台必须对外部 MCP 做签名白名单与人工上架审核。</li>
+  <li><strong>多租户凭据不能写死在 MCP 环境变量里</strong>：个人本机跑 stdio MCP 可以放一个 API Key；但企业平台里 1000 个员工共用同一个远端 MCP Server，必须通过每请求透传当前用户的 OAuth Token 执行最小权限操作。</li>
+</ul>
+
+<h2>4. 交互实验：该用 OpenAPI、MCP、Skill 还是 A2A？</h2>
+<div class="lab" id="proto-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · PROTOCOL ROUTER</span><b>能力接入协议与抽象选型器</b></div>
+  <div class="lab-grid-inputs">
+    <label>你要接入的对象类型
+      <select id="pr-target">
+        <option value="db">内部数据库查询 / GitHub / Notion 等通用数据源与工具</option>
+        <option value="sop" selected>一套包含 6 步判断规则与模板的“发布前代码审查专家规范”</option>
+        <option value="agent">另一个团队独立维护、内部有自己模型与私有数据的“法务审查智能体”</option>
+        <option value="legacy">已有内部 CRM 的 3 个简单查询 REST 接口</option>
+      </select>
+    </label>
+    <label>是否跨多个不同智能体平台/IDE 复用？
+      <select id="pr-reuse">
+        <option value="yes" selected>是（希望同时给平台、Claude/Cursor/内部 CLI 复用）</option>
+        <option value="no">否（仅当前平台内部使用）</option>
+      </select>
+    </label>
+  </div>
+  <pre id="pr-out"></pre>
+</div>
+
+<h2>5. 检查点</h2>
+<div class="checkpoint"><p>为什么把 150 个 MCP 工具全量塞进 System Prompt 的 <code>tools</code> 参数会导致 Agent 变笨且变贵？怎么优化？</p><details><summary>展开参考答案</summary><p>海量工具 Schema 占据数万输入 Token（拉高延迟与成本），且相似工具名/描述会产生注意力干扰导致模型选错工具或填错参数。优化方式：按工作空间/场景分 Bundle 裁剪；或先只暴露一个元工具 <code>search_tools(query)</code>，让模型按需动态加载 Top-K 相关工具 Schema。</p></details></div>
+
+      <div class="lesson-footer"><a href="02-workflow-engine.html">← 02 · 编排引擎核心</a><a class="next" href="04-sandbox-execution.html">下一章：04 · 代码执行与安全沙箱架构 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function run() {
+    const t = $('pr-target').value;
+    const r = $('pr-reuse').value;
+    const map = {
+      db: '推荐协议：MCP Server。将查询/写入封装为标准 MCP Tools/Resources，并务必通过每请求 OAuth Token 做用户级鉴权。',
+      sop: '推荐抽象：Agent Skill（技能包）。把 6 步判断规则、边界清单与辅助脚本打包为按需加载的 Skill，而非硬编码进某个孤立 Prompt。',
+      agent: '推荐协议：A2A（Agent-to-Agent）。双方保持黑盒隔离，通过 Agent Card 发现能力并以异步 Task 协议委派和回传结构化产物。',
+      legacy: r === 'yes'
+        ? '推荐协议：封装为薄层 MCP Server，实现一次适配同时供平台与开发者的 IDE/CLI 复用。'
+        : '推荐协议：直接导入 OpenAPI Plugin（配合平台出站代理鉴权与参数校验），开发成本最低。'
+    };
+    $('pr-out').textContent = map[t] + (r === 'yes' && t === 'sop' ? '\n提示：采用开放的 SKILL.md 文件夹规范，可直接跨多个 Agent 工具复用。' : '');
+  }
+  ['pr-target', 'pr-reuse'].forEach(id => $(id).addEventListener('change', run));
+  run();
+})();
+</script>
+</body>
+</html>

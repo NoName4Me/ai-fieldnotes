@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="厘清底层运行时、开发框架与企业级智能体平台的职责边界与生态版图。">
+  <title>00 · 智能体平台全景：Runtime、Framework 与 Platform · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="active">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="hide-mobile">模型部署</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 智能体平台总览</a><div class="nav-group-label">全局与分层</div><a class="selected" href="00-landscape.html">00 · 智能体平台全景</a><a href="01-architecture.html">01 · 平台总体架构</a><div class="nav-group-label">核心引擎与协议</div><a href="02-workflow-engine.html">02 · 编排引擎核心</a><a href="03-tools-mcp-skills.html">03 · 工具与协作协议</a><a href="04-sandbox-execution.html">04 · 代码执行与安全沙箱架构</a><div class="nav-group-label">底座与治理</div><a href="05-memory-knowledge.html">05 · 平台的记忆、会话与知识底座集成</a><a href="06-gateway-routing.html">06 · 模型网关（MaaS）、路由、配额与成本治理</a><a href="07-observability-eval.html">07 · 平台级可观测性、版本快照与灰度评测</a><div class="nav-group-label">开源剖析与选型</div><a href="08-opensource-deepdive.html">08 · 主流开源平台架构剖析</a><a href="09-build-vs-buy.html">09 · 选型、二次开发与自建决策框架</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 00 <span>全局与分层 · 约 25 分钟</span></div>
+      <h1>智能体平台全景：Runtime、Framework 与 Platform</h1>
+      
+<p class="lead">“智能体平台”不是大号聊天框，也不是把 Prompt 拖成流程图就完事。它是把模型路由、编排引擎、工具生态、记忆知识、沙箱执行、多租户治理和发布观测打包成可规模化生产交付的软件底座。</p>
+<div class="callout"><b>本章核心心智模型</b><p>先区分三个常被混为一谈的抽象层：<strong>Agent Runtime / Harness（如 DSH）</strong>解决单个智能体如何可靠循环与执行；<strong>Orchestration Framework（如 LangGraph）</strong>提供代码级图编排与状态持久化；<strong>Agent Platform（如 Coze Studio / Dify / FastGPT）</strong>则在此之上补齐可视化画布、插件市场、多租户权限、知识库、API 发布和 LLMOps 运营台。</p></div>
+
+<h2>1. 三层抽象与职责边界</h2>
+<table class="data-table"><thead><tr><th>抽象层</th><th>核心关注点</th><th>代表项目</th><th>适合谁用</th></tr></thead><tbody>
+<tr><td><strong>Agent Harness / Runtime</strong></td><td>插件内核、Agent Loop、工具安全流水线、Session 事件溯源、取消与恢复</td><td>DeepSeek Harness (DSH)、OpenHands Runtime</td><td>深度定制编码/终端/自主 Agent 内核的工程师</td></tr>
+<tr><td><strong>Code-First 编排框架</strong></td><td>显式状态机、循环图、Checkpoint、Human-in-the-loop、Git 版本化</td><td>LangGraph、Pydantic AI、OpenAI Agents SDK</td><td>需要严格确定性控制与复杂业务逻辑的研发团队</td></tr>
+<tr><td><strong>可视化智能体平台</strong></td><td>拖拽画布、内置 RAG、插件市场、模型管理、租户/密钥、应用发布与日志</td><td>Coze Studio、Dify、FastGPT、n8n</td><td>追求快速交付多场景业务 Agent、产品/运营协同的团队</td></tr>
+</tbody></table>
+
+<h2>2. 平台演进的四个代际</h2>
+<div class="stage-list">
+  <div><section><b>Gen 1 · Prompt Wrapper（单轮问答外壳）</b><p>管理 System Prompt、切换模型和历史对话，几乎无外部工具与状态编排。</p></section></div>
+  <div><section><b>Gen 2 · RAG + Linear Chain（固定流水线）</b><p>接入文档库与检索节点，按线性或简单分支串接“检索 → 总结 → 输出”。</p></section></div>
+  <div><section><b>Gen 3 · Visual Workflow + Plugin Hub（可视化工作流与插件平台）</b><p>以 Dify、Coze Studio、FastGPT 为代表，打通条件分支、循环、代码节点、OpenAPI 插件与多渠道发布。</p></section></div>
+  <div><section><b>Gen 4 · Autonomous Sandbox + Protocol Ecosystem（自治运行时与标准协议）</b><p>围绕 MCP（工具标准）、Skills（能力包）、A2A（跨 Agent 协作）、独立 MicroVM 沙箱与轨迹评测构建生产级数字员工底座。</p></section></div>
+</div>
+
+<h2>3. 为什么企业最终都需要“平台能力”？</h2>
+<p>当团队只写 1 个 Agent 时，直接用代码调 SDK 最快；但当公司里同时跑着客服、研发、法务、数据分析 30 个 Agent 时，重复造轮子的痛点会立刻爆发：每个应用都在重写模型鉴权、限流降级、敏感词审计、知识库同步、密钥托管和 Token 账单。<strong>智能体平台的本质，是把这些横切工程能力下沉为统一基础设施。</strong></p>
+
+<h2>4. 检查点</h2>
+<div class="checkpoint"><p>为什么很多团队上了低代码智能体平台半年后，复杂核心业务还是会回退到代码框架（如 LangGraph 或自研 Harness）？</p><details><summary>展开参考答案</summary><p>可视化画布擅长表达中低复杂度的流程编排和跨角色协作，但当业务需要深层嵌套循环、精细并发取消、Git Code Review、单元测试和复杂状态迁移时，画布的调试与版本合并成本会陡增。最佳实践往往是“平台管控制面/网关/治理/发布，高复杂核心 Agent 以代码服务接入平台”。</p></details></div>
+
+      <div class="lesson-footer"><a href="../index.html">← 智能体平台总览</a><a class="next" href="01-architecture.html">下一章：01 · 平台总体架构 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  
+</body>
+</html>

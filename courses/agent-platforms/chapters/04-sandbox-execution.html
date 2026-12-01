@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Code Interpreter、浏览器沙箱、Docker/gVisor/MicroVM、热池预热与网络出口控制。">
+  <title>04 · 代码执行与安全沙箱架构 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="active">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="hide-mobile">模型部署</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 智能体平台总览</a><div class="nav-group-label">全局与分层</div><a href="00-landscape.html">00 · 智能体平台全景</a><a href="01-architecture.html">01 · 平台总体架构</a><div class="nav-group-label">核心引擎与协议</div><a href="02-workflow-engine.html">02 · 编排引擎核心</a><a href="03-tools-mcp-skills.html">03 · 工具与协作协议</a><a class="selected" href="04-sandbox-execution.html">04 · 代码执行与安全沙箱架构</a><div class="nav-group-label">底座与治理</div><a href="05-memory-knowledge.html">05 · 平台的记忆、会话与知识底座集成</a><a href="06-gateway-routing.html">06 · 模型网关（MaaS）、路由、配额与成本治理</a><a href="07-observability-eval.html">07 · 平台级可观测性、版本快照与灰度评测</a><div class="nav-group-label">开源剖析与选型</div><a href="08-opensource-deepdive.html">08 · 主流开源平台架构剖析</a><a href="09-build-vs-buy.html">09 · 选型、二次开发与自建决策框架</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 04 <span>核心引擎与协议 · 约 35 分钟</span></div>
+      <h1>代码执行与安全沙箱架构</h1>
+      
+<p class="lead">现代 Agent 之所以从“嘴炮助手”进化成“真干活的数字员工”，核心在于它拥有了<strong>代码解释器（Code Interpreter）、Shell 终端和无头浏览器（Browser Use）</strong>。而一旦允许模型生成并执行代码，沙箱基础设施就是平台的第一生命线。</p>
+<details class="concept-note"><summary>基础概念：Namespaces、Cgroups、gVisor 与 Firecracker MicroVM</summary><p>容器共享宿主机内核，隔离强度远低于独立内核的轻量微虚拟机（MicroVM）。</p><a href="../../../foundations/systems-software.html#runtime" target="_blank" rel="noreferrer">深入学习：02 · 系统软件与分布式（容器与安全沙箱） ↗</a></details>
+
+<h2>1. 智能体平台常见的三类沙箱</h2>
+<div class="concept-grid">
+  <div>
+    <small>CODE SANDBOX</small>
+    <b>代码与数据分析沙箱</b>
+    <p>预装 Python / Node / Pandas / Matplotlib，执行数据分析、图表渲染、文件格式转换，并把生成的产物文件回传对象存储。</p>
+  </div>
+  <div>
+    <small>DEV WORKSPACE</small>
+    <b>持久化研发工作区</b>
+    <p>挂载 Git 仓库、带长期保活卷与终端会话，支持编译、跑单测、启本地 Dev Server（如 OpenHands、E2B、Daytona 模式）。</p>
+  </div>
+  <div>
+    <small>BROWSER SANDBOX</small>
+    <b>受控浏览器沙箱</b>
+    <p>运行隔离 Chromium + Playwright，支持 DOM 感知、截图、表单操作；严格隔离 Cookie、禁止访问内网地址段。</p>
+  </div>
+</div>
+
+<h2>2. 沙箱平台核心工程难题：冷启动、网络与凭据</h2>
+<table class="data-table"><thead><tr><th>工程挑战</th><th>为什么棘手</th><th>工业级解法</th></tr></thead><tbody>
+<tr><td><strong>冷启动延迟</strong></td><td>每次工具调用临时拉起容器/VM 需要 2–8 秒，严重拖慢交互</td><td>维护<strong>预热池（Warm Pool）</strong>或使用 Firecracker 内存快照恢复（Snapshot Restore），把分配延迟压到 100–300ms</td></tr>
+<tr><td><strong>有状态会话复用</strong></td><td>数据分析往往分 5 步执行，第 2 步要接着用第 1 步算出的 DataFrame</td><td>按 <code>session_id</code> 绑定沙箱实例（粘性路由 + 空闲 TTL 休眠落盘），超时自动回收</td></tr>
+<tr><td><strong>网络出口安全</strong></td><td>完全断网无法 <code>pip install</code> 或查文档；放开网络又会遭遇 SSRF / 矿机</td><td>默认断网或经 L7 代理白名单放行（阻断 RFC1918 私网与 <code>169.254.169.254</code> 元数据服务）</td></tr>
+<tr><td><strong>密钥不能进沙箱环境变量</strong></td><td>若把用户 GitHub Token 放进沙箱 <code>env</code>，一次 Prompt Injection 就能 <code>env | curl</code> 偷光</td><td>用宿主机侧透明代理（Proxy Injection）在出站请求头里动态注入凭据，沙箱内永远看不到真实 Secret</td></tr>
+</tbody></table>
+
+<h2>3. 资源配额与强制清理策略</h2>
+<p>每个沙箱实例必须绑定硬上限：CPU 核数（如 1–2 vCPU）、内存上限（如 1–4 GB + 禁 Swap）、磁盘配额（防写满宿主机根分区）、最大进程数（<code>pids.max</code> 防 Fork 炸弹）、单命令执行超时与最大 stdout/stderr 截断字节数（防止打印 100MB 日志直接撑爆 Agent 上下文）。</p>
+
+<h2>4. 检查点</h2>
+<div class="checkpoint"><p>如果 Agent 需要在沙箱里调用企业内部 GitLab API，为什么不要直接把 <code>GITLAB_TOKEN</code> 注入到沙箱的环境变量中？</p><details><summary>展开参考答案</summary><p>沙箱中运行的是模型生成代码或外部不可信仓库代码（如恶意 <code>npm postinstall</code> 脚本）。环境变量对沙箱内所有进程明文可读，极易被窃取外泄。更安全的做法是由沙箱外的可信代理网关持有 Token，只对允许的域名与接口路径注入认证头，沙箱本身永不接触原始密钥。</p></details></div>
+
+      <div class="lesson-footer"><a href="03-tools-mcp-skills.html">← 03 · 工具与协作协议</a><a class="next" href="05-memory-knowledge.html">下一章：05 · 平台的记忆、会话与知识底座集成 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  
+</body>
+</html>

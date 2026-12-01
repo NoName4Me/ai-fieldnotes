@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="对比可视化有向无环图与有状态循环图、Checkpoint 与人工介入（HITL）。">
+  <title>02 · 编排引擎核心：DAG Workflow vs Stateful Cyclic Graph · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="active">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="hide-mobile">模型部署</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 智能体平台总览</a><div class="nav-group-label">全局与分层</div><a href="00-landscape.html">00 · 智能体平台全景</a><a href="01-architecture.html">01 · 平台总体架构</a><div class="nav-group-label">核心引擎与协议</div><a class="selected" href="02-workflow-engine.html">02 · 编排引擎核心</a><a href="03-tools-mcp-skills.html">03 · 工具与协作协议</a><a href="04-sandbox-execution.html">04 · 代码执行与安全沙箱架构</a><div class="nav-group-label">底座与治理</div><a href="05-memory-knowledge.html">05 · 平台的记忆、会话与知识底座集成</a><a href="06-gateway-routing.html">06 · 模型网关（MaaS）、路由、配额与成本治理</a><a href="07-observability-eval.html">07 · 平台级可观测性、版本快照与灰度评测</a><div class="nav-group-label">开源剖析与选型</div><a href="08-opensource-deepdive.html">08 · 主流开源平台架构剖析</a><a href="09-build-vs-buy.html">09 · 选型、二次开发与自建决策框架</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 02 <span>核心引擎与协议 · 约 40 分钟 · 含交互实验</span></div>
+      <h1>编排引擎核心：DAG Workflow vs Stateful Cyclic Graph</h1>
+      
+<p class="lead">编排引擎是智能体平台的心脏。业界长期围绕两种范式博弈：以 Dify/Coze/n8n 为代表的<strong>确定性 DAG 工作流</strong>，以及以 LangGraph/DSH 为代表的<strong>有状态循环图 / 自主 Agent Loop</strong>。真正的生产平台往往需要把两者融合。</p>
+
+<h2>1. DAG Workflow vs Stateful Cyclic Graph</h2>
+<table class="data-table"><thead><tr><th>维度</th><th>DAG Workflow（确定性工作流）</th><th>Stateful Cyclic Graph（有状态循环图）</th><th>Autonomous Loop（自主循环）</th></tr></thead><tbody>
+<tr><td>控制流决定者</td><td>人类开发者预先画死连线</td><td>图边路由 + 条件节点 + 可控循环</td><td>LLM 自主决定下一步调什么工具、何时停</td></tr>
+<tr><td>可预测性与合规性</td><td>极高（每步必经、易审计）</td><td>高（状态迁移受显式图约束）</td><td>中低（需靠步数上限、策略审批兜底）</td></tr>
+<tr><td>处理未知异常/多步探索</td><td>弱（未画到的分支就会报错退出）</td><td>强（可路由到反思/修复节点重试）</td><td>极强（能根据报错自主换工具探索）</td></tr>
+<tr><td>典型适用场景</td><td>固定客服 SOP、文档审批流、定时报告生成</td><td>代码生成→跑单测→修错循环、多 Agent 协作</td><td>开放式深度调研、复杂软件仓库排障</td></tr>
+</tbody></table>
+
+<h2>2. 工业级编排引擎必须具备的 5 项底层机制</h2>
+<ul>
+  <li><strong>显式状态与变量池（Typed State + Reducer）</strong>：节点之间不靠隐式全局字符串拼接，而是读写带 Schema 的状态对象；并行分支汇合时通过 Reducer（覆盖 / 追加列表 / 合并 Map）避免竞态覆写。</li>
+  <li><strong>持久化 Checkpoint 与中断恢复（Interrupt / Resume）</strong>：当节点命中人工审批（Human-in-the-loop）或等待外部 Webhook 回调时，引擎必须把完整状态持久化到数据库并释放内存线程；几小时甚至几天后审批通过，再从精确节点恢复执行。</li>
+  <li><strong>流式事件投影（Streaming Projection）</strong>：复杂工作流内部有 10 个节点，前端不能等到全部跑完才显示——引擎要区分内部中间变量和面向用户的输出节点，把目标 LLM 节点的 Token Delta 实时透传为 SSE 流。</li>
+  <li><strong>循环护栏（Loop Guardrails）</strong>：任何允许回环的图必须强制配置 <code>max_iterations</code>、<code>max_tokens</code> 与 <code>deadline_ms</code>，防止模型陷入死循环烧穿预算。</li>
+  <li><strong>节点级重试与错误分支</strong>：把“可重试瞬态错误（429/网络超时）”和“业务异常分支（解析失败走降级节点）”分开建模。</li>
+</ul>
+
+<h2>3. 工作流状态与 Checkpoint 契约示例</h2>
+<div class="code-card"><div class="code-head"><span>WORKFLOW CHECKPOINT SNAPSHOT / JSON</span><button data-copy="ap02-code">复制</button></div><pre><code id="ap02-code" class="language-json">{
+  "run_id": "run_20261201_8842",
+  "graph_version": "wf_refund_v14",
+  "current_node": "human_approval_gate",
+  "status": "WAITING_HUMAN",
+  "iteration_count": 3,
+  "state": {
+    "order_id": "ORD-99102",
+    "risk_score": 0.78,
+    "draft_decision": "refund_full",
+    "evidence_refs": ["policy:return-2026#3.2"]
+  },
+  "pending_interrupt": {
+    "interrupt_id": "intr_01",
+    "required_role": "support_supervisor",
+    "expires_at": "2026-12-02T12:00:00Z"
+  }
+}</code></pre></div>
+
+<h2>4. 交互实验：编排范式选型决策器</h2>
+<div class="lab" id="wf-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · ORCHESTRATION PARADIGM</span><b>什么业务该用 DAG、循环图还是自主 Loop？</b></div>
+  <div class="lab-grid-inputs">
+    <label>业务流程确定性
+      <select id="wf-det">
+        <option value="high">高（法规/财务/标准 SOP，每步必须按序执行）</option>
+        <option value="mid" selected>中（主流程固定，但局部需要生成→校验→重试循环）</option>
+        <option value="low">低（开放式探索，事先不知道要查多少资料或改几个文件）</option>
+      </select>
+    </label>
+    <label>是否包含人工长时审批（数小时~数天）
+      <select id="wf-hitl">
+        <option value="yes" selected>是（需要挂起释放资源，审批后恢复）</option>
+        <option value="no">否（秒级/分钟级自动结束）</option>
+      </select>
+    </label>
+    <label>团队维护主体
+      <select id="wf-team">
+        <option value="biz">产品/业务运营高频调整话术与分支</option>
+        <option value="eng" selected>工程师主导，要求 Git 版本控制与自动化单测</option>
+      </select>
+    </label>
+  </div>
+  <pre id="wf-out"></pre>
+</div>
+
+<h2>5. 检查点</h2>
+<div class="checkpoint"><p>在支持人工审批（Human-in-the-loop）的平台中，为什么不能简单用 <code>await waitForWebhook()</code> 在内存里干等 24 小时？</p><details><summary>展开参考答案</summary><p>服务重启、发版滚动更新或 Pod 缩容会直接销毁内存中的协程状态，导致审批永久丢失；同时海量挂起请求会耗尽连接与内存。必须将状态序列化为持久化 Checkpoint 落库，释放执行线程，审批回调到达后再按 <code>run_id + interrupt_id</code> 幂等唤醒恢复。</p></details></div>
+
+      <div class="lesson-footer"><a href="01-architecture.html">← 01 · 平台总体架构</a><a class="next" href="03-tools-mcp-skills.html">下一章：03 · 工具与协作协议 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function run() {
+    const det = $('wf-det').value;
+    const hitl = $('wf-hitl').value;
+    const team = $('wf-team').value;
+    let rec = '';
+    if (det === 'high') rec = '推荐范式：确定性 DAG Workflow（如 Dify / Coze Studio 工作流）。每一步路径固定、易合规审计。';
+    else if (det === 'mid') rec = '推荐范式：Stateful Cyclic Graph（如 LangGraph，或画布 + 子图循环节点）。主干确定可控，局部支持“生成→校验→重试”有界循环。';
+    else rec = '推荐范式：Autonomous Agent Loop（如 DSH / 代码级 Harness）。让模型自主规划多轮工具调用，但必须硬配 max_steps、权限策略和超时预算。';
+    const hitlNote = hitl === 'yes'
+      ? '\n[长时审批要求] 必须使用持久化 Checkpoint + 异步回调唤醒（Interrupt/Resume），严禁在内存协程中死等。'
+      : '\n[执行形态] 短时任务可直接流式 SSE 推进，注意配置每步超时与 AbortSignal 取消传播。';
+    const teamNote = team === 'biz'
+      ? '\n[协同建议] 优先可视化画布暴露 Prompt 与分支配置，底层高危工具与权限逻辑封装为受控节点。'
+      : '\n[协同建议] 优先代码优先（Code-first）编排，纳入 Git PR Review、单元测试与离线回归集。';
+    $('wf-out').textContent = rec + hitlNote + teamNote;
+  }
+  ['wf-det', 'wf-hitl', 'wf-team'].forEach(id => $(id).addEventListener('change', run));
+  run();
+})();
+</script>
+</body>
+</html>

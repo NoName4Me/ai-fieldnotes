@@ -93,6 +93,46 @@ window.AI_NOTEBOOK_CATALOG = {
       ]
     },
     {
+      id: 'agent-platforms',
+      code: '03',
+      title: '智能体平台架构与生态',
+      shortTitle: 'Agent Platforms',
+      tagline: 'Control Plane for Scale, Code & Sandbox for Depth. 拆解编排引擎、MCP/Skills/A2A、安全沙箱、模型网关与 Coze Studio / Dify / LangGraph / FastGPT。',
+      url: 'courses/agent-platforms/index.html',
+      status: 'active',
+      statusLabel: '深度+广度 · 10 章',
+      items: [
+        { id: 'ap-00', no: '00', group: '全局与分层', title: '智能体平台全景：Runtime、Framework 与 Platform', path: 'courses/agent-platforms/chapters/00-landscape.html', tags: 'agent platform runtime framework coze dify langgraph 全景' },
+        { id: 'ap-01', no: '01', group: '全局与分层', title: '平台总体架构：控制面、编排面与执行面', path: 'courses/agent-platforms/chapters/01-architecture.html', tags: 'control plane orchestration execution studio 平台架构' },
+        { id: 'ap-02', no: '02', group: '核心引擎与协议', title: '编排引擎核心：DAG Workflow vs Stateful Cyclic Graph', path: 'courses/agent-platforms/chapters/02-workflow-engine.html', tags: 'dag workflow cyclic graph checkpoint hitl 编排引擎' },
+        { id: 'ap-03', no: '03', group: '核心引擎与协议', title: '工具与协作协议：OpenAPI、MCP、Skills 与 A2A', path: 'courses/agent-platforms/chapters/03-tools-mcp-skills.html', tags: 'mcp skills a2a agent card openapi 协议 工具生态' },
+        { id: 'ap-04', no: '04', group: '核心引擎与协议', title: '代码执行与安全沙箱架构', path: 'courses/agent-platforms/chapters/04-sandbox-execution.html', tags: 'sandbox code interpreter browser firecracker microvm gvisor 沙箱' },
+        { id: 'ap-05', no: '05', group: '底座与治理', title: '平台的记忆、会话与知识底座集成', path: 'courses/agent-platforms/chapters/05-memory-knowledge.html', tags: 'memory session rag knowledge 记忆 知识挂载' },
+        { id: 'ap-06', no: '06', group: '底座与治理', title: '模型网关（MaaS）、路由、配额与成本治理', path: 'courses/agent-platforms/chapters/06-gateway-routing.html', tags: 'maas gateway routing fallback prefix cache quota 模型网关' },
+        { id: 'ap-07', no: '07', group: '底座与治理', title: '平台级可观测性、版本快照与灰度评测', path: 'courses/agent-platforms/chapters/07-observability-eval.html', tags: 'observability trace release snapshot langfuse 可观测性' },
+        { id: 'ap-08', no: '08', group: '开源剖析与选型', title: '主流开源平台架构剖析：Coze Studio / Dify / LangGraph / FastGPT', path: 'courses/agent-platforms/chapters/08-opensource-deepdive.html', tags: 'coze studio dify langgraph fastgpt 开源架构对比' },
+        { id: 'ap-09', no: '09', group: '开源剖析与选型', title: '选型、二次开发与自建决策框架', path: 'courses/agent-platforms/chapters/09-build-vs-buy.html', tags: 'build vs buy poc license 选型 自建' }
+      ]
+    },
+    {
+      id: 'model-deployment',
+      code: '04',
+      title: '开源大模型部署实战',
+      shortTitle: 'DeepSeek Flash 部署',
+      tagline: '聚焦 DeepSeek-V4.1-Flash / V4-Flash 的硬件要求、vLLM/SGLang 与轻量量化部署、API/多模态使用，以及与 Qwen、GLM 的简洁横向对比。',
+      url: 'courses/model-deployment/index.html',
+      status: 'active',
+      statusLabel: '实战精讲 · 6 章',
+      items: [
+        { id: 'md-00', no: '00', group: '模型架构与定位', title: 'DeepSeek Flash 速览：V4-Flash 与 V4.1-Flash 架构特点', path: 'courses/model-deployment/chapters/00-deepseek-flash-overview.html', tags: 'deepseek flash v4 v4.1 moe csa2 kv cache engram 1m' },
+        { id: 'md-01', no: '01', group: '硬件与规划', title: '硬件要求与显存/内存规划', path: 'courses/model-deployment/chapters/01-hardware-sizing.html', tags: 'hardware vram h200 b200 nvfp4 mac studio 硬件 显存 算卡器' },
+        { id: 'md-02', no: '02', group: '部署实战', title: '生产级部署实战：vLLM 与 SGLang 拉起与调优', path: 'courses/model-deployment/chapters/02-deploy-vllm-sglang.html', tags: 'vllm sglang docker tp8 radixattention prefix caching 部署' },
+        { id: 'md-03', no: '03', group: '部署实战', title: '轻量与本地部署：NVFP4、GGUF 与 llama.cpp 折中路径', path: 'courses/model-deployment/chapters/03-local-quantized-deploy.html', tags: 'nvfp4 gguf llama.cpp local offload 本地部署 量化' },
+        { id: 'md-04', no: '04', group: '使用与接入', title: '怎么用好 DeepSeek Flash：API、多模态、1M 上下文与接入', path: 'courses/model-deployment/chapters/04-usage-and-tuning.html', tags: 'openai sdk streaming multimodal vision tool calling 1m context 使用' },
+        { id: 'md-05', no: '05', group: '横向对比', title: '热门开源模型简洁横向对比：DeepSeek Flash vs Qwen vs GLM', path: 'courses/model-deployment/chapters/05-popular-models-comparison.html', tags: 'comparison deepseek flash qwen3.5 qwen3.8 glm-5.3 横向对比 选型' }
+      ]
+    },
+    {
       id: 'foundations',
       code: '00',
       title: 'AI Foundations',
@@ -121,18 +161,6 @@ window.AI_NOTEBOOK_CATALOG = {
   ],
   queue: [
     {
-      code: '03',
-      title: '智能体平台架构与生态',
-      scope: '工作流编排、多租户运行时、工具生态（MCP / Skills）、沙箱隔离与平台化产品拆解',
-      status: '高优先级 · 待展开'
-    },
-    {
-      code: '04',
-      title: '开源大模型部署与推理工程',
-      scope: '以 DeepSeek Flash 等开源模型为样本：vLLM / SGLang 部署、量化、PD 分离、KV Cache 与吞吐/延迟调优',
-      status: '高优先级 · 待展开'
-    },
-    {
       code: '05',
       title: 'Context & Memory 系统深挖',
       scope: '上下文预算治理、长期记忆架构、摘要压缩保真度与缓存前缀优化',
@@ -140,8 +168,14 @@ window.AI_NOTEBOOK_CATALOG = {
     },
     {
       code: '06',
-      title: 'AI 应用评测与可观测性实战',
+      title: 'AI 应用评测、红队与可观测性实战',
       scope: '轨迹评测、合成测试集、在线回归与 LLM-as-a-Judge 工程实践',
+      status: '规划中'
+    },
+    {
+      code: '07',
+      title: '开源模型后训练与微调实战（LoRA / DPO / GRPO）',
+      scope: '高质量数据配比、SFT、强化学习对齐与垂直场景微调闭环',
       status: '规划中'
     }
   ]

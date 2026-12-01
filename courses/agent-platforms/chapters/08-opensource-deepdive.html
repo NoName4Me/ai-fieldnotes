@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="穿透功能列表，比较四类代表项目的技术栈、状态模型、存储依赖与扩展上限。">
+  <title>08 · 主流开源平台架构剖析：Coze Studio / Dify / LangGraph / FastGPT · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="active">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="hide-mobile">模型部署</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 智能体平台总览</a><div class="nav-group-label">全局与分层</div><a href="00-landscape.html">00 · 智能体平台全景</a><a href="01-architecture.html">01 · 平台总体架构</a><div class="nav-group-label">核心引擎与协议</div><a href="02-workflow-engine.html">02 · 编排引擎核心</a><a href="03-tools-mcp-skills.html">03 · 工具与协作协议</a><a href="04-sandbox-execution.html">04 · 代码执行与安全沙箱架构</a><div class="nav-group-label">底座与治理</div><a href="05-memory-knowledge.html">05 · 平台的记忆、会话与知识底座集成</a><a href="06-gateway-routing.html">06 · 模型网关（MaaS）、路由、配额与成本治理</a><a href="07-observability-eval.html">07 · 平台级可观测性、版本快照与灰度评测</a><div class="nav-group-label">开源剖析与选型</div><a class="selected" href="08-opensource-deepdive.html">08 · 主流开源平台架构剖析</a><a href="09-build-vs-buy.html">09 · 选型、二次开发与自建决策框架</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 08 <span>开源剖析与选型 · 约 45 分钟</span></div>
+      <h1>主流开源平台架构剖析：Coze Studio / Dify / LangGraph / FastGPT</h1>
+      
+<p class="lead">评估开源智能体平台时，不要只看官网宣传图，要直接看它的<strong>语言与存储栈、编排抽象上限、插件与沙箱隔离方式、企业级多租户实现和许可证边界</strong>。</p>
+
+<h2>1. 四大主流开源代表架构深度对比</h2>
+<table class="data-table"><thead><tr><th>维度</th><th>Coze Studio</th><th>Dify</th><th>LangGraph</th><th>FastGPT</th></tr></thead><tbody>
+<tr><td><strong>定位范式</strong></td><td>企业级可视化 Agent &amp; Workflow 工作室（字节开源底座）</td><td>全栈低代码 LLM 应用与 RAG 平台</td><td>代码优先的有状态循环图编排引擎</td><td>知识库驱动的可视化工作流平台</td></tr>
+<tr><td><strong>核心技术栈</strong></td><td><strong>Go（微服务 + DDD）</strong> + React/TS</td><td><strong>Python（Flask/Celery）</strong> + Next.js</td><td><strong>Python / TypeScript SDK</strong> + 可选服务端</td><td><strong>Node.js / Next.js（TS）</strong></td></tr>
+<tr><td><strong>底层存储依赖</strong></td><td>MySQL + Redis + ES + Milvus + NSQ + MinIO（组件较全）</td><td>PostgreSQL + Redis + 可插拔向量库（Weaviate/Qdrant/Milvus/pgvector）</td><td>状态持久化支持 Postgres / SQLite / Redis Checkpointer</td><td>MongoDB + PostgreSQL(pgvector) / Milvus</td></tr>
+<tr><td><strong>编排上限</strong></td><td>可视化画布 + 插件 + 代码节点 + RAG 均衡</td><td>可视化 Workflow + 内置 RAG + 丰富模型生态，上手极快</td><td><strong>最高</strong>：任意循环、并发分支、时间旅行调试、精细 HITL</td><td>QA 知识库切分与客服流表现扎实</td></tr>
+<tr><td><strong>扩展与二开体验</strong></td><td>Go 强类型 + DDD 分层清晰，适合中大型后端团队掌控</td><td>Python 生态社区极活跃，但单体模块耦合度需注意升级冲突</td><td>纯代码完全纳入 Git/CI/CD，但 UI 与后台需自建</td><td>全栈 TS 轻量易改，需仔细核验开源许可证商用条款</td></tr>
+</tbody></table>
+
+<h2>2. 源码阅读入口与架构观察要点</h2>
+<div class="stage-list">
+  <div><section><b>Coze Studio（<code>coze-dev/coze-studio</code>）</b><p>重点看 Go 后端按 DDD 划分的 <code>domain / application / infra</code> 目录：如何把 Workflow 节点执行、Plugin 代理、Model Gateway 和 Milvus 知识库解耦，以及 NSQ 异步消息如何协调长任务。</p></section></div>
+  <div><section><b>Dify（<code>langgenius/dify</code>）</b><p>重点看 <code>api/core/workflow</code> 的图执行引擎与变量池设计、<code>api/core/model_runtime</code> 的多模型插件化抽象，以及 <code>sandbox</code> 独立容器服务如何隔离 Python/Node 代码节点。</p></section></div>
+  <div><section><b>LangGraph（<code>langchain-ai/langgraph</code>）</b><p>重点看基于 Pregel 模型的 Superstep 执行机制、<code>StateGraph</code> + Reducer 合并语义、<code>Checkpointer</code> 快照表结构，以及 <code>interrupt()</code> 如何暂停并恢复图状态。</p></section></div>
+  <div><section><b>对比 01 · DeepSeek Harness (DSH)</b><p>DSH 的强项不在可视化画布，而在“一切皆插件的 Cordis 运行时 + 严谨的 Session Event Sourcing + 精细工具准入/取消边界”——非常值得作为自研核心 Agent 内核的参考，而 Coze/Dify 则提供外围控制面与工作室参考。</p></section></div>
+</div>
+
+<div class="source-links">
+  <a href="https://github.com/coze-dev/coze-studio" target="_blank" rel="noreferrer">Coze Studio GitHub 仓库 ↗</a>
+  <a href="https://github.com/langgenius/dify" target="_blank" rel="noreferrer">Dify GitHub 仓库 ↗</a>
+  <a href="https://github.com/langchain-ai/langgraph" target="_blank" rel="noreferrer">LangGraph GitHub 仓库 ↗</a>
+  <a href="https://github.com/labring/FastGPT" target="_blank" rel="noreferrer">FastGPT GitHub 仓库 ↗</a>
+</div>
+
+<h2>3. 检查点</h2>
+<div class="checkpoint"><p>为什么说 Coze Studio（Go + MySQL/ES/Milvus/NSQ/MinIO）在初期部署门槛上高于单机 Compose 跑起来的轻量工具，但更接近中大型企业微服务架构？</p><details><summary>展开参考答案</summary><p>它将元数据（MySQL）、缓存（Redis）、全文检索（ES）、向量检索（Milvus）、异步队列（NSQ）和对象存储（MinIO）按职责拆分成独立基础设施组件，并用 Go DDD 分层承载高并发编排——初期运维组件多，但在高并发扩展、资源独立伸缩和故障域隔离上留足了企业级空间。</p></details></div>
+
+      <div class="lesson-footer"><a href="07-observability-eval.html">← 07 · 平台级可观测性、版本快照与灰度评测</a><a class="next" href="09-build-vs-buy.html">下一章：09 · 选型、二次开发与自建决策框架 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  
+</body>
+</html>

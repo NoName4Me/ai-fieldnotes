@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="短期会话、长期用户记忆、工作区共享状态与多租户 RAG 挂载机制。">
+  <title>05 · 平台的记忆、会话与知识底座集成 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="active">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="hide-mobile">模型部署</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 智能体平台总览</a><div class="nav-group-label">全局与分层</div><a href="00-landscape.html">00 · 智能体平台全景</a><a href="01-architecture.html">01 · 平台总体架构</a><div class="nav-group-label">核心引擎与协议</div><a href="02-workflow-engine.html">02 · 编排引擎核心</a><a href="03-tools-mcp-skills.html">03 · 工具与协作协议</a><a href="04-sandbox-execution.html">04 · 代码执行与安全沙箱架构</a><div class="nav-group-label">底座与治理</div><a class="selected" href="05-memory-knowledge.html">05 · 平台的记忆、会话与知识底座集成</a><a href="06-gateway-routing.html">06 · 模型网关（MaaS）、路由、配额与成本治理</a><a href="07-observability-eval.html">07 · 平台级可观测性、版本快照与灰度评测</a><div class="nav-group-label">开源剖析与选型</div><a href="08-opensource-deepdive.html">08 · 主流开源平台架构剖析</a><a href="09-build-vs-buy.html">09 · 选型、二次开发与自建决策框架</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 05 <span>底座与治理 · 约 30 分钟</span></div>
+      <h1>平台的记忆、会话与知识底座集成</h1>
+      
+<p class="lead">如果每次对话都从零开始，智能体永远只是无状态工具。平台层需要把<strong>会话状态（Session）</strong>、<strong>长期记忆（Memory）</strong>和<strong>共享知识库（Knowledge）</strong>三种生命周期完全不同的数据统一编排进有限的上下文窗口。</p>
+<details class="concept-note"><summary>基础概念：Event Log、Projection 与多路检索</summary><p>把“追加事件日志”、“模型输入投影”和“知识库检索”分开建模，是避免状态污染的关键。</p><a href="../../../foundations/data-and-retrieval.html#transactions" target="_blank" rel="noreferrer">深入学习：05 · 数据存储与检索基础 ↗</a></details>
+
+<h2>1. 平台内四类记忆的清晰边界</h2>
+<table class="data-table"><thead><tr><th>记忆类型</th><th>作用域</th><th>写入触发者</th><th>典型存储</th><th>失控风险</th></tr></thead><tbody>
+<tr><td><strong>工作记忆（Working Memory）</strong></td><td>单次 Run / Turn</td><td>编排引擎 / Agent Loop</td><td>内存 + Checkpoint DB</td><td>工具大段原始输出撑爆窗口</td></tr>
+<tr><td><strong>会话历史（Episodic / Session）</strong></td><td>单个对话 Thread</td><td>用户与 Agent 交互事实</td><td>Postgres / SQLite Event Log</td><td>长对话拖慢首字延迟并稀释注意力</td></tr>
+<tr><td><strong>用户/组织长期记忆（Semantic Memory）</strong></td><td>跨会话（按 User/Org 隔离）</td><td>后台异步提取器 + 冲突消解</td><td>关系表 + 向量检索</td><td>把模型一次猜测误存成永久事实、隐私无法遗忘</td></tr>
+<tr><td><strong>知识库（Shared Knowledge）</strong></td><td>租户/工作空间（受 ACL 管控）</td><td>文档/连接器异步 Ingestion</td><td>对接 02 · Knowledge Systems</td><td>文档过期、越权召回</td></tr>
+</tbody></table>
+
+<h2>2. 长期记忆的可靠写入闭环</h2>
+<p>不要在每次对话里粗暴把每句话都塞进向量库当作“长期记忆”——那只会制造大量过时噪音（比如把“今天帮我用表格回答”误当成终身偏好）。工程上推荐五步闭环：<strong>Extract（异步抽取候选事实）→ Deduplicate &amp; Conflict Check（与已有记忆比对去重/更新旧值）→ Provenance Tagging（记录来源会话与时间）→ Scoped Retrieval（按当前任务检索 Top-K 注入）→ User Inspect &amp; Forget（允许用户在界面查看与一键删除记忆）</strong>。</p>
+
+<h2>3. 平台挂载知识库的 3 个关键集成点</h2>
+<ul>
+  <li><strong>声明式挂载 vs 自主工具调用</strong>：简单问答可由编排节点在每轮前强制检索（Deterministic RAG）；复杂 Agent 则把知识库暴露为 <code>search_knowledge(query, kb_id, filters)</code> 工具，由模型自主决定是否需要查、查几轮以及改写什么关键词（Agentic RAG）。</li>
+  <li><strong>权限透传</strong>：平台执行检索时必须把当前登录终端用户的 <code>principal_id / groups</code> 透传到知识引擎，而不能用创建 Agent 的管理员身份去查知识库！</li>
+  <li><strong>引用协议透传</strong>：知识引擎返回的 <code>chunk_id / doc_url / page</code> 必须经编排引擎直通前端气泡渲染，避免在中间节点被纯文本拼接弄丢。</li>
+</ul>
+
+<h2>4. 检查点</h2>
+<div class="checkpoint"><p>管理员用自己的账号创建了一个“全公司 HR 问答 Agent”并发布给全员使用。为什么说“用 Agent 创建者的权限去查询知识库”是一个灾难级安全漏洞？</p><details><summary>展开参考答案</summary><p>这属于经典的混淆代理人（Confused Deputy）越权漏洞：普通员工通过该 Agent 可以间接查出只有管理员才有权查看的薪酬或人事机密文档。检索权限必须始终绑定<strong>当前发起查询的终端用户身份</strong>（或显式划定的最小公共权限集合）。</p></details></div>
+
+      <div class="lesson-footer"><a href="04-sandbox-execution.html">← 04 · 代码执行与安全沙箱架构</a><a class="next" href="06-gateway-routing.html">下一章：06 · 模型网关（MaaS）、路由、配额与成本治理 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  
+</body>
+</html>

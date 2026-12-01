@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="拆解租户权限、画布编排、模型网关、工具运行、沙箱与观测的解耦设计。">
+  <title>01 · 平台总体架构：控制面、编排面与执行面 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="active">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="hide-mobile">模型部署</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 智能体平台总览</a><div class="nav-group-label">全局与分层</div><a href="00-landscape.html">00 · 智能体平台全景</a><a class="selected" href="01-architecture.html">01 · 平台总体架构</a><div class="nav-group-label">核心引擎与协议</div><a href="02-workflow-engine.html">02 · 编排引擎核心</a><a href="03-tools-mcp-skills.html">03 · 工具与协作协议</a><a href="04-sandbox-execution.html">04 · 代码执行与安全沙箱架构</a><div class="nav-group-label">底座与治理</div><a href="05-memory-knowledge.html">05 · 平台的记忆、会话与知识底座集成</a><a href="06-gateway-routing.html">06 · 模型网关（MaaS）、路由、配额与成本治理</a><a href="07-observability-eval.html">07 · 平台级可观测性、版本快照与灰度评测</a><div class="nav-group-label">开源剖析与选型</div><a href="08-opensource-deepdive.html">08 · 主流开源平台架构剖析</a><a href="09-build-vs-buy.html">09 · 选型、二次开发与自建决策框架</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 01 <span>全局与分层 · 约 35 分钟</span></div>
+      <h1>平台总体架构：控制面、编排面与执行面</h1>
+      
+<p class="lead">一个能支撑多租户、高并发且安全的企业智能体平台，不能把画布编辑器、模型代理、长耗时工具执行和知识解析揉在一个进程里。清晰的三面分离架构是后续扩展的前提。</p>
+<details class="concept-note"><summary>基础概念：异步队列、多租户隔离与控制/数据面解耦</summary><p>控制面管元数据、配置与权限；数据面与执行面承载高并发流式推理、长耗时沙箱与索引任务，二者必须隔离故障域。</p><a href="../../../foundations/systems-software.html#distributed" target="_blank" rel="noreferrer">深入学习：02 · 系统软件与分布式基础 ↗</a></details>
+
+<h2>1. 平台三面分层全景图</h2>
+<div class="diagram-card">
+  <div class="diagram-title">ENTERPRISE AGENT PLATFORM REFERENCE ARCHITECTURE</div>
+  <div class="diagram-row"><b>Product &amp; Studio Surface</b><span>可视化画布、Prompt/Skill 编辑器、调试台、Chat SDK、OpenAPI、IM 渠道（飞书/钉钉/Slack）</span></div>
+  <div class="diagram-arrow">↓ 发布不可变快照 / 鉴权路由</div>
+  <div class="diagram-row active"><b>Control Plane（控制面）</b><span>租户与 RBAC、SSO、模型注册与配额、插件/MCP 注册表、版本管理、账单与审计</span></div>
+  <div class="diagram-arrow">↓ 分发执行任务 / 读取配置</div>
+  <div class="diagram-row active"><b>Orchestration &amp; Runtime Plane（编排与运行时面）</b><span>Workflow/Graph 引擎、Agent Loop、状态 Checkpoint、事件流（SSE）、人工审批挂起/恢复</span></div>
+  <div class="diagram-arrow">↓ 能力调用（严格策略边界）</div>
+  <div class="diagram-row"><b>Capability &amp; Execution Plane（能力与执行面）</b><span>Model Gateway (MaaS) · Knowledge/RAG 引擎 · MCP/Plugin 代理 · Code/Browser Sandbox · 异步 Worker</span></div>
+</div>
+
+<h2>2. 八大核心子系统职责清单</h2>
+<table class="data-table"><thead><tr><th>子系统</th><th>核心职责</th><th>典型技术栈参考</th></tr></thead><tbody>
+<tr><td>工作室与画布（Studio）</td><td>可视化编排、节点单步调试、变量追踪、版本 Diff</td><td>React / Next.js + ReactFlow / X6</td></tr>
+<tr><td>编排执行引擎（Orchestrator）</td><td>DAG/图调度、上下文变量传递、并发节点、超时与熔断</td><td>Go（Coze Studio）/ Python（Dify/LangGraph）/ TS（FastGPT）</td></tr>
+<tr><td>模型网关（MaaS Gateway）</td><td>多供应商协议归一化、密钥托管、限流、熔断降级、计费</td><td>LiteLLM / 自研 Go 网关 / Envoy AI Gateway</td></tr>
+<tr><td>工具与协议代理（Tool/MCP Hub）</td><td>OpenAPI 解析、MCP Server 托管、OAuth 用户级凭据注入</td><td>独立隔离代理服务（防 SSRF）</td></tr>
+<tr><td>沙箱执行池（Sandbox Pool）</td><td>安全运行模型生成的 Python/JS/Bash/浏览器自动化</td><td>Docker + Seccomp / gVisor / Firecracker MicroVM</td></tr>
+<tr><td>状态与记忆存储</td><td>Session Event Log、Workflow Checkpoint、长期记忆检索</td><td>PostgreSQL + Redis + 向量库</td></tr>
+<tr><td>知识引擎（RAG）</td><td>异步解析、切分、混合检索与权限过滤</td><td>对接 02 · Knowledge Systems 全链路</td></tr>
+<tr><td>观测与评测台（LLMOps）</td><td>Trace/Span 采集、成本看板、 Bad Case 回流与回归集</td><td>OpenTelemetry + ClickHouse / Langfuse / LangSmith</td></tr>
+</tbody></table>
+
+<h2>3. 平台最容易失控的 3 条架构边界</h2>
+<div class="insight"><b>边界失控点 A：在编排主进程里直接跑用户代码或联网插件</b><p>一旦某个租户的 Python 代码节点写了个死循环或发起内网 SSRF，整个平台主服务就会被打挂或被拖库。代码执行与外部 HTTP 插件必须拆到独立无状态隔离池并做出口白名单。</p></div>
+<div class="insight"><b>边界失控点 B：把“开发态草稿”和“线上运行态”混在同一张表</b><p>运营在画布里改了一半节点，如果直接影响线上 API 调用，会引发灾难。平台必须强制“编辑态 Draft → 发布成不可变 Release Snapshot（含 Prompt、模型、工具 Schema 版本）→ 线上只跑指定版本号”。</p></div>
+
+<h2>4. 检查点</h2>
+<div class="checkpoint"><p>为什么企业级智能体平台通常把“工作流实时执行”和“文档解析/长耗时批量 Agent 任务”放到两套不同的计算资源池？</p><details><summary>展开参考答案</summary><p>在线对话要求低首字延迟（TTFT &lt; 2s）和稳定的 SSE 长连接；而文档 OCR、批量数据跑批或 10 分钟深调研任务是高 CPU/高内存/长耗时型。混部会导致批量任务打满 CPU、连接池或队列，直接拖垮所有在线用户的交互延迟。</p></details></div>
+
+      <div class="lesson-footer"><a href="00-landscape.html">← 00 · 智能体平台全景</a><a class="next" href="02-workflow-engine.html">下一章：02 · 编排引擎核心 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  
+</body>
+</html>
