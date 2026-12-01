@@ -1,0 +1,147 @@
+// Single source of truth for all tracks, chapters, foundations, and docs.
+// Used by the homepage, command palette (Cmd/Ctrl+K), progress tracker, and navigation.
+window.AI_NOTEBOOK_CATALOG = {
+  tracks: [
+    {
+      id: 'dsh',
+      code: '01',
+      title: 'DeepSeek Harness',
+      shortTitle: 'DSH · Agent 运行时',
+      tagline: 'Everything is a Plugin. 从源码拆解可组合、可观测、可恢复的 Agent 运行时。',
+      url: 'courses/dsh/index.html',
+      status: 'active',
+      statusLabel: '精讲 · 含交互实验',
+      upstream: { label: 'deepseek-ai/deepseek-harness', url: 'https://github.com/deepseek-ai/deepseek-harness' },
+      groups: [
+        { name: '基础与源码内核', range: '00–10' },
+        { name: '工程化进阶', range: '11–15' },
+        { name: '高级架构与生产', range: '16–18' },
+        { name: '运行时深挖', range: '19–22' }
+      ],
+      items: [
+        { id: 'dsh-00', no: '00', group: '基础与源码内核', title: 'Harness 到底是什么？', path: 'courses/dsh/chapters/00-mental-model.html', tags: 'model agent loop harness runtime 心智模型 交互实验' },
+        { id: 'dsh-01', no: '01', group: '基础与源码内核', title: 'Cordis：一切皆插件的运行时', path: 'courses/dsh/chapters/01-cordis.html', tags: 'cordis plugin context service inject effect 生命周期 模拟器' },
+        { id: 'dsh-02', no: '02', group: '基础与源码内核', title: 'Profile、Bundle 与 Patch：系统如何被拼出来', path: 'courses/dsh/chapters/02-composition.html', tags: 'profile bundle patch overlay 配置 组装' },
+        { id: 'dsh-03', no: '03', group: '基础与源码内核', title: 'Agent Loop：一次对话如何运行', path: 'courses/dsh/chapters/03-agent-loop.html', tags: 'turn step request streaming tool call 状态机' },
+        { id: 'dsh-04', no: '04', group: '基础与源码内核', title: '工具不是函数：注册、策略与执行流水线', path: 'courses/dsh/chapters/04-tools.html', tags: 'tool schema registry pre execute post approval ptc 沙盒' },
+        { id: 'dsh-05', no: '05', group: '基础与源码内核', title: 'Session Event Sourcing：模型历史如何可重建', path: 'courses/dsh/chapters/05-session.html', tags: 'session event sourcing projection compaction 回放' },
+        { id: 'dsh-06', no: '06', group: '基础与源码内核', title: '可替换能力：LLM、Filesystem、Shell、Subagent', path: 'courses/dsh/chapters/06-capabilities.html', tags: 'capability seam llm fs shell subagent 解耦' },
+        { id: 'dsh-07', no: '07', group: '基础与源码内核', title: '沿源码走一遍：从启动到工具结果', path: 'courses/dsh/chapters/07-source-lab.html', tags: 'source code walkthrough 源码实战 调试' },
+        { id: 'dsh-08', no: '08', group: '基础与源码内核', title: 'Agent Loop 内部：从状态机到提交边界', path: 'courses/dsh/chapters/08-runtime-internals.html', tags: 'runtime internals inbox commit boundary retry abort teardown' },
+        { id: 'dsh-09', no: '09', group: '基础与源码内核', title: 'Tool Registry 与 Loader：组合、准入和生命周期', path: 'courses/dsh/chapters/09-tool-registry-loader.html', tags: 'registry loader scope live inclusion toolstep effect' },
+        { id: 'dsh-10', no: '10', group: '基础与源码内核', title: 'Prompt Assembly 与 Context Admission', path: 'courses/dsh/chapters/10-prompt-context-admission.html', tags: 'prompt assembly context admission kv cache compaction' },
+        { id: 'dsh-11', no: '11', group: '工程化进阶', title: 'Agent 端到端执行链路', path: 'courses/dsh/chapters/11-end-to-end-execution.html', tags: 'end to end execution boundary failure recovery 端到端' },
+        { id: 'dsh-12', no: '12', group: '工程化进阶', title: 'Session、History 与 Memory', path: 'courses/dsh/chapters/12-session-memory.html', tags: 'session history memory event log projection 记忆' },
+        { id: 'dsh-13', no: '13', group: '工程化进阶', title: 'Tool Runtime 安全与权限', path: 'courses/dsh/chapters/13-tool-security.html', tags: 'security permission sandbox approval ssrf prompt injection 安全' },
+        { id: 'dsh-14', no: '14', group: '工程化进阶', title: 'Agent Observability 与调试', path: 'courses/dsh/chapters/14-observability.html', tags: 'observability trace span replay metrics 可观测性 调试' },
+        { id: 'dsh-15', no: '15', group: '工程化进阶', title: 'Agent Evaluation 与 Benchmark', path: 'courses/dsh/chapters/15-agent-evaluation.html', tags: 'evaluation benchmark dataset scorer 评测' },
+        { id: 'dsh-16', no: '16', group: '高级架构与生产', title: 'Context Engineering', path: 'courses/dsh/chapters/16-context-engineering.html', tags: 'context engineering token budget retrieval compression 上下文工程' },
+        { id: 'dsh-17', no: '17', group: '高级架构与生产', title: 'Multi-Agent 与任务编排', path: 'courses/dsh/chapters/17-multi-agent.html', tags: 'multi-agent supervisor handoff planner executor blackboard 编排' },
+        { id: 'dsh-18', no: '18', group: '高级架构与生产', title: 'Production Runtime', path: 'courses/dsh/chapters/18-production-runtime.html', tags: 'production multi-tenant queue sandbox rollout 生产运行时' },
+        { id: 'dsh-19', no: '19', group: '运行时深挖', title: '并发、取消与资源所有权', path: 'courses/dsh/chapters/19-concurrency-cancellation.html', tags: 'concurrency cancellation abortsignal drain teardown 并发' },
+        { id: 'dsh-20', no: '20', group: '运行时深挖', title: 'Session 持久化、恢复与一致性', path: 'courses/dsh/chapters/20-session-durability.html', tags: 'durability wal sqlite jsonl crash recovery 持久化' },
+        { id: 'dsh-21', no: '21', group: '运行时深挖', title: '模型协议、流式响应与请求生命周期', path: 'courses/dsh/chapters/21-model-protocol.html', tags: 'model protocol streaming adapter retry token 协议' },
+        { id: 'dsh-22', no: '22', group: '运行时深挖', title: 'Plugin Runtime：依赖、生命周期与隔离', path: 'courses/dsh/chapters/22-plugin-runtime.html', tags: 'plugin runtime dependency graph scope hot reload 插件' }
+      ]
+    },
+    {
+      id: 'knowledge-base',
+      code: '02',
+      title: 'Knowledge Systems',
+      shortTitle: '知识库工程与 RAG',
+      tagline: 'Knowledge is a system, not a vector DB. 覆盖全链路检索、评估、治理、WeKnora 源码与产品落地。',
+      url: 'courses/knowledge-base/index.html',
+      status: 'active',
+      statusLabel: '全链路 · 30 章体系',
+      upstream: { label: 'Tencent/WeKnora', url: 'https://github.com/Tencent/WeKnora' },
+      groups: [
+        { name: '架构、接入与检索', range: '00–10' },
+        { name: '评估、治理与开源生态', range: '11–19' },
+        { name: '产品落地与治理运营', range: '20–29' }
+      ],
+      items: [
+        { id: 'kb-00', no: '00', group: '架构、接入与检索', title: '知识库不等于 RAG：知识系统的边界', path: 'courses/knowledge-base/chapters/00-landscape.html', tags: 'rag landscape knowledge system 全景' },
+        { id: 'kb-01', no: '01', group: '架构、接入与检索', title: '需求建模：知识域、用户、任务与数据边界', path: 'courses/knowledge-base/chapters/01-requirements.html', tags: 'requirements sla 需求建模' },
+        { id: 'kb-02', no: '02', group: '架构、接入与检索', title: '总体架构：数据面、控制面与在线查询面', path: 'courses/knowledge-base/chapters/02-architecture.html', tags: 'architecture control plane data plane 总体架构' },
+        { id: 'kb-03', no: '03', group: '架构、接入与检索', title: '数据接入：连接器、增量同步与可靠任务', path: 'courses/knowledge-base/chapters/03-ingestion.html', tags: 'ingestion connector cdc webhook dlq 数据接入' },
+        { id: 'kb-04', no: '04', group: '架构、接入与检索', title: '文档解析：PDF、版面、表格、图片与 OCR', path: 'courses/knowledge-base/chapters/04-parsing.html', tags: 'parsing pdf layout table ocr 文档解析' },
+        { id: 'kb-05', no: '05', group: '架构、接入与检索', title: '清洗、切分与知识表示', path: 'courses/knowledge-base/chapters/05-chunking.html', tags: 'chunking parent-child metadata 切分' },
+        { id: 'kb-06', no: '06', group: '架构、接入与检索', title: 'Embedding 与多路索引构建', path: 'courses/knowledge-base/chapters/06-embedding-index.html', tags: 'embedding dense sparse bm25 index 索引' },
+        { id: 'kb-07', no: '07', group: '架构、接入与检索', title: '检索基础与向量数据库选型', path: 'courses/knowledge-base/chapters/07-vector-db.html', tags: 'vector db ann hnsw ivf milvus qdrant pgvector 向量数据库' },
+        { id: 'kb-08', no: '08', group: '架构、接入与检索', title: '高级检索：Hybrid、Rerank 与 Query Planning', path: 'courses/knowledge-base/chapters/08-advanced-retrieval.html', tags: 'hybrid rrf rerank hyde mmr 高级检索' },
+        { id: 'kb-09', no: '09', group: '架构、接入与检索', title: 'GraphRAG、知识图谱与结构化查询', path: 'courses/knowledge-base/chapters/09-graph-rag.html', tags: 'graphrag knowledge graph text-to-sql 知识图谱' },
+        { id: 'kb-10', no: '10', group: '架构、接入与检索', title: '答案生成、引用、拒答与可信性', path: 'courses/knowledge-base/chapters/10-generation.html', tags: 'generation citation grounding abstention 生成与引用' },
+        { id: 'kb-11', no: '11', group: '评估、治理与开源生态', title: 'RAG 指标体系与实验设计', path: 'courses/knowledge-base/chapters/11-evaluation.html', tags: 'evaluation recall mrr ndcg faithfulness 评估' },
+        { id: 'kb-12', no: '12', group: '评估、治理与开源生态', title: '生产指标、Tracing 与故障诊断', path: 'courses/knowledge-base/chapters/12-observability.html', tags: 'observability tracing latency 可观测性' },
+        { id: 'kb-13', no: '13', group: '评估、治理与开源生态', title: '知识治理：权限、安全、隐私与多租户', path: 'courses/knowledge-base/chapters/13-governance.html', tags: 'acl rbac multi-tenant security 权限 安全' },
+        { id: 'kb-14', no: '14', group: '评估、治理与开源生态', title: '增量更新、删除、版本与索引一致性', path: 'courses/knowledge-base/chapters/14-lifecycle.html', tags: 'lifecycle incremental delete version consistency 生命周期' },
+        { id: 'kb-15', no: '15', group: '评估、治理与开源生态', title: '开源产品全景：平台、引擎、框架与数据库', path: 'courses/knowledge-base/chapters/15-ecosystem.html', tags: 'ecosystem ragflow dify fastgpt maxkb onyx 开源选型' },
+        { id: 'kb-16', no: '16', group: '评估、治理与开源生态', title: 'WeKnora：从 RAG 到 Agent 与 Wiki 的知识平台', path: 'courses/knowledge-base/chapters/16-weknora.html', tags: 'weknora tencent go python docreader 源码研究' },
+        { id: 'kb-17', no: '17', group: '评估、治理与开源生态', title: '上层业务拓展：知识如何成为生产力', path: 'courses/knowledge-base/chapters/17-business.html', tags: 'business value use cases 业务拓展' },
+        { id: 'kb-18', no: '18', group: '评估、治理与开源生态', title: '部署、容量规划与成本优化', path: 'courses/knowledge-base/chapters/18-production.html', tags: 'deployment capacity slo cost 生产部署' },
+        { id: 'kb-19', no: '19', group: '评估、治理与开源生态', title: '毕业设计：构建可评估的企业知识系统', path: 'courses/knowledge-base/chapters/19-capstone.html', tags: 'capstone 综合实战' },
+        { id: 'kb-20', no: '20', group: '产品落地与治理运营', title: '知识产品地图：从底座到用户价值', path: 'courses/knowledge-base/chapters/20-product-map.html', tags: 'product map 产品地图' },
+        { id: 'kb-21', no: '21', group: '产品落地与治理运营', title: '企业搜索：统一发现组织知识', path: 'courses/knowledge-base/chapters/21-enterprise-search.html', tags: 'enterprise search 企业搜索' },
+        { id: 'kb-22', no: '22', group: '产品落地与治理运营', title: '智能客服：知识、会话与业务动作', path: 'courses/knowledge-base/chapters/22-customer-support.html', tags: 'customer support copilot 智能客服' },
+        { id: 'kb-23', no: '23', group: '产品落地与治理运营', title: '研发知识助手：代码、架构与故障上下文', path: 'courses/knowledge-base/chapters/23-engineering-copilot.html', tags: 'engineering copilot ast runbook 研发助手' },
+        { id: 'kb-24', no: '24', group: '产品落地与治理运营', title: '法务、合同与受监管知识产品', path: 'courses/knowledge-base/chapters/24-legal-compliance.html', tags: 'legal compliance contract 法务合规' },
+        { id: 'kb-25', no: '25', group: '产品落地与治理运营', title: '个人知识管理与团队 Wiki', path: 'courses/knowledge-base/chapters/25-personal-wiki.html', tags: 'pkm personal wiki 个人知识管理' },
+        { id: 'kb-26', no: '26', group: '产品落地与治理运营', title: '知识驱动的数据分析与决策产品', path: 'courses/knowledge-base/chapters/26-analytics-decision.html', tags: 'analytics bi semantic layer text-to-sql 决策智能' },
+        { id: 'kb-27', no: '27', group: '产品落地与治理运营', title: '知识产品架构、集成与商业化', path: 'courses/knowledge-base/chapters/27-product-architecture.html', tags: 'product architecture sso billing 商业化' },
+        { id: 'kb-28', no: '28', group: '产品落地与治理运营', title: '知识治理运营：制度、角色与流程', path: 'courses/knowledge-base/chapters/28-governance-operations.html', tags: 'governance operations steward 治理运营' },
+        { id: 'kb-29', no: '29', group: '产品落地与治理运营', title: '知识质量、数据血缘与可信度工程', path: 'courses/knowledge-base/chapters/29-quality-lineage.html', tags: 'quality lineage provenance 数据血缘' }
+      ]
+    },
+    {
+      id: 'foundations',
+      code: '00',
+      title: 'AI Foundations',
+      shortTitle: '底层基础知识底座',
+      tagline: '从硅片与操作系统，到数学优化与 Transformer 推理机制——遇到瓶颈时随时向下钻取的通用底座。',
+      url: 'foundations/index.html',
+      status: 'reference',
+      statusLabel: '通用底座 · 随时查阅',
+      items: [
+        { id: 'fn-01', no: '01', group: '基础知识', title: '计算机硬件与体系结构', path: 'foundations/hardware-computing.html', tags: 'hardware cpu gpu hbm cache 晶体管 显存 硬件' },
+        { id: 'fn-02', no: '02', group: '基础知识', title: '系统软件与计算基础', path: 'foundations/systems-software.html', tags: 'os process thread virtual memory network container 并发 操作系统' },
+        { id: 'fn-03', no: '03', group: '基础知识', title: '数学、算法与机器学习', path: 'foundations/math-and-ml.html', tags: 'linear algebra probability calculus optimization 线性代数 概率 梯度下降' },
+        { id: 'fn-04', no: '04', group: '基础知识', title: '大模型与推理基础', path: 'foundations/llm-and-inference.html', tags: 'token embedding transformer attention kv cache prefill decode quantization 推理' }
+      ]
+    }
+  ],
+  docs: [
+    { id: 'doc-dsh-eng', title: 'DSH 工程化进阶总纲（11–15）', path: 'courses/dsh/engineering-next.md', group: '深度讲义与研究笔记', tags: 'dsh engineering boundary observability eval' },
+    { id: 'doc-dsh-arch', title: 'DSH 高级架构、框架比较与 Mini Harness（16–18）', path: 'courses/dsh/architecture-and-practice.md', group: '深度讲义与研究笔记', tags: 'dsh context multi-agent langgraph autogen crewai' },
+    { id: 'doc-dsh-comp', title: 'Agent Framework 横向对比方法论', path: 'courses/dsh/comparisons/README.md', group: '深度讲义与研究笔记', tags: 'comparison langgraph autogen pydantic-ai' },
+    { id: 'doc-dsh-lab', title: 'Mini Harness TypeScript 实战路线', path: 'courses/dsh/labs/README.md', group: '深度讲义与研究笔记', tags: 'mini harness lab typescript' },
+    { id: 'doc-dsh-src', title: 'DSH 源码深度分析与证据索引', path: 'docs/dsh-source-analysis.md', group: '深度讲义与研究笔记', tags: 'source analysis evidence' },
+    { id: 'doc-dsh-road', title: 'DSH 深度研究路线（19–22）', path: 'docs/dsh-deep-dive-roadmap.md', group: '深度讲义与研究笔记', tags: 'roadmap concurrency durability protocol' },
+    { id: 'doc-fn-map', title: 'AI Foundations 知识映射表', path: 'docs/ai-foundations-map.md', group: '深度讲义与研究笔记', tags: 'foundations mapping' }
+  ],
+  queue: [
+    {
+      code: '03',
+      title: '智能体平台架构与生态',
+      scope: '工作流编排、多租户运行时、工具生态（MCP / Skills）、沙箱隔离与平台化产品拆解',
+      status: '高优先级 · 待展开'
+    },
+    {
+      code: '04',
+      title: '开源大模型部署与推理工程',
+      scope: '以 DeepSeek Flash 等开源模型为样本：vLLM / SGLang 部署、量化、PD 分离、KV Cache 与吞吐/延迟调优',
+      status: '高优先级 · 待展开'
+    },
+    {
+      code: '05',
+      title: 'Context & Memory 系统深挖',
+      scope: '上下文预算治理、长期记忆架构、摘要压缩保真度与缓存前缀优化',
+      status: '规划中'
+    },
+    {
+      code: '06',
+      title: 'AI 应用评测与可观测性实战',
+      scope: '轨迹评测、合成测试集、在线回归与 LLM-as-a-Judge 工程实践',
+      status: '规划中'
+    }
+  ]
+};

@@ -1,6 +1,372 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10131b"><meta name="description" content="AI Fieldnotes：面向工程师的 AI 深度学习专题，涵盖 Agent Harness、知识库工程、RAG、评估、治理与源码研究。"><title>AI Fieldnotes · AI Engineering Notebook</title><link rel="stylesheet" href="assets/style.css"></head><body><div class="grain"></div><header class="topbar"><a class="brand" href="./"><span class="brand-mark">A<span>I</span></span><span>FIELDNOTES<small>ENGINEERING NOTEBOOK</small></span></a><nav><a class="active" href="#tracks">学习路径</a><a href="#architecture">架构地图</a><a href="#about">关于</a><a class="github" href="https://github.com/NoName4Me/learn-ai-notebook" target="_blank" rel="noreferrer">GitHub ↗</a></nav></header>
-<main><section class="hero"><div class="eyebrow"><i></i> OPEN SOURCE · CODE-LEVEL LEARNING <span>VOL. 01 / 2026</span></div><div class="hero-grid"><div><h1>Understand<br><em>AI Systems.</em><span class="hero-dot">_</span></h1><p class="hero-sub">从真实源码与工程实践出发，拆解 AI 系统的运行时、知识、检索、评估与业务边界。</p><div class="hero-actions"><a class="primary" href="#tracks">探索学习专题 <b>↗</b></a><a class="text-link" href="#architecture">先看架构地图 <span>↓</span></a></div><div class="hero-meta"><span>03 个专题</span><span>·</span><span>50+ 个章节</span><span>·</span><span>源码与工程驱动</span></div></div><div class="hero-art" aria-label="Harness architecture abstract illustration"><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="orbit orbit-c"></div><div class="core-node"><span>AI</span><small>SYSTEMS</small></div><div class="node n1">PLUGIN</div><div class="node n2">AGENT</div><div class="node n3">TOOLS</div><div class="node n4">SESSION</div><div class="node n5">LLM</div><div class="art-caption">COMPOSABLE BY DESIGN <b>✳</b></div></div></div><div class="hero-rule"><span>FIELD GUIDE / 001</span><span>READ THE SOURCE. BUILD THE MODEL.</span></div></section>
-<section id="tracks" class="section"><div class="section-head"><div><div class="kicker">LEARNING TRACKS / 学习专题</div><h2>从系统全貌，到一个个机制</h2></div><span class="section-index">01 — 02</span></div><a class="track-card" href="courses/dsh/index.html"><div class="track-number">01</div><div class="track-main"><div class="track-tags"><span>DEEP DIVE</span><span>CODE WALKTHROUGH</span><span>INTERACTIVE</span></div><h3>DeepSeek Harness <span>· DSH</span></h3><p>一个真正可组合的 Agent Harness 是如何工作的？从 Cordis 插件内核，到 Agent Loop、工具执行、会话事件溯源，再到 Bundle / Profile 组装。</p><div class="track-bottom"><span>架构原理 · 核心概念 · 源码拆解 · 沙盒实验 · 设计思考</span><b>打开课程 ↗</b></div></div><div class="track-side"><div class="progress-ring"><span>01</span></div><small>FIRST COURSE</small></div></a><a class="track-card" href="courses/knowledge-base/index.html"><div class="track-number">02</div><div class="track-main"><div class="track-tags"><span>KNOWLEDGE ENGINEERING</span><span>RAG DEEP DIVE</span><span>OPEN SOURCE</span></div><h3>Knowledge Systems <span>· RAG</span></h3><p>从数据接入、文档解析、切分、向量与混合检索，到 RAG 评估、权限治理、生产运维和业务拓展；深入研究 WeKnora，并比较 RAGFlow、Dify、FastGPT 等开源方案。</p><div class="track-bottom"><span>30 章 · 全链路架构 · 指标体系 · 源码导读 · 选型矩阵</span><b>打开课程 ↗</b></div></div><div class="track-side"><div class="progress-ring"><span>02</span></div><small>KNOWLEDGE TRACK</small></div></a><a class="track-card" href="foundations/index.html"><div class="track-number">00</div><div class="track-main"><div class="track-tags"><span>COMPUTER SCIENCE</span><span>AI FOUNDATIONS</span><span>HARDWARE → MODELS</span></div><h3>AI Foundations <span>· 基础知识体系</span></h3><p>从晶体管、CPU/GPU、内存、网络和操作系统，到数学、机器学习、Transformer 与大模型推理，补齐理解 AI 工程所需的底层知识。</p><div class="track-bottom"><span>硬件 · 系统软件 · 数学算法 · LLM 与推理</span><b>打开基础专题 ↗</b></div></div><div class="track-side"><div class="progress-ring"><span>00</span></div><small>FOUNDATIONS</small></div></a><div class="coming-grid"><div><span>03 / FUTURE TRACK</span><b>Agent Engineering</b><small>规划中 · 智能体工程实践</small></div><div><span>04 / FUTURE TRACK</span><b>Context & Memory</b><small>规划中 · 上下文与记忆系统</small></div><div><span>05 / FUTURE TRACK</span><b>Models & Inference</b><small>规划中 · 模型与推理基础设施</small></div></div></section>
-<section id="architecture" class="section architecture"><div class="section-head"><div><div class="kicker">A SYSTEM, NOT A PROMPT</div><h2>从运行时到知识系统的关键层次</h2></div><a class="text-link" href="courses/dsh/index.html">进入完整拆解 ↗</a></div><div class="layer-stack"><div class="layer"><span>05</span><b>Product Surface</b><small>Web / Desktop / CLI / SDK / ACP</small><i>用户入口与运行形态</i></div><div class="layer"><span>04</span><b>Composition</b><small>Profile · Bundle · Patch</small><i>决定运行时由什么组成</i></div><div class="layer"><span>03</span><b>Capabilities</b><small>LLM · Tools · FS · Shell · MCP · Subagent</small><i>可替换的能力实现</i></div><div class="layer"><span>02</span><b>Agent Runtime</b><small>Agent Loop · Session · Events</small><i>请求、执行、记录与恢复</i></div><div class="layer"><span>01</span><b>Plugin Substrate</b><small>Cordis · Context · Service · Effect</small><i>依赖、生命周期与扩展的基础</i></div></div><p class="architecture-note">这是一张学习用的概念分层图，不是上游代码目录的直接映射。DSH 的关键设计：每一层都通过明确的插件、服务和事件边界连接。</p></section>
-<section id="about" class="about"><div><div class="kicker">ABOUT THIS NOTEBOOK</div><h2>Build a mental model.<br><em>Then verify it in systems.</em></h2></div><div><p>这里的课程以源码与可验证的工程机制为依据。每个专题包含概念解释、关键路径、架构与指标、工程权衡、实战任务与延伸阅读。</p><a href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">上游项目：deepseek-ai/deepseek-harness ↗</a></div></section></main><footer><span>AI FIELDNOTES <b>✳</b></span><span>LEARN IN PUBLIC · TRACE THE SYSTEM</span><span>© 2026 · 03 TRACKS</span></footer><script src="assets/app.js"></script></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="description" content="AI Fieldnotes：个人 AI 工程学习工作台，从源码、系统机制与交互实验深入理解 Agent Harness、知识库与 RAG、计算机与大模型底层基础。">
+  <title>AI Fieldnotes · 个人 AI 工程学习工作台</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./">
+      <span class="brand-mark">AI</span>
+      <span>AI Fieldnotes<small>个人 AI 工程工作台</small></span>
+    </a>
+    <nav>
+      <a class="active" href="#tracks">专题</a>
+      <a href="#atlas" class="hide-mobile">全栈地图</a>
+      <a href="foundations/index.html" class="hide-mobile">基础知识</a>
+      <a href="#queue" class="hide-mobile">待学队列</a>
+      <a class="github" href="https://github.com/NoName4Me/learn-ai-notebook" target="_blank" rel="noreferrer">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <main class="wb-main">
+    <!-- Hero: Compact Personal Learning Workbench + Full-Stack Interactive Map -->
+    <section class="wb-hero">
+      <div>
+        <h1>以源码与机制，<br>拆解 <em>AI 系统工程</em>。</h1>
+        <p class="wb-hero-sub">
+          个人 AI 深度学习工作台。沿着真实开源项目的架构、边界与执行路径，把 Agent 运行时、知识库与 RAG、模型推理及底层计算机基础，整理成可验证的心智模型与速查手册。
+        </p>
+        <div class="wb-hero-actions">
+          <a class="btn-primary" href="#tracks">进入核心专题 →</a>
+          <button type="button" class="btn-secondary" onclick="window.AIWorkbench?.openCommandPalette()">
+            快速搜索全部讲义（⌘K）
+          </button>
+        </div>
+        <div class="wb-hero-stats">
+          <span><strong>3</strong> 个活跃专题</span>
+          <span><strong>57</strong> 篇讲义</span>
+          <span><strong>12+</strong> 交互机制实验</span>
+          <span><strong>4</strong> 个待展开新主题</span>
+        </div>
+        <div id="wb-resume-slot"></div>
+      </div>
+
+      <!-- Interactive Whole-Site Stack Map (replaces DSH-only decorative orbit) -->
+      <div class="wb-map-panel" aria-label="全站知识结构图">
+        <div class="wb-map-head">
+          <span>全站知识结构</span>
+          <span>点击任意模块直达</span>
+        </div>
+
+        <div class="wb-map-tier">
+          <div class="wb-tier-label">系统专题 · 纵深拆解与广度覆盖</div>
+          <div class="wb-tier-grid">
+            <a class="wb-map-node" href="courses/dsh/index.html">
+              <strong>01 · DeepSeek Harness</strong>
+              <small>插件内核、Agent Loop、工具安全与生产运行时（23 章）</small>
+            </a>
+            <a class="wb-map-node" href="courses/knowledge-base/index.html">
+              <strong>02 · Knowledge Systems</strong>
+              <small>文档解析、混合检索、评估治理、WeKnora 与产品化（30 章）</small>
+            </a>
+          </div>
+        </div>
+
+        <div class="wb-map-tier">
+          <div class="wb-tier-label">高频关键机制 · 快捷入口</div>
+          <div class="wb-seams-strip">
+            <a href="courses/dsh/chapters/03-agent-loop.html">Agent Loop</a>
+            <a href="courses/dsh/chapters/05-session.html">Event Sourcing</a>
+            <a href="courses/dsh/chapters/10-prompt-context-admission.html">Context Admission</a>
+            <a href="courses/knowledge-base/chapters/08-advanced-retrieval.html">Hybrid &amp; Rerank</a>
+            <a href="courses/knowledge-base/chapters/11-evaluation.html">RAG Eval</a>
+            <a href="courses/knowledge-base/chapters/16-weknora.html">WeKnora 源码</a>
+            <a href="foundations/llm-and-inference.html#kv">KV Cache</a>
+          </div>
+        </div>
+
+        <div class="wb-map-tier">
+          <div class="wb-tier-label">底层底座 · 随时向下钻取</div>
+          <a class="wb-map-node base" href="foundations/index.html">
+            <strong>00 · AI Foundations 基础知识体系</strong>
+            <small>硬件与 GPU → 操作系统与并发 → 数学与 ML → Transformer 与推理服务</small>
+          </a>
+        </div>
+
+        <div class="wb-map-tier">
+          <div class="wb-tier-label">下一步扩展方向</div>
+          <a class="wb-map-node upcoming" href="#queue">
+            <strong>03+ · 智能体平台 / 开源大模型部署（DeepSeek Flash 等）</strong>
+            <small>按个人兴趣持续扩充深度与广度专题 → 查看待学队列</small>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Active Tracks (Scalable Grid) -->
+    <section id="tracks" class="wb-section">
+      <div class="wb-section-head">
+        <div>
+          <h2>核心学习专题</h2>
+          <p>每个专题兼顾全局视野与源码级机制；阅读进度自动保存在本地浏览器。</p>
+        </div>
+      </div>
+
+      <div class="wb-tracks-grid">
+        <!-- Track 01: DSH -->
+        <article class="wb-track-card">
+          <div class="wb-track-top">
+            <span class="wb-track-code">TRACK 01</span>
+            <span class="badge accent">23 章 · 含交互实验</span>
+          </div>
+          <div>
+            <h3><a href="courses/dsh/index.html">DeepSeek Harness · Agent 运行时</a></h3>
+            <p class="wb-track-desc">
+              Everything is a Plugin. 从 Cordis 插件内核出发，拆解 Agent Loop、工具流水线、Session Event Sourcing、上下文准入、权限安全、并发取消与生产运行时架构。
+            </p>
+          </div>
+          <div class="wb-track-modules">
+            <span><strong>00–10</strong>源码与交互机制</span>
+            <span><strong>11–15</strong>端到端工程化</span>
+            <span><strong>16–18</strong>上下文与多 Agent</span>
+            <span><strong>19–22</strong>并发与持久深挖</span>
+          </div>
+          <div class="wb-progress-wrap" data-track-progress="dsh">
+            <div class="wb-progress-meta">
+              <span data-progress-count>已掌握 0 / 23</span>
+              <span data-progress-pct>0%</span>
+            </div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+          <div class="wb-track-foot">
+            <a class="btn-primary" href="courses/dsh/index.html">打开专题 →</a>
+            <div class="wb-quick-links">
+              <a href="courses/dsh/chapters/07-source-lab.html">源码实战</a>
+              <a href="reader.html?doc=courses/dsh/comparisons/README.md">框架对比</a>
+              <a href="reader.html?doc=courses/dsh/labs/README.md">Mini Harness</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- Track 02: Knowledge Systems -->
+        <article class="wb-track-card">
+          <div class="wb-track-top">
+            <span class="wb-track-code">TRACK 02</span>
+            <span class="badge info">30 章 · 全链路工程</span>
+          </div>
+          <div>
+            <h3><a href="courses/knowledge-base/index.html">Knowledge Systems · 知识库工程与 RAG</a></h3>
+            <p class="wb-track-desc">
+              Knowledge is a system, not a vector DB. 覆盖数据接入、版面解析、切分、混合检索、GraphRAG、评估指标、权限治理、WeKnora 源码导读与企业级产品落地。
+            </p>
+          </div>
+          <div class="wb-track-modules">
+            <span><strong>00–10</strong>解析索引与检索</span>
+            <span><strong>11–14</strong>评估观测与治理</span>
+            <span><strong>15–19</strong>生态选型与 WeKnora</span>
+            <span><strong>20–29</strong>业务产品与运营</span>
+          </div>
+          <div class="wb-progress-wrap" data-track-progress="knowledge-base">
+            <div class="wb-progress-meta">
+              <span data-progress-count>已掌握 0 / 30</span>
+              <span data-progress-pct>0%</span>
+            </div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+          <div class="wb-track-foot">
+            <a class="btn-primary" href="courses/knowledge-base/index.html">打开专题 →</a>
+            <div class="wb-quick-links">
+              <a href="courses/knowledge-base/chapters/15-ecosystem.html">开源选型</a>
+              <a href="courses/knowledge-base/chapters/16-weknora.html">WeKnora 源码</a>
+              <a href="courses/knowledge-base/chapters/11-evaluation.html">评估指标</a>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <!-- Cross-cutting Foundations Base Strip -->
+      <div class="wb-foundations-strip">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+            <span class="badge info">底层底座 · 按需查阅</span>
+          </div>
+          <h3>AI Foundations：从硬件到大模型推理</h3>
+          <p>
+            不强求从头按顺序啃完。在看 Agent 并发、KV Cache 命中、向量检索瓶颈或模型部署时，随时从这里或章内折叠卡片向下补齐底层原理。
+          </p>
+          <div class="wb-progress-wrap" data-track-progress="foundations" style="max-width:340px;margin-bottom:14px;">
+            <div class="wb-progress-meta">
+              <span data-progress-count>已掌握 0 / 4</span>
+              <span data-progress-pct>0%</span>
+            </div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+          <a class="text-link" href="foundations/index.html">进入基础知识总览 →</a>
+        </div>
+        <div class="wb-fn-links">
+          <a href="foundations/hardware-computing.html">
+            <span>计算机硬件与 GPU</span>
+            <small>01</small>
+          </a>
+          <a href="foundations/systems-software.html">
+            <span>系统软件、OS 与并发</span>
+            <small>02</small>
+          </a>
+          <a href="foundations/math-and-ml.html">
+            <span>数学、优化与机器学习</span>
+            <small>03</small>
+          </a>
+          <a href="foundations/llm-and-inference.html">
+            <span>Transformer 与推理服务</span>
+            <small>04</small>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Full-Stack Clickable AI Engineering Atlas -->
+    <section id="atlas" class="wb-section">
+      <div class="wb-section-head">
+        <div>
+          <h2>全栈 AI 系统地图</h2>
+          <p>按技术层次定位问题，直接跳转到对应讲义，不再局限于单一项目。</p>
+        </div>
+      </div>
+
+      <div class="wb-atlas">
+        <div class="wb-atlas-row">
+          <span class="wb-atlas-layer">L5</span>
+          <span class="wb-atlas-name">产品形态与业务落地</span>
+          <span class="wb-atlas-topics">企业搜索、智能客服、研发助手、法务合规、Wiki 与商业化治理</span>
+          <div class="wb-atlas-links">
+            <a href="courses/knowledge-base/chapters/20-product-map.html">产品地图</a>
+            <a href="courses/knowledge-base/chapters/28-governance-operations.html">治理运营</a>
+          </div>
+        </div>
+        <div class="wb-atlas-row">
+          <span class="wb-atlas-layer">L4</span>
+          <span class="wb-atlas-name">智能体运行时与编排</span>
+          <span class="wb-atlas-topics">插件底座、Agent Loop、工具安全流水线、多 Agent 协作与持久化恢复</span>
+          <div class="wb-atlas-links">
+            <a href="courses/dsh/chapters/01-cordis.html">Cordis 内核</a>
+            <a href="courses/dsh/chapters/03-agent-loop.html">Agent Loop</a>
+            <a href="courses/dsh/chapters/17-multi-agent.html">Multi-Agent</a>
+          </div>
+        </div>
+        <div class="wb-atlas-row">
+          <span class="wb-atlas-layer">L3</span>
+          <span class="wb-atlas-name">知识、检索与上下文工程</span>
+          <span class="wb-atlas-topics">文档解析、切分、向量与混合检索、GraphRAG、Prompt 准入与预算治理</span>
+          <div class="wb-atlas-links">
+            <a href="courses/knowledge-base/chapters/08-advanced-retrieval.html">高级检索</a>
+            <a href="courses/dsh/chapters/10-prompt-context-admission.html">Context 准入</a>
+            <a href="courses/dsh/chapters/16-context-engineering.html">上下文工程</a>
+          </div>
+        </div>
+        <div class="wb-atlas-row">
+          <span class="wb-atlas-layer">L2</span>
+          <span class="wb-atlas-name">模型协议、推理与部署</span>
+          <span class="wb-atlas-topics">流式协议、Token 核算、KV Cache、量化、Continuous Batching 与开源模型部署</span>
+          <div class="wb-atlas-links">
+            <a href="foundations/llm-and-inference.html">LLM 与推理</a>
+            <a href="courses/dsh/chapters/21-model-protocol.html">模型协议</a>
+            <a href="#queue">模型部署（待展开）</a>
+          </div>
+        </div>
+        <div class="wb-atlas-row">
+          <span class="wb-atlas-layer">L1</span>
+          <span class="wb-atlas-name">硬件算力与系统软件底座</span>
+          <span class="wb-atlas-topics">CPU / GPU、显存带宽、进程线程、虚拟内存、网络、容器与分布式基础</span>
+          <div class="wb-atlas-links">
+            <a href="foundations/hardware-computing.html">硬件架构</a>
+            <a href="foundations/systems-software.html">系统软件</a>
+            <a href="foundations/math-and-ml.html">数学与 ML</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Upcoming Personal Learning Queue + Research Docs -->
+    <section id="queue" class="wb-section">
+      <div class="wb-section-head">
+        <div>
+          <h2>待学主题与研究资料</h2>
+          <p>按个人兴趣持续增补的新专题队列，以及可直接在站内阅读的深度 Markdown 笔记。</p>
+        </div>
+      </div>
+
+      <div class="wb-split">
+        <div class="wb-queue-list">
+          <div class="wb-queue-item">
+            <span class="wb-queue-no">03</span>
+            <div>
+              <strong>智能体平台架构与生态</strong>
+              <p>研究企业级 Agent 平台：工作流编排、多租户运行时、MCP / Skills 工具生态、沙箱执行与主流平台架构对比。</p>
+            </div>
+            <span class="badge warn">高优先级</span>
+          </div>
+          <div class="wb-queue-item">
+            <span class="wb-queue-no">04</span>
+            <div>
+              <strong>开源大模型部署与推理实战（如 DeepSeek Flash 等）</strong>
+              <p>从选型、显存估算与量化，到 vLLM / SGLang 引擎部署、Prefill/Decode 分离、KV Cache 与高并发压测调优。</p>
+            </div>
+            <span class="badge warn">高优先级</span>
+          </div>
+          <div class="wb-queue-item">
+            <span class="wb-queue-no">05</span>
+            <div>
+              <strong>Context &amp; Memory 深度工程</strong>
+              <p>长期记忆生命周期、摘要保真度、前缀缓存命中率与跨会话记忆检索治理。</p>
+            </div>
+            <span class="badge">规划中</span>
+          </div>
+          <div class="wb-queue-item">
+            <span class="wb-queue-no">06</span>
+            <div>
+              <strong>AI 系统评测、红队与可观测性实战</strong>
+              <p>轨迹级回归评测、合成测试集构建、在线 Tracing 与成本/延迟预算治理。</p>
+            </div>
+            <span class="badge">规划中</span>
+          </div>
+        </div>
+
+        <aside class="wb-docs-box">
+          <h3>站内深度研究文档</h3>
+          <a href="reader.html?doc=courses/dsh/engineering-next.md">
+            DSH 工程化进阶总纲（11–15）
+            <span>MD →</span>
+          </a>
+          <a href="reader.html?doc=courses/dsh/architecture-and-practice.md">
+            DSH 高级架构与框架横向对比（16–18）
+            <span>MD →</span>
+          </a>
+          <a href="reader.html?doc=courses/dsh/labs/README.md">
+            Mini Harness TypeScript 实战路线
+            <span>MD →</span>
+          </a>
+          <a href="reader.html?doc=docs/dsh-source-analysis.md">
+            DSH 源码深度分析与证据索引
+            <span>MD →</span>
+          </a>
+          <a href="reader.html?doc=docs/ai-foundations-map.md">
+            AI Foundations 概念映射表
+            <span>MD →</span>
+          </a>
+          <a href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">
+            上游仓库：deepseek-harness
+            <span>GitHub ↗</span>
+          </a>
+          <a href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">
+            上游仓库：Tencent/WeKnora
+            <span>GitHub ↗</span>
+          </a>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>AI Fieldnotes <b>·</b> 个人 AI 工程学习工作台</span>
+    <span>Read the source. Build the model. Test your assumptions.</span>
+  </footer>
+
+  <script src="assets/catalog.js"></script>
+  <script src="assets/workbench.js"></script>
+</body>
+</html>

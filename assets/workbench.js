@@ -1,0 +1,540 @@
+// AI Fieldnotes Personal Learning Workbench Shell
+// Provides: Light/Dark theme, Cmd+K quick switcher, reading progress,
+// mastered checkboxes, auto right-hand TOC, scroll indicator, and MD reader routing.
+(() => {
+  const THEME_KEY = 'ai_notebook_theme';
+  const PROGRESS_KEY = 'ai_notebook_progress_v1';
+
+  // 1. Determine site root relative prefix from the loaded script tag
+  const currentScript = document.currentScript || document.querySelector('script[src*="workbench.js"]');
+  let rootPrefix = '';
+  if (currentScript) {
+    const src = currentScript.getAttribute('src') || '';
+    const idx = src.indexOf('assets/workbench.js');
+    if (idx >= 0) rootPrefix = src.slice(0, idx);
+  }
+
+  function toSiteUrl(relPath) {
+    return rootPrefix + relPath;
+  }
+
+  function normalizePath(pathname) {
+    // Extract canonical repo-relative path (e.g. courses/dsh/chapters/00-mental-model.html)
+    const clean = pathname.replace(/\\/g, '/');
+    const markers = ['courses/', 'foundations/', 'docs/', 'reader.html', 'index.html'];
+    for (const m of markers) {
+      const i = clean.lastIndexOf(m);
+      if (i >= 0) return clean.slice(i);
+    }
+    return 'index.html';
+  }
+
+  // 2. Theme Management
+  function getSavedTheme() {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === 'light' || saved === 'dark') return saved;
+    } catch {}
+    return 'light'; // Warm ivory paper default for long-form technical reading
+  }
+
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#11141b' : '#f8f7f4');
+    try { localStorage.setItem(THEME_KEY, theme); } catch {}
+    updateThemeIcon(theme);
+  }
+
+  const SUN_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+  const MOON_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+  const SEARCH_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>';
+  const CHECK_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+
+  function updateThemeIcon(theme) {
+    const btn = document.getElementById('wb-theme-toggle');
+    if (!btn) return;
+    btn.innerHTML = theme === 'dark' ? SUN_SVG : MOON_SVG;
+    btn.setAttribute('aria-label', theme === 'dark' ? '切换到浅色模式' : '切换到暗色模式');
+    btn.title = theme === 'dark' ? '切换到浅色阅读模式' : '切换到暗色模式';
+  }
+
+  // Apply theme immediately to avoid flash
+  applyTheme(getSavedTheme());
+
+  // 3. Progress Storage
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(PROGRESS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          done: parsed.done || {},
+          last: parsed.last || null
+        };
+      }
+    } catch {}
+    return { done: {}, last: null };
+  }
+
+  function saveProgress(data) {
+    try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(data)); } catch {}
+  }
+
+  function findCatalogItem(currentPath) {
+    const cat = window.AI_NOTEBOOK_CATALOG;
+    if (!cat) return null;
+    for (const track of cat.tracks) {
+      for (const item of track.items) {
+        if (item.path === currentPath) return { track, item };
+      }
+    }
+    return null;
+  }
+
+  // 4. Inject Unified Topbar Controls (Cmd+K + Theme Toggle)
+  function enhanceTopbar() {
+    const topbar = document.querySelector('.topbar');
+    if (!topbar) return;
+
+    // Ensure brand mark consistency on pages that lacked it (e.g., foundations)
+    const brand = topbar.querySelector('.brand');
+    if (brand && !brand.querySelector('.brand-mark')) {
+      brand.innerHTML = '<span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span>';
+    }
+
+    let tools = topbar.querySelector('.topbar-tools');
+    if (!tools) {
+      tools = document.createElement('div');
+      tools.className = 'topbar-tools';
+      const nav = topbar.querySelector('nav');
+      if (nav) nav.appendChild(tools);
+      else topbar.appendChild(tools);
+    }
+
+    if (!document.getElementById('wb-cmd-btn')) {
+      const cmdBtn = document.createElement('button');
+      cmdBtn.id = 'wb-cmd-btn';
+      cmdBtn.type = 'button';
+      cmdBtn.className = 'cmd-trigger';
+      cmdBtn.innerHTML = `${SEARCH_SVG}<span>速查跳转</span><kbd>⌘K</kbd>`;
+      cmdBtn.addEventListener('click', openCommandPalette);
+      tools.appendChild(cmdBtn);
+    }
+
+    if (!document.getElementById('wb-theme-toggle')) {
+      const themeBtn = document.createElement('button');
+      themeBtn.id = 'wb-theme-toggle';
+      themeBtn.type = 'button';
+      themeBtn.className = 'theme-toggle';
+      themeBtn.addEventListener('click', () => {
+        const cur = document.documentElement.getAttribute('data-theme') || 'light';
+        applyTheme(cur === 'dark' ? 'light' : 'dark');
+      });
+      tools.appendChild(themeBtn);
+      updateThemeIcon(document.documentElement.getAttribute('data-theme') || 'light');
+    }
+  }
+
+  // 5. Command Palette (Cmd+K / Ctrl+K / '/')
+  let cmdDialog = null;
+  let cmdActiveIndex = 0;
+  let cmdFlatItems = [];
+
+  function buildSearchCorpus() {
+    const cat = window.AI_NOTEBOOK_CATALOG;
+    if (!cat) return [];
+    const prog = loadProgress();
+    const entries = [];
+
+    // Track overview entries
+    for (const track of cat.tracks) {
+      entries.push({
+        group: '专题总览',
+        no: track.code,
+        title: `${track.title} · ${track.shortTitle}`,
+        meta: `${track.items.length} 篇`,
+        url: toSiteUrl(track.url),
+        search: `${track.title} ${track.shortTitle} ${track.tagline}`.toLowerCase(),
+        done: false
+      });
+    }
+
+    // All chapters & foundations
+    for (const track of cat.tracks) {
+      for (const item of track.items) {
+        entries.push({
+          group: track.title,
+          no: item.no,
+          title: item.title,
+          meta: item.group,
+          url: toSiteUrl(item.path),
+          search: `${item.no} ${item.title} ${item.tags || ''} ${track.title} ${item.group}`.toLowerCase(),
+          done: Boolean(prog.done[item.path])
+        });
+      }
+    }
+
+    // Markdown docs via reader.html
+    for (const doc of cat.docs || []) {
+      entries.push({
+        group: doc.group,
+        no: 'MD',
+        title: doc.title,
+        meta: '站内阅读',
+        url: toSiteUrl(`reader.html?doc=${encodeURIComponent(doc.path)}`),
+        search: `${doc.title} ${doc.tags || ''} ${doc.path}`.toLowerCase(),
+        done: false
+      });
+    }
+
+    return entries;
+  }
+
+  function ensureCommandPalette() {
+    if (cmdDialog) return cmdDialog;
+    cmdDialog = document.createElement('dialog');
+    cmdDialog.className = 'cmd-dialog';
+    cmdDialog.setAttribute('aria-label', '全站速查与快速跳转');
+    cmdDialog.innerHTML = `
+      <div class="cmd-header">
+        ${SEARCH_SVG}
+        <input class="cmd-input" type="text" placeholder="搜索章节、概念、专题或文档（如 KV Cache、WeKnora、Cordis、安全）…" autocomplete="off" />
+        <span class="cmd-esc">ESC</span>
+      </div>
+      <div class="cmd-results" role="listbox"></div>
+      <div class="cmd-footer">
+        <span><kbd>↑</kbd> <kbd>↓</kbd> 选择 · <kbd>Enter</kbd> 打开</span>
+        <span>快捷键 <kbd>⌘K</kbd> 或 <kbd>/</kbd></span>
+      </div>
+    `;
+    document.body.appendChild(cmdDialog);
+
+    const input = cmdDialog.querySelector('.cmd-input');
+    const resultsEl = cmdDialog.querySelector('.cmd-results');
+
+    function render(query) {
+      const corpus = buildSearchCorpus();
+      const q = (query || '').trim().toLowerCase();
+      const terms = q ? q.split(/\s+/) : [];
+      const filtered = terms.length
+        ? corpus.filter(e => terms.every(t => e.search.includes(t)))
+        : corpus.slice(0, 24);
+
+      cmdFlatItems = filtered;
+      cmdActiveIndex = 0;
+
+      if (!filtered.length) {
+        resultsEl.innerHTML = '<div class="cmd-empty">没有找到匹配的章节或文档，试试换个关键词。</div>';
+        return;
+      }
+
+      let html = '';
+      let lastGroup = '';
+      filtered.forEach((item, idx) => {
+        if (item.group !== lastGroup) {
+          lastGroup = item.group;
+          html += `<div class="cmd-group-label">${escapeHtml(lastGroup)}</div>`;
+        }
+        html += `
+          <a class="cmd-item${idx === 0 ? ' active' : ''}" data-idx="${idx}" href="${item.url}">
+            <span class="cmd-item-left">
+              <span class="cmd-item-no">${escapeHtml(item.no)}</span>
+              <span class="cmd-item-title">${escapeHtml(item.title)}</span>
+            </span>
+            <span class="cmd-item-meta">${item.done ? '<span class="cmd-done-dot">✓</span>' : ''}${escapeHtml(item.meta)}</span>
+          </a>
+        `;
+      });
+      resultsEl.innerHTML = html;
+    }
+
+    input.addEventListener('input', () => render(input.value));
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (!cmdFlatItems.length) return;
+        cmdActiveIndex = (cmdActiveIndex + 1) % cmdFlatItems.length;
+        syncActiveItem();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!cmdFlatItems.length) return;
+        cmdActiveIndex = (cmdActiveIndex - 1 + cmdFlatItems.length) % cmdFlatItems.length;
+        syncActiveItem();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        cmdDialog.close();
+      } else if (e.key === 'Enter') {
+        if (cmdFlatItems[cmdActiveIndex]) {
+          e.preventDefault();
+          window.location.href = cmdFlatItems[cmdActiveIndex].url;
+        }
+      }
+    });
+
+    function syncActiveItem() {
+      const nodes = resultsEl.querySelectorAll('.cmd-item');
+      nodes.forEach((n, i) => {
+        n.classList.toggle('active', i === cmdActiveIndex);
+        if (i === cmdActiveIndex) n.scrollIntoView({ block: 'nearest' });
+      });
+    }
+
+    cmdDialog.addEventListener('click', (e) => {
+      if (e.target === cmdDialog) cmdDialog.close();
+    });
+
+    cmdDialog._render = render;
+    return cmdDialog;
+  }
+
+  function openCommandPalette() {
+    const dlg = ensureCommandPalette();
+    const input = dlg.querySelector('.cmd-input');
+    input.value = '';
+    dlg._render('');
+    if (!dlg.open) dlg.showModal();
+    input.focus();
+  }
+
+  // Global keyboard shortcuts
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    const inField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable;
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (cmdDialog && cmdDialog.open) cmdDialog.close();
+      else openCommandPalette();
+    } else if (e.key === '/' && !inField && !(cmdDialog && cmdDialog.open)) {
+      e.preventDefault();
+      openCommandPalette();
+    }
+  });
+
+  // 6. Auto-Generated Right TOC + Scroll Progress + Mastered Toggle for Lessons/Foundations
+  function enhanceReadingPage() {
+    const article = document.querySelector('article.lesson, article.foundation-article');
+    if (!article) return;
+
+    const currentPath = normalizePath(window.location.pathname);
+    const match = findCatalogItem(currentPath);
+    const prog = loadProgress();
+
+    // Record last visited
+    if (match) {
+      prog.last = {
+        path: match.item.path,
+        title: match.item.title,
+        no: match.item.no,
+        trackId: match.track.id,
+        trackTitle: match.track.title,
+        ts: Date.now()
+      };
+      saveProgress(prog);
+    }
+
+    // Add hairline reading progress bar
+    const bar = document.createElement('div');
+    bar.className = 'read-progress';
+    document.body.appendChild(bar);
+    const updateScroll = () => {
+      const h = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = h > 0 ? Math.min(100, Math.max(0, (window.scrollY / h) * 100)) : 0;
+      bar.style.width = pct.toFixed(1) + '%';
+    };
+    window.addEventListener('scroll', updateScroll, { passive: true });
+    updateScroll();
+
+    // Add Study Bar (breadcrumb + Mark as Mastered button) at top of article
+    if (match) {
+      const studyBar = document.createElement('div');
+      studyBar.className = 'study-bar';
+      const isDone = Boolean(prog.done[currentPath]);
+      studyBar.innerHTML = `
+        <div class="study-breadcrumb">
+          <a href="${toSiteUrl('index.html')}">工作台</a>
+          <span>/</span>
+          <a href="${toSiteUrl(match.track.url)}">${escapeHtml(match.track.title)}</a>
+          <span>/</span>
+          <span>${escapeHtml(match.item.no)}</span>
+        </div>
+        <button type="button" class="master-btn${isDone ? ' is-done' : ''}" id="wb-master-btn">
+          ${CHECK_SVG}<span>${isDone ? '已掌握' : '标记已掌握'}</span>
+        </button>
+      `;
+      article.prepend(studyBar);
+
+      const btn = studyBar.querySelector('#wb-master-btn');
+      btn.addEventListener('click', () => {
+        const p = loadProgress();
+        const nextState = !p.done[currentPath];
+        if (nextState) p.done[currentPath] = Date.now();
+        else delete p.done[currentPath];
+        saveProgress(p);
+        btn.classList.toggle('is-done', nextState);
+        btn.querySelector('span').textContent = nextState ? '已掌握' : '标记已掌握';
+        syncSidebarDoneBadges();
+      });
+    }
+
+    // Build right-side On-This-Page TOC
+    const headings = Array.from(article.querySelectorAll('h2'));
+    const container = article.parentElement;
+    if (headings.length >= 2 && container && !container.querySelector('.lesson-toc')) {
+      const toc = document.createElement('aside');
+      toc.className = 'lesson-toc';
+      toc.setAttribute('aria-label', '本页大纲');
+      let linksHtml = '<div class="lesson-toc-title">本页大纲</div>';
+      headings.forEach((h, i) => {
+        if (!h.id) h.id = `sec-${i + 1}`;
+        linksHtml += `<a href="#${h.id}" data-toc-id="${h.id}">${escapeHtml(h.textContent.trim())}</a>`;
+      });
+      toc.innerHTML = linksHtml;
+      container.appendChild(toc);
+
+      // Scroll-spy via IntersectionObserver
+      const tocLinks = Array.from(toc.querySelectorAll('a'));
+      const setActive = (id) => {
+        tocLinks.forEach(a => a.classList.toggle('active', a.dataset.tocId === id));
+      };
+      if (headings[0]) setActive(headings[0].id);
+
+      const observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setActive(entry.target.id);
+            break;
+          }
+        }
+      }, { rootMargin: '-80px 0px -70% 0px', threshold: 0 });
+      headings.forEach(h => observer.observe(h));
+    }
+
+    // Mobile collapsible sidebar toggle for lesson pages
+    const sidebar = document.querySelector('.lesson-nav');
+    if (sidebar && !document.querySelector('.mobile-nav-toggle')) {
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'mobile-nav-toggle';
+      toggle.innerHTML = '<span>章节目录</span><span>展开 / 收起 ▾</span>';
+      sidebar.classList.add('is-collapsed');
+      toggle.addEventListener('click', () => {
+        sidebar.classList.toggle('is-collapsed');
+      });
+      sidebar.parentNode.insertBefore(toggle, sidebar);
+    }
+
+    syncSidebarDoneBadges();
+  }
+
+  function syncSidebarDoneBadges() {
+    const prog = loadProgress();
+    const curDir = normalizePath(window.location.pathname).split('/').slice(0, -1).join('/');
+    document.querySelectorAll('.lesson-nav a[href], .chapter-list a.chapter[href]').forEach(a => {
+      const href = a.getAttribute('href') || '';
+      if (!href || href.startsWith('http') || href.startsWith('#') || href.includes('index.html')) return;
+      const resolved = resolveRelative(curDir, href);
+      a.classList.toggle('is-done', Boolean(prog.done[resolved]));
+    });
+  }
+
+  function resolveRelative(baseDir, relHref) {
+    const stack = baseDir ? baseDir.split('/').filter(Boolean) : [];
+    for (const part of relHref.split('#')[0].split('/')) {
+      if (!part || part === '.') continue;
+      if (part === '..') stack.pop();
+      else stack.push(part);
+    }
+    return stack.join('/');
+  }
+
+  // 7. Render Progress on Homepage & Course Landing Pages
+  function renderProgressWidgets() {
+    const cat = window.AI_NOTEBOOK_CATALOG;
+    if (!cat) return;
+    const prog = loadProgress();
+
+    // Track progress bars (elements with [data-track-progress="dsh"])
+    document.querySelectorAll('[data-track-progress]').forEach(el => {
+      const trackId = el.getAttribute('data-track-progress');
+      const track = cat.tracks.find(t => t.id === trackId);
+      if (!track) return;
+      const total = track.items.length;
+      const completed = track.items.filter(i => prog.done[i.path]).length;
+      const pct = total ? Math.round((completed / total) * 100) : 0;
+      const countEl = el.querySelector('[data-progress-count]');
+      const pctEl = el.querySelector('[data-progress-pct]');
+      const fillEl = el.querySelector('[data-progress-fill]');
+      if (countEl) countEl.textContent = `已掌握 ${completed} / ${total}`;
+      if (pctEl) pctEl.textContent = `${pct}%`;
+      if (fillEl) fillEl.style.width = `${pct}%`;
+    });
+
+    // Homepage "Continue last session" slot
+    const resumeSlot = document.getElementById('wb-resume-slot');
+    if (resumeSlot && prog.last && prog.last.path) {
+      resumeSlot.innerHTML = `
+        <a class="wb-resume" href="${toSiteUrl(prog.last.path)}">
+          <div>
+            <div class="wb-resume-meta">继续上次学习 · ${escapeHtml(prog.last.trackTitle)}</div>
+            <div class="wb-resume-title">${escapeHtml(prog.last.no)} · ${escapeHtml(prog.last.title)}</div>
+          </div>
+          <span class="wb-resume-go">继续阅读 →</span>
+        </a>
+      `;
+    }
+
+    syncSidebarDoneBadges();
+  }
+
+  // 8. Intercept relative .md links so they open cleanly inside reader.html
+  function interceptMarkdownLinks() {
+    const curDir = normalizePath(window.location.pathname).split('/').slice(0, -1).join('/');
+    document.querySelectorAll('a[href$=".md"]').forEach(a => {
+      if (a.hasAttribute('data-raw-md')) return;
+      const href = a.getAttribute('href') || '';
+      if (href.startsWith('http://') || href.startsWith('https://') || href.includes('reader.html')) return;
+      const targetDoc = resolveRelative(curDir, href);
+      a.setAttribute('href', toSiteUrl(`reader.html?doc=${encodeURIComponent(targetDoc)}`));
+    });
+  }
+
+  // 9. Smooth scroll for hash links
+  function bindSmoothAnchors() {
+    document.querySelectorAll('a[href^="#"]').forEach(a => {
+      a.addEventListener('click', (e) => {
+        const id = a.getAttribute('href');
+        if (!id || id === '#') return;
+        const target = document.querySelector(id);
+        if (target) {
+          e.preventDefault();
+          target.scrollIntoView({ behavior: 'smooth' });
+        }
+      });
+    });
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function init() {
+    enhanceTopbar();
+    enhanceReadingPage();
+    renderProgressWidgets();
+    interceptMarkdownLinks();
+    bindSmoothAnchors();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+  window.AIWorkbench = { openCommandPalette, applyTheme };
+})();
