@@ -15,4 +15,63 @@ def reciprocal_rank(ranked: list[str], relevant: set[str]) -> float:
 <h2>5. 评估矩阵与消融实验</h2><p>比较 baseline、hybrid、hybrid+rereank、query rewrite、parent-child 等方案时，每次只改变一组变量；固定数据快照、模型版本、随机性和评估集。报告按类别分桶的指标、置信区间、成本和延迟，而不是只报一个平均分。</p>
 <h2>6. Ragas 指标映射</h2><p>Ragas 文档列出 Context Precision、Context Recall、Response Relevancy、Faithfulness 等 RAG 指标，也包含工具调用与 Agent 任务指标。它是评估工具箱，不是免去你定义业务 gold set 的捷径。</p>
 <div class="source-links"><a href="https://docs.ragas.io/en/latest/concepts/metrics/available_metrics/">Ragas Available Metrics ↗</a><a href="https://github.com/confident-ai/deepeval">DeepEval ↗</a><a href="https://github.com/UKPLab/beir">BEIR Benchmark ↗</a></div>
-<h2>检查点</h2><div class="checkpoint"><p>Faithfulness 从 0.82 提到 0.91，但 Recall@10 从 0.90 降到 0.63。能否宣布 RAG 质量提升？</p><details><summary>参考答案</summary><p>不能仅凭单项指标判断。模型可能只对少量高置信证据谨慎回答，导致遗漏大量正确证据。要结合任务类别、答案覆盖率、拒答率、用户成功率、成本和延迟评估。</p></details></div><div class="lesson-footer"><a href="10-generation.html">← 10 · 生成与引用</a><a class="next" href="12-observability.html">下一章：12 · 可观测性 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+
+<h2>7. 交互实验：RAG 检索与排序指标实时计算器</h2>
+<div class="lab" id="eval-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · RETRIEVAL METRICS</span><b>Recall@5 / Precision@5 / MRR / nDCG@5 计算器</b></div>
+  <p style="margin-top:0;font-size:14px;">为 Top-5 召回结果分别标注相关度等级（0=不相关，1=部分相关，2=核心直接证据），观察位置变化如何剧烈影响 MRR 与 nDCG。</p>
+  <div class="lab-grid-inputs">
+    <label>全库真实相关文档总数（Gold Total）
+      <input id="ev-total" type="number" min="1" max="20" value="3">
+    </label>
+    <label>Rank #1 相关度
+      <select id="ev-r1"><option value="0">0 · 不相关</option><option value="1">1 · 部分相关</option><option value="2" selected>2 · 核心证据</option></select>
+    </label>
+    <label>Rank #2 相关度
+      <select id="ev-r2"><option value="0" selected>0 · 不相关</option><option value="1">1 · 部分相关</option><option value="2">2 · 核心证据</option></select>
+    </label>
+    <label>Rank #3 相关度
+      <select id="ev-r3"><option value="0">0 · 不相关</option><option value="1" selected>1 · 部分相关</option><option value="2">2 · 核心证据</option></select>
+    </label>
+    <label>Rank #4 相关度
+      <select id="ev-r4"><option value="0" selected>0 · 不相关</option><option value="1">1 · 部分相关</option><option value="2">2 · 核心证据</option></select>
+    </label>
+    <label>Rank #5 相关度
+      <select id="ev-r5"><option value="0">0 · 不相关</option><option value="1">1 · 部分相关</option><option value="2" selected>2 · 核心证据</option></select>
+    </label>
+  </div>
+  <div class="lab-metrics">
+    <div class="lab-metric"><small>Recall@5 / Precision@5</small><strong id="ev-rp">—</strong></div>
+    <div class="lab-metric"><small>MRR（首个命中倒数）</small><strong id="ev-mrr">—</strong></div>
+    <div class="lab-metric"><small>nDCG@5（分级排序质量）</small><strong id="ev-ndcg">—</strong></div>
+  </div>
+  <pre id="ev-out"></pre>
+</div>
+<h2>检查点</h2><div class="checkpoint"><p>Faithfulness 从 0.82 提到 0.91，但 Recall@10 从 0.90 降到 0.63。能否宣布 RAG 质量提升？</p><details><summary>参考答案</summary><p>不能仅凭单项指标判断。模型可能只对少量高置信证据谨慎回答，导致遗漏大量正确证据。要结合任务类别、答案覆盖率、拒答率、用户成功率、成本和延迟评估。</p></details></div><div class="lesson-footer"><a href="10-generation.html">← 10 · 生成与引用</a><a class="next" href="12-observability.html">下一章：12 · 可观测性 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function run() {
+    const totalGold = Math.max(1, parseInt($('ev-total').value, 10) || 3);
+    const rels = [1, 2, 3, 4, 5].map(i => parseInt($('ev-r' + i).value, 10) || 0);
+    const hits = rels.filter(r => r > 0).length;
+    const recall = Math.min(1, hits / totalGold);
+    const precision = hits / 5;
+    const firstIdx = rels.findIndex(r => r > 0);
+    const mrr = firstIdx >= 0 ? 1 / (firstIdx + 1) : 0;
+    const dcg = rels.reduce((sum, r, i) => sum + ((Math.pow(2, r) - 1) / Math.log2(i + 2)), 0);
+    const ideal = [...rels].sort((a, b) => b - a);
+    const idcg = ideal.reduce((sum, r, i) => sum + ((Math.pow(2, r) - 1) / Math.log2(i + 2)), 0);
+    const ndcg = idcg > 0 ? dcg / idcg : 0;
+
+    $('ev-rp').textContent = `${(recall * 100).toFixed(0)}% / ${(precision * 100).toFixed(0)}%`;
+    $('ev-mrr').textContent = mrr.toFixed(3);
+    $('ev-ndcg').textContent = ndcg.toFixed(3);
+    $('ev-out').textContent =
+      `Top-5 相关度序列：[${rels.join(', ')}] | 命中数：${hits} / 应找回 ${totalGold}\n` +
+      `DCG@5 = ${dcg.toFixed(3)}，理想排序 [${ideal.join(', ')}] 的 IDCG@5 = ${idcg.toFixed(3)} → nDCG@5 = ${ndcg.toFixed(3)}\n` +
+      `直觉：试着把核心证据（2）从第 5 位移到第 1 位，Recall@5 不变，但 nDCG@5 与 MRR 会大幅跃升——这就是 Reranker 的核心价值。`;
+  }
+  ['ev-total', 'ev-r1', 'ev-r2', 'ev-r3', 'ev-r4', 'ev-r5'].forEach(id => $(id).addEventListener('input', run));
+  run();
+})();
+</script></body></html>

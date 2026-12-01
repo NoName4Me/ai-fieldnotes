@@ -4,4 +4,74 @@
 <h2>2. 容量估算从实测开始</h2><p>记录原文总量、平均文件页数、解析扩张比例、chunk 数/文档、向量维度和数据类型、索引开销、每日变更量、查询 QPS、top-k、rerank 候选数、平均上下文 token 与缓存命中率。不要直接用脱离工作负载的“1 亿向量需要多少机器”做决策。</p>
 <h2>3. 成本控制杠杆</h2><ul><li>解析：按质量路由，原生文本优先，必要页面才用 OCR/VLM。</li><li>Embedding：批处理、增量更新、去重，避免重复向量化。</li><li>Retrieval：先过滤再检索，控制候选量，避免不必要的多路 query。</li><li>Rerank：只处理候选池，按 query 风险与复杂度自适应。</li><li>Generation：上下文去重压缩，模型分层路由，缓存安全地复用。</li><li>Storage：原文对象存储，向量量化，旧 generation 生命周期清理。</li></ul>
 <h2>4. 发布与灾备清单</h2><div class="stage-list"><div><section><b>Backup</b><p>业务 DB、对象存储、索引快照、配置与密钥按策略备份。</p></section></div><div><section><b>Restore drill</b><p>定期演练恢复时间、数据一致性和索引重建。</p></section></div><div><section><b>Migration</b><p>数据库 schema、parser、embedding 和 index generation 升级可回滚。</p></section></div><div><section><b>Security</b><p>Secrets、TLS、网络出口、RBAC、审计、补丁与镜像来源。</p></section></div></div>
-<h2>5. PoC 到生产的典型差距</h2><p>PoC 关注功能跑通；生产还要处理租户权限、索引滞后、突发任务、重试风暴、失败回放、模型降级、速率限制、容量隔离、备份恢复、许可证和安全更新。上线前用故障注入验证队列/搜索/模型部分不可用时的行为。</p><div class="lesson-footer"><a href="17-business.html">← 17 · 业务场景总览</a><a class="next" href="19-capstone.html">下一章：19 · 综合实战 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+<h2>5. PoC 到生产的典型差距</h2><p>PoC 关注功能跑通；生产还要处理租户权限、索引滞后、突发任务、重试风暴、失败回放、模型降级、速率限制、容量隔离、备份恢复、许可证和安全更新。上线前用故障注入验证队列/搜索/模型部分不可用时的行为。</p>
+<h2>6. 交互实验：RAG 生产容量与月度成本估算器</h2>
+<div class="lab" id="cap-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · RAG CAPACITY &amp; COST</span><b>向量内存、存储体积与月度 Token 成本一阶估算</b></div>
+  <div class="lab-grid-inputs">
+    <label>文档总量（份）
+      <input id="cp-docs" type="number" min="100" max="5000000" step="1000" value="50000">
+    </label>
+    <label>平均每份文档切出 Chunk 数
+      <input id="cp-cpd" type="number" min="1" max="500" value="30">
+    </label>
+    <label>向量维度 × 存储精度
+      <select id="cp-vec">
+        <option value="1536-4">1536 维 · FP32 (6 KB/向量)</option>
+        <option value="1024-4" selected>1024 维 · FP32 (4 KB/向量)</option>
+        <option value="1024-1">1024 维 · SQ8 量化 (1 KB/向量)</option>
+      </select>
+    </label>
+    <label>日均查询量（次/天）
+      <input id="cp-qpd" type="number" min="100" max="10000000" step="1000" value="20000">
+    </label>
+    <label>单次查询平均输入上下文（Tokens，含检索证据）
+      <input id="cp-in" type="number" min="500" max="32000" step="500" value="4000">
+    </label>
+    <label>语义/前缀缓存命中率（0%–80%）
+      <input id="cp-hit" type="number" min="0" max="80" step="5" value="25">
+    </label>
+  </div>
+  <div class="lab-metrics">
+    <div class="lab-metric"><small>总 Chunk / 向量规模</small><strong id="cp-chunks">—</strong></div>
+    <div class="lab-metric"><small>HNSW 预估常驻内存（含图开销 1.6×）</small><strong id="cp-ram">—</strong></div>
+    <div class="lab-metric"><small>月度有效输入 Token 量</small><strong id="cp-tok">—</strong></div>
+  </div>
+  <pre id="cp-out"></pre>
+</div>
+<div class="lesson-footer"><a href="17-business.html">← 17 · 业务场景总览</a><a class="next" href="19-capstone.html">下一章：19 · 综合实战 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function run() {
+    const docs = Math.max(1, parseInt($('cp-docs').value, 10) || 10000);
+    const cpd = Math.max(1, parseInt($('cp-cpd').value, 10) || 20);
+    const [dim, bpe] = $('cp-vec').value.split('-').map(Number);
+    const qpd = Math.max(1, parseInt($('cp-qpd').value, 10) || 1000);
+    const inTok = Math.max(100, parseInt($('cp-in').value, 10) || 4000);
+    const hit = Math.max(0, Math.min(80, parseFloat($('cp-hit').value) || 0)) / 100;
+
+    const chunks = docs * cpd;
+    const rawVecGB = (chunks * dim * bpe) / (1024 ** 3);
+    const hnswRamGB = rawVecGB * 1.6;
+    const peakQps = (qpd / 86400) * 5; // 5x diurnal peak factor
+    const monthlyInM = (qpd * 30 * inTok * (1 - hit)) / 1e6;
+
+    $('cp-chunks').textContent = chunks >= 1e6 ? (chunks / 1e6).toFixed(2) + 'M' : (chunks / 1e3).toFixed(0) + 'K';
+    $('cp-ram').textContent = hnswRamGB.toFixed(1) + ' GB';
+    $('cp-tok').textContent = monthlyInM.toFixed(1) + 'M tok/月';
+
+    const tier = hnswRamGB < 8
+      ? '轻量级：单机 PostgreSQL + pgvector 或单节点 Qdrant 即可游刃有余。'
+      : hnswRamGB < 64
+        ? '中型企业级：建议独立向量库（Qdrant / Milvus / ES）+ 标量量化 SQ8，配合双副本高可用。'
+        : '大规模集群：需分片 + 量化（SQ8/PQ）或 DiskANN（NVMe 磁盘索引）控制内存成本，并独立部署解析与 Embedding Worker 池。';
+    $('cp-out').textContent =
+      `原始向量体积：${rawVecGB.toFixed(2)} GB | HNSW 建议内存预留：${hnswRamGB.toFixed(1)} GB\n` +
+      `估算峰值 QPS（按 5× 峰谷比）：约 ${peakQps.toFixed(1)} req/s\n` +
+      `扣减 ${(hit * 100).toFixed(0)}% 缓存命中后，月度 LLM 输入流量：${monthlyInM.toFixed(1)}M Tokens（可乘以所选模型每百万 Token 单价即得月费）\n` +
+      `架构档位建议：${tier}`;
+  }
+  ['cp-docs', 'cp-cpd', 'cp-vec', 'cp-qpd', 'cp-in', 'cp-hit'].forEach(id => $(id).addEventListener('input', run));
+  run();
+})();
+</script></body></html>

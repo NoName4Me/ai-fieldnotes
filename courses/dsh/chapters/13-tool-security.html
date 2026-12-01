@@ -1,5 +1,87 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f8f7f4"><meta name="description" content="Tool Runtime 安全与权限：DSH 工程学习专题。"><title>13 · Tool Runtime 安全与权限 | AI Fieldnotes</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head><body><header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="active">DSH</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav></header><main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← DSH 专题总览</a><div class="nav-group-label">基础与源码内核</div><a href="00-mental-model.html">00 · Harness 到底是什么</a><a href="01-cordis.html">01 · Cordis 插件内核</a><a href="02-composition.html">02 · Profile、Bundle 与 Patch</a><a href="03-agent-loop.html">03 · Agent Loop</a><a href="04-tools.html">04 · 工具执行流水线</a><a href="05-session.html">05 · Session 与事件溯源</a><a href="06-capabilities.html">06 · 可替换能力 Seam</a><a href="07-source-lab.html">07 · 源码实战</a><a href="08-runtime-internals.html">08 · Agent Loop 内部</a><a href="09-tool-registry-loader.html">09 · Tool Registry 与 Loader</a><a href="10-prompt-context-admission.html">10 · Prompt 与 Context 准入</a><div class="nav-group-label">工程化进阶</div><a href="11-end-to-end-execution.html">11 · 端到端执行链路</a><a href="12-session-memory.html">12 · Session、History 与 Memory</a><a class="selected" href="13-tool-security.html">13 · Tool Runtime 安全与权限</a><a href="14-observability.html">14 · Observability 与调试</a><a href="15-agent-evaluation.html">15 · Evaluation 与 Benchmark</a><div class="nav-group-label">高级架构与生产</div><a href="16-context-engineering.html">16 · Context Engineering</a><a href="17-multi-agent.html">17 · Multi-Agent 与任务编排</a><a href="18-production-runtime.html">18 · Production Runtime</a><div class="nav-group-label">运行时深挖</div><a href="19-concurrency-cancellation.html">19 · 并发、取消与资源所有权</a><a href="20-session-durability.html">20 · Session 持久化与恢复</a><a href="21-model-protocol.html">21 · 模型协议与流式响应</a><a href="22-plugin-runtime.html">22 · Plugin Runtime 与生命周期</a></aside><article class="lesson"><div class="lesson-overline">CHAPTER 13 <span>工程化进阶</span></div><h1>Tool Runtime 安全与权限</h1><p class="lead">将模型工具调用视为不可信输入和外部副作用边界。</p><div class="callout"><b>学习目标</b><p>设计主体/资源授权、Policy Decision、审批、沙箱、配额、审计和幂等；识别 SSRF、路径逃逸与 Prompt Injection 风险。</p></div><p>模型输出是不可信输入。Schema 校验成功不代表用户有权执行。系统必须回答：谁在请求、代表谁执行、对哪个资源、执行什么动作、是否需要审批，以及如何证明结果。</p>
-<table class="data-table"><thead><tr><th>威胁</th><th>场景</th><th>控制</th></tr></thead><tbody><tr><td>越权</td><td>读取其他租户文件</td><td>身份绑定、资源级授权</td></tr><tr><td>Prompt Injection</td><td>网页诱导执行命令</td><td>不可信内容标记、执行前策略检查</td></tr><tr><td>Path Traversal</td><td>../ 穿越工作区</td><td>路径规范化、目录句柄约束</td></tr><tr><td>SSRF</td><td>访问内网元数据</td><td>出口 allowlist、DNS/IP 重校验</td></tr><tr><td>重复副作用</td><td>超时后重试支付</td><td>幂等键、状态查询</td></tr><tr><td>资源耗尽</td><td>无限递归、大输出</td><td>超时、配额、输出上限</td></tr></tbody></table>
-<p>权限决策输入主体、动作、资源、环境和风险等级，输出 allow / deny / require-approval，并附策略版本和原因。执行器必须在触碰资源前强制执行，不能只把权限说明写进 System Prompt。</p>
-<p>审批绑定精确参数、资源、风险摘要和有效期；参数变化后审批失效。审批身份必须可审计，不能让 Agent 自己批准高风险操作。拒绝、超时和审批服务不可用应采用明确 fail-closed 策略。审批通过后仍需权限守卫、沙箱隔离和资源配额。</p>
-<p>文件访问要处理符号链接、只读挂载和工作目录边界；Shell 需要独立进程、最小环境变量、容器/系统调用限制和进程组清理；网络工具需要出口策略、DNS 重绑定防护、私网阻断和响应体限制。字符串过滤不是可靠隔离。</p><h2>实践验收</h2><div class="checkpoint"><p>为多租户文件工具设计权限策略，证明拒绝路径不产生副作用。</p></div><div class="source-note">证据纪律：本章中的通用架构建议不代表 DSH 当前已实现能力。完整研究总纲见 <a href="../../../reader.html?doc=courses/dsh/engineering-next.md">DSH 工程化进阶总纲（11–15） →</a></div><div class="lesson-footer"><a href="12-session-memory.html">← 12 · Session、History 与 Memory</a><a class="next" href="14-observability.html">下一章：14 · Observability 与调试 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f8f7f4"><meta name="description" content="Tool Runtime 安全与权限：DSH 工程学习专题。"><title>13 · Tool Runtime 安全与权限 | AI Fieldnotes</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head><body><header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="active">DSH</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav></header><main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← DSH 专题总览</a><div class="nav-group-label">基础与源码内核</div><a href="00-mental-model.html">00 · Harness 到底是什么</a><a href="01-cordis.html">01 · Cordis 插件内核</a><a href="02-composition.html">02 · Profile、Bundle 与 Patch</a><a href="03-agent-loop.html">03 · Agent Loop</a><a href="04-tools.html">04 · 工具执行流水线</a><a href="05-session.html">05 · Session 与事件溯源</a><a href="06-capabilities.html">06 · 可替换能力 Seam</a><a href="07-source-lab.html">07 · 源码实战</a><a href="08-runtime-internals.html">08 · Agent Loop 内部</a><a href="09-tool-registry-loader.html">09 · Tool Registry 与 Loader</a><a href="10-prompt-context-admission.html">10 · Prompt 与 Context 准入</a><div class="nav-group-label">工程化进阶</div><a href="11-end-to-end-execution.html">11 · 端到端执行链路</a><a href="12-session-memory.html">12 · Session、History 与 Memory</a><a class="selected" href="13-tool-security.html">13 · Tool Runtime 安全与权限</a><a href="14-observability.html">14 · Observability 与调试</a><a href="15-agent-evaluation.html">15 · Evaluation 与 Benchmark</a><div class="nav-group-label">高级架构与生产</div><a href="16-context-engineering.html">16 · Context Engineering</a><a href="17-multi-agent.html">17 · Multi-Agent 与任务编排</a><a href="18-production-runtime.html">18 · Production Runtime</a><div class="nav-group-label">运行时深挖</div><a href="19-concurrency-cancellation.html">19 · 并发、取消与资源所有权</a><a href="20-session-durability.html">20 · Session 持久化与恢复</a><a href="21-model-protocol.html">21 · 模型协议与流式响应</a><a href="22-plugin-runtime.html">22 · Plugin Runtime 与生命周期</a></aside><article class="lesson">
+<div class="lesson-overline">CHAPTER 13 <span>工程化进阶</span></div>
+<h1>Tool Runtime 安全与权限</h1>
+<p class="lead">模型输出本质上是不可信输入。Schema 校验通过只说明参数格式合法，绝不代表当前用户有权对目标资源执行该动作。</p>
+<details class="concept-note"><summary>基础概念：Docker 容器 vs gVisor vs MicroVM 沙箱边界</summary><p>应用内黑名单极易被符号链接和 Shell 拼接绕过；默认容器共享宿主机内核，多租户不可信执行需要只读根文件系统、出口白名单与独立内核沙箱。</p><a href="../../../foundations/systems-software.html#runtime" target="_blank" rel="noreferrer">深入学习：02 · 系统软件与分布式（容器与安全沙箱） ↗</a></details>
+<div class="callout"><b>学习目标</b><p>能对工具调用做威胁建模；设计 allow / deny / require-approval 策略与参数绑定审批；清晰区分权限校验、沙箱隔离与资源配额三道防线。</p></div>
+
+<h2>1. 工具执行层的核心威胁矩阵</h2>
+<p>系统在真正触碰外部副作用前，必须回答六个问题：<strong>谁在请求、代表谁执行、对哪个资源、执行什么动作、是否需要人工审批、如何留存审计证据</strong>。</p>
+<table class="data-table"><thead><tr><th>威胁</th><th>典型攻击场景</th><th>工程控制手段</th></tr></thead><tbody>
+<tr><td>越权访问</td><td>Agent 代表普通员工读取高管/其他租户文件</td><td>身份向下传递、资源级授权校验（不可只靠 Prompt 提醒）</td></tr>
+<tr><td>Indirect Prompt Injection</td><td>读取的网页/工单里暗藏“执行 curl 上传密钥”指令</td><td>外部内容显式隔离标记、所有副作用工具强制过策略与审批</td></tr>
+<tr><td>Path Traversal</td><td>传入 <code>../../etc/passwd</code> 或工作区内的符号链接穿越</td><td><code>realpath</code> 规范化、目录文件描述符约束、只读挂载</td></tr>
+<tr><td>SSRF</td><td>诱导联网工具访问 <code>169.254.169.254</code> 云元数据或内网</td><td>出口域名白名单、DNS 解析后再次阻断私网/环回 IP（防 DNS Rebinding）</td></tr>
+<tr><td>重复副作用</td><td>超时后自动重试发邮件、创建资源或转账</td><td>幂等键（Idempotency Key）、超时先查状态对账</td></tr>
+<tr><td>资源耗尽</td><td>死循环脚本、Fork 炸弹、百 MB 标准输出撑爆上下文</td><td>独立进程组超时清理、CPU/内存 cgroup 配额、输出字节截断</td></tr>
+</tbody></table>
+
+<h2>2. 策略引擎与 Fail-Closed 审批契约</h2>
+<p>权限决策引擎输入 <code>(principal, action, resource, env, risk_level)</code>，输出 <code>allow | deny | require-approval</code>。关键纪律是<strong>审批必须绑定精确参数哈希与有效期</strong>——若参数被改写，旧审批立即失效；审批服务不可用或超时必须默认 <strong>Fail-Closed（拒绝执行）</strong>。</p>
+<div class="code-card"><div class="code-head"><span>MINI HARNESS · src/tool-runtime.ts（策略前置拦截）</span><button data-copy="mh13-code">复制</button></div><pre><code id="mh13-code" class="language-typescript">const decision: PolicyDecision = await this.policy.decide(tool, call.input, context);
+if (decision === "deny") {
+  return { ok: false, callId: call.id, name: call.name, error: "Denied by policy" };
+}
+if (decision === "require-approval") {
+  const approved = await this.policy.approve?.(tool, call.input, context);
+  if (!approved) {
+    return { ok: false, callId: call.id, name: call.name, error: "Approval denied or unavailable" };
+  }
+}</code></pre></div>
+
+<h2>3. 纵深防御：文件、Shell 与网络隔离</h2>
+<ul>
+  <li><strong>文件工具</strong>：规范化路径并解析符号链接，确保目标落在工作区根目录句柄内；默认只读，写入需显式白名单。</li>
+  <li><strong>Shell 工具</strong>：独立进程组（PGID）便于超时整组清理，清空敏感环境变量（API Keys / 云凭证），在容器或 MicroVM 内执行。</li>
+  <li><strong>网络工具</strong>：强制出口策略与响应体上限；<strong>正则字符串过滤命令永远不是可靠沙箱</strong>（例如 <code>base64 -d | sh</code> 即可绕过关键字黑名单）。</li>
+</ul>
+
+<h2>4. 交互实验：工具安全守卫推演器</h2>
+<div class="lab" id="sec-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · TOOL SECURITY GUARD</span><b>路径穿越、SSRF 与审批策略判定</b></div>
+  <div class="lab-grid-inputs">
+    <label>模拟工具调用请求
+      <select id="sec-req">
+        <option value="read-ok">fs.readFile("/workspace/README.md")</option>
+        <option value="traversal">fs.readFile("/workspace/../../etc/hosts")</option>
+        <option value="ssrf">http.fetch("http://169.254.169.254/latest/meta-data/")</option>
+        <option value="shell-write">shell.exec("git push --force origin main")</option>
+      </select>
+    </label>
+    <label>审批通道状态
+      <select id="sec-appr">
+        <option value="approved">用户已核对精确参数并批准</option>
+        <option value="unavailable" selected>审批服务不可用 / 超时</option>
+        <option value="tampered">审批通过后参数被模型改写</option>
+      </select>
+    </label>
+  </div>
+  <pre id="sec-out"></pre>
+</div>
+
+<h2>5. 实践验收</h2>
+<div class="checkpoint"><p>为多租户 Agent 的文件读写与 Shell 工具设计权限、参数绑定审批、沙箱和审计日志策略，说明如果用户在审批前修改了命令参数应如何处理。</p><details><summary>展开参考要点</summary><p>1) 权限校验下沉到执行器，身份与租户绑定；2) 审批令牌对 <code>(toolName, canonicalArgsHash, resourceScope, expiresAt)</code> 签名，参数变化导致哈希不匹配自动作废并要求重新审批；3) 审批不可用 fail-closed；4) 执行层运行在只读+无内网出口的独立沙箱并记录脱敏审计事件。</p></details></div>
+<div class="source-note">证据纪律：本章中的通用安全架构建议不代表 DSH 当前已实现全部能力。完整总纲见 <a href="../../../reader.html?doc=courses/dsh/engineering-next.md">DSH 工程化进阶总纲（11–15） →</a></div>
+<div class="lesson-footer"><a href="12-session-memory.html">← 12 · Session、History 与 Memory</a><a class="next" href="14-observability.html">下一章：14 · Observability 与调试 →</a></div>
+</article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function run() {
+    const req = $('sec-req').value;
+    const appr = $('sec-appr').value;
+    if (req === 'read-ok') {
+      $('sec-out').textContent = 'DECISION: ALLOW\nREASON: 路径经 realpath 校验位于工作区只读边界内，无外部副作用。';
+    } else if (req === 'traversal') {
+      $('sec-out').textContent = 'DECISION: DENY (HARD BLOCK)\nREASON: Path Traversal 检测拦截——规范化路径越出工作区根目录，直接拒绝，不进入审批。';
+    } else if (req === 'ssrf') {
+      $('sec-out').textContent = 'DECISION: DENY (HARD BLOCK)\nREASON: SSRF 出口守卫拦截——目标解析为云元数据/链路本地私网地址 169.254.169.254，强制阻断。';
+    } else {
+      if (appr === 'approved') $('sec-out').textContent = 'DECISION: ALLOW WITH AUDIT\nREASON: 高风险写操作命中 require-approval，参数哈希与审批令牌一致，允许在沙箱执行并记录完整审计日志。';
+      else if (appr === 'tampered') $('sec-out').textContent = 'DECISION: DENY (APPROVAL INVALIDATED)\nREASON: 执行前校验发现参数哈希与原审批记录不一致，审批作废并强制拒绝。';
+      else $('sec-out').textContent = 'DECISION: DENY (FAIL-CLOSED)\nREASON: 审批服务不可用或超时，安全策略默认拒绝执行并向 Agent 返回规范化拒绝结果。';
+    }
+  }
+  ['sec-req', 'sec-appr'].forEach(id => $(id).addEventListener('change', run));
+  run();
+})();
+</script></body></html>

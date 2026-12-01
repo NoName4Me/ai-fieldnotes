@@ -2,4 +2,55 @@
 <table class="data-table"><thead><tr><th>模式</th><th>控制权</th><th>优点</th><th>主要代价</th></tr></thead><tbody><tr><td>Supervisor</td><td>中央协调者分配任务</td><td>易统一策略和汇总</td><td>协调瓶颈、中心故障</td></tr><tr><td>Handoff</td><td>Agent 之间移交控制</td><td>交接自然、角色专注</td><td>状态连续性与循环移交</td></tr><tr><td>Planner / Executor</td><td>Planner 制定计划</td><td>计划与执行职责清晰</td><td>计划过期、执行反馈回流</td></tr><tr><td>Parallel Workers</td><td>并行拆分独立子任务</td><td>降低墙钟时间</td><td>竞争、重复工作、结果冲突</td></tr><tr><td>Shared Blackboard</td><td>多 Agent 读写共享状态</td><td>信息共享方便</td><td>一致性、权限和污染风险</td></tr></tbody></table>
 <h2>需要显式设计的协议</h2>
 <ul><li>Task contract：目标、输入、输出 schema、截止时间和成功条件。</li><li>Delegation context：只传递子任务所需的最小上下文。</li><li>Identity and permissions：子 Agent 权限不得因委派自动扩大。</li><li>Cancellation：父任务取消时如何停止子任务和回收资源。</li><li>Concurrency：幂等键、租约、并发上限和共享状态写入策略。</li><li>Result merge：来源、冲突检测、置信度与最终责任主体。</li><li>Budget propagation：Token、时间、工具调用和费用配额。</li></ul>
-<p><strong>实践题：</strong> 将“研究三种数据库并生成迁移建议”拆成三个并行子任务，设计任务协议、共享证据结构、失败重试和最终冲突消解。</p><h2>实践验收</h2><div class="checkpoint"><p>将研究任务拆成并行子任务，定义协议、失败重试与证据冲突消解。</p></div><div class="source-note">证据纪律：本章中的通用架构建议不代表 DSH 当前已实现能力。完整研究总纲见 <a href="../../../reader.html?doc=courses/dsh/architecture-and-practice.md">DSH 高级架构与框架横向比较（16–18） →</a></div><div class="lesson-footer"><a href="16-context-engineering.html">← 16 · Context Engineering</a><a class="next" href="18-production-runtime.html">下一章：18 · Production Runtime →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+<p><strong>实践题：</strong> 将“研究三种数据库并生成迁移建议”拆成三个并行子任务，设计任务协议、共享证据结构、失败重试和最终冲突消解。</p>
+<h2>委派协议模板与拓扑选型实验</h2>
+<div class="code-card"><div class="code-head"><span>DELEGATION TASK CONTRACT / JSON</span><button data-copy="ma-contract">复制</button></div><pre><code id="ma-contract" class="language-json">{
+  "task_id": "subtask-db-eval-pg",
+  "goal": "评估 PostgreSQL + pgvector 在 2000 万向量、1% ACL 选择度下的延迟与运维代价",
+  "context_slice": ["仅传递本次子任务所需的业务约束与基准指标，不转发全量父会话"],
+  "allowed_tools": ["web_search", "read_doc"],
+  "permission_scope": "read-only (绝不高于父 Agent 权限)",
+  "budget": { "max_steps": 8, "max_tokens": 24000, "timeout_ms": 90000 },
+  "output_schema": { "claims": "string[]", "evidence_urls": "string[]", "risks": "string[]" }
+}</code></pre></div>
+<div class="lab" id="ma-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · MULTI-AGENT TOPOLOGY</span><b>先问自己：真的需要 Multi-Agent 吗？</b></div>
+  <div class="lab-grid-inputs">
+    <label>任务特征
+      <select id="ma-task">
+        <option value="simple">单线程分析/改代码，共享同一上下文</option>
+        <option value="parallel" selected>3 个相互独立的调研子主题，需要缩短总耗时</option>
+        <option value="pipeline">明确的多阶段流水线（先规划 → 再并行执行 → 独立审查）</option>
+        <option value="roles">需要频繁按领域交接给不同工具权限的专员（客服/退款/工单）</option>
+      </select>
+    </label>
+    <label>是否共享可变状态（同一文件/同一数据库表）
+      <select id="ma-shared">
+        <option value="no" selected>否（各自独立只读或独立分支）</option>
+        <option value="yes">是（多 Agent 同时修改同一份状态）</option>
+      </select>
+    </label>
+  </div>
+  <pre id="ma-out"></pre>
+</div>
+<h2>实践验收</h2><div class="checkpoint"><p>将研究任务拆成并行子任务，定义协议、失败重试与证据冲突消解。</p></div><div class="source-note">证据纪律：本章中的通用架构建议不代表 DSH 当前已实现能力。完整研究总纲见 <a href="../../../reader.html?doc=courses/dsh/architecture-and-practice.md">DSH 高级架构与框架横向比较（16–18） →</a></div><div class="lesson-footer"><a href="16-context-engineering.html">← 16 · Context Engineering</a><a class="next" href="18-production-runtime.html">下一章：18 · Production Runtime →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function run() {
+    const task = $('ma-task').value;
+    const shared = $('ma-shared').value;
+    const recs = {
+      simple: '推荐：保持 Single Agent！不要为了“炫技”强拆 Multi-Agent——单 Agent + 清晰工具集延迟更低、上下文连贯、排障成本最低。',
+      parallel: '推荐：Supervisor + Parallel Workers。父 Agent 拆分只读子任务并发执行，每个 Worker 收到最小上下文与独立预算，最后由父 Agent 做冲突消解与汇总。',
+      pipeline: '推荐：Planner / Executor / Verifier 分离拓扑。关键是给每个阶段定义强结构化输出 Schema 与失败回退条件，避免计划过期。',
+      roles: '推荐：Handoff（显式控制权移交）。严格限制最大移交跳数（防止 A↔B 死循环），并在移交时传递脱敏状态摘要与最小权限集。'
+    };
+    const conflict = shared === 'yes'
+      ? '\n\n⚠️ 并发写入警告：检测到共享可变状态！必须引入隔离工作区（如独立 Git worktree）、租约锁或单写者聚合节点，否则并发 Agent 会相互覆盖修改。'
+      : '\n\n✓ 状态隔离良好：各子任务无写冲突，注意传递父级 AbortSignal 以便取消时统一回收子任务。';
+    $('ma-out').textContent = recs[task] + conflict;
+  }
+  ['ma-task', 'ma-shared'].forEach(id => $(id).addEventListener('change', run));
+  run();
+})();
+</script></body></html>

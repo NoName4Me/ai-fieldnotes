@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f8f7f4"><title>16 · Context Engineering | AI Fieldnotes</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head><body><header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="active">DSH</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav></header><main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← DSH 专题总览</a><div class="nav-group-label">基础与源码内核</div><a href="00-mental-model.html">00 · Harness 到底是什么</a><a href="01-cordis.html">01 · Cordis 插件内核</a><a href="02-composition.html">02 · Profile、Bundle 与 Patch</a><a href="03-agent-loop.html">03 · Agent Loop</a><a href="04-tools.html">04 · 工具执行流水线</a><a href="05-session.html">05 · Session 与事件溯源</a><a href="06-capabilities.html">06 · 可替换能力 Seam</a><a href="07-source-lab.html">07 · 源码实战</a><a href="08-runtime-internals.html">08 · Agent Loop 内部</a><a href="09-tool-registry-loader.html">09 · Tool Registry 与 Loader</a><a href="10-prompt-context-admission.html">10 · Prompt 与 Context 准入</a><div class="nav-group-label">工程化进阶</div><a href="11-end-to-end-execution.html">11 · 端到端执行链路</a><a href="12-session-memory.html">12 · Session、History 与 Memory</a><a href="13-tool-security.html">13 · Tool Runtime 安全与权限</a><a href="14-observability.html">14 · Observability 与调试</a><a href="15-agent-evaluation.html">15 · Evaluation 与 Benchmark</a><div class="nav-group-label">高级架构与生产</div><a class="selected" href="16-context-engineering.html">16 · Context Engineering</a><a href="17-multi-agent.html">17 · Multi-Agent 与任务编排</a><a href="18-production-runtime.html">18 · Production Runtime</a><div class="nav-group-label">运行时深挖</div><a href="19-concurrency-cancellation.html">19 · 并发、取消与资源所有权</a><a href="20-session-durability.html">20 · Session 持久化与恢复</a><a href="21-model-protocol.html">21 · 模型协议与流式响应</a><a href="22-plugin-runtime.html">22 · Plugin Runtime 与生命周期</a></aside><article class="lesson"><div class="lesson-overline">CHAPTER 16 <span>高级架构与生产</span></div><h1>Context Engineering</h1><p class="lead">系统性管理模型可见信息：来源、优先级、预算、检索、压缩、缓存与污染防护。</p><div class="callout"><b>学习目标</b><p>区分 System Instructions、History、Runtime Context、Retrieved Knowledge、Tool Schemas、Working Memory 与 Long-term Memory；设计 Token Budget 与压缩策略。</p></div><h2>Context 不只是 Prompt</h2>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f8f7f4"><title>16 · Context Engineering | AI Fieldnotes</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head><body><header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="active">DSH</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav></header><main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← DSH 专题总览</a><div class="nav-group-label">基础与源码内核</div><a href="00-mental-model.html">00 · Harness 到底是什么</a><a href="01-cordis.html">01 · Cordis 插件内核</a><a href="02-composition.html">02 · Profile、Bundle 与 Patch</a><a href="03-agent-loop.html">03 · Agent Loop</a><a href="04-tools.html">04 · 工具执行流水线</a><a href="05-session.html">05 · Session 与事件溯源</a><a href="06-capabilities.html">06 · 可替换能力 Seam</a><a href="07-source-lab.html">07 · 源码实战</a><a href="08-runtime-internals.html">08 · Agent Loop 内部</a><a href="09-tool-registry-loader.html">09 · Tool Registry 与 Loader</a><a href="10-prompt-context-admission.html">10 · Prompt 与 Context 准入</a><div class="nav-group-label">工程化进阶</div><a href="11-end-to-end-execution.html">11 · 端到端执行链路</a><a href="12-session-memory.html">12 · Session、History 与 Memory</a><a href="13-tool-security.html">13 · Tool Runtime 安全与权限</a><a href="14-observability.html">14 · Observability 与调试</a><a href="15-agent-evaluation.html">15 · Evaluation 与 Benchmark</a><div class="nav-group-label">高级架构与生产</div><a class="selected" href="16-context-engineering.html">16 · Context Engineering</a><a href="17-multi-agent.html">17 · Multi-Agent 与任务编排</a><a href="18-production-runtime.html">18 · Production Runtime</a><div class="nav-group-label">运行时深挖</div><a href="19-concurrency-cancellation.html">19 · 并发、取消与资源所有权</a><a href="20-session-durability.html">20 · Session 持久化与恢复</a><a href="21-model-protocol.html">21 · 模型协议与流式响应</a><a href="22-plugin-runtime.html">22 · Plugin Runtime 与生命周期</a></aside><article class="lesson"><div class="lesson-overline">CHAPTER 16 <span>高级架构与生产</span></div><h1>Context Engineering</h1><p class="lead">系统性管理模型可见信息：来源、优先级、预算、检索、压缩、缓存与污染防护。</p><div class="callout"><b>学习目标</b><p>区分 System Instructions、History、Runtime Context、Retrieved Knowledge、Tool Schemas、Working Memory 与 Long-term Memory；设计 Token Budget 与压缩策略。</p></div><details class="concept-note"><summary>基础概念：Token 窗口、KV Cache 与 Prefix Caching</summary><p>动态内容若插在 System Prompt 头部会直接击穿 Prefix Cache，导致重复 Prefill 成本飙升；合理的上下文布局应做到“静态前缀靠前、动态窗口靠后”。</p><a href="../../../foundations/llm-and-inference.html#kv" target="_blank" rel="noreferrer">深入学习：04 · 大模型与推理系统（KV Cache 与前缀缓存） ↗</a></details><h2>Context 不只是 Prompt</h2>
 <p>需要区分 System Instructions、Conversation History、Runtime Context、Retrieved Knowledge、Tool Schemas、Working Memory 与 Long-term Memory。它们的来源、更新频率、信任等级、可压缩性和生命周期不同。</p>
 <h2>Token Budget 分配</h2>
 <p>设计预算时，先预留系统约束与工具 schema，再为当前任务输入、必要历史、检索结果和输出空间分配额度。预算策略需要记录被裁剪内容及原因，避免静默丢失关键约束。</p>
@@ -6,4 +6,72 @@
 <p>检索应关注相关性、时效性、来源可信度和覆盖度，而不是只按向量相似度排序。压缩摘要应保留实体、约束、决策、未完成事项和来源范围；对高风险事实保留原始证据引用。KV Cache 复用依赖前缀稳定性，动态内容放置位置会影响缓存命中。</p>
 <h2>Context Injection 防护</h2>
 <p>将外部网页、文件、工具输出和检索片段标注为不可信数据；不允许这些内容改变系统策略。工具输出需要大小限制、结构化边界和必要的引用来源。评估上下文污染时应覆盖间接 Prompt Injection。</p>
-<p><strong>实践题：</strong> 给一个 32k context 的任务分配预算，设计历史裁剪、RAG 召回、摘要保留和输出预留，并解释不同优先级发生冲突时的策略。</p><h2>实践验收</h2><div class="checkpoint"><p>给 32k context 设计预算，解释历史裁剪、RAG 召回、摘要保留和输出预留。</p></div><div class="source-note">证据纪律：本章中的通用架构建议不代表 DSH 当前已实现能力。完整研究总纲见 <a href="../../../reader.html?doc=courses/dsh/architecture-and-practice.md">DSH 高级架构与框架横向比较（16–18） →</a></div><div class="lesson-footer"><a href="15-agent-evaluation.html">← 15 · Evaluation 与 Benchmark</a><a class="next" href="17-multi-agent.html">下一章：17 · Multi-Agent 与任务编排 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+<p><strong>实践题：</strong> 给一个 32k context 的任务分配预算，设计历史裁剪、RAG 召回、摘要保留和输出预留，并解释不同优先级发生冲突时的策略。</p>
+<h2>对照实现与交互实验：Token Budget 分配与裁剪模拟器</h2>
+<p>对照 <code>courses/dsh/labs/mini-harness/src/context-budget.ts</code> 的 <code>allocateContext()</code> 逻辑（<code>required</code> 优先、按 <code>priority</code> 降序装入，同时保留原展示顺序并记录 <code>omitted</code> 清单）：</p>
+<div class="lab" id="ctx-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · CONTEXT BUDGET ALLOCATOR</span><b>上下文窗口预算与裁剪模拟器</b></div>
+  <div class="lab-grid-inputs">
+    <label>模型上下文窗口大小（Tokens）
+      <select id="cb-win">
+        <option value="8192">8K (8,192)</option>
+        <option value="16384">16K (16,384)</option>
+        <option value="32768" selected>32K (32,768)</option>
+      </select>
+    </label>
+    <label>预留输出空间 Output Reserve
+      <input id="cb-out" type="number" min="512" max="8192" step="512" value="4096">
+    </label>
+    <label>历史对话体积（Tokens）
+      <input id="cb-hist" type="number" min="0" max="24000" step="1000" value="12000">
+    </label>
+    <label>RAG 召回证据体积（Tokens）
+      <input id="cb-rag" type="number" min="0" max="20000" step="1000" value="9000">
+    </label>
+    <label>超长工具原始输出体积（Tokens）
+      <input id="cb-tool" type="number" min="0" max="20000" step="1000" value="8000">
+    </label>
+  </div>
+  <div class="lab-metrics">
+    <div class="lab-metric"><small>可用输入预算</small><strong id="cb-avail">—</strong></div>
+    <div class="lab-metric"><small>实际准入 Tokens</small><strong id="cb-used">—</strong></div>
+    <div class="lab-metric"><small>被裁剪/需压缩项</small><strong id="cb-omit">—</strong></div>
+  </div>
+  <pre id="cb-log"></pre>
+</div>
+<h2>实践验收</h2><div class="checkpoint"><p>给 32k context 设计预算，解释历史裁剪、RAG 召回、摘要保留和输出预留。</p></div><div class="source-note">证据纪律：本章中的通用架构建议不代表 DSH 当前已实现能力。完整研究总纲见 <a href="../../../reader.html?doc=courses/dsh/architecture-and-practice.md">DSH 高级架构与框架横向比较（16–18） →</a></div><div class="lesson-footer"><a href="15-agent-evaluation.html">← 15 · Evaluation 与 Benchmark</a><a class="next" href="17-multi-agent.html">下一章：17 · Multi-Agent 与任务编排 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function run() {
+    const win = parseInt($('cb-win').value, 10);
+    const reserve = Math.max(512, parseInt($('cb-out').value, 10) || 4096);
+    const avail = Math.max(0, win - reserve);
+    const sections = [
+      { id: 'System Prompt + 安全约束', tokens: 1800, priority: 100, required: true },
+      { id: 'Tool Schemas（活跃工具集）', tokens: 2400, priority: 95, required: true },
+      { id: '当前用户输入与任务指令', tokens: 600, priority: 90, required: true },
+      { id: 'RAG 召回高相关证据', tokens: Math.max(0, parseInt($('cb-rag').value, 10) || 0), priority: 75, required: false },
+      { id: '近期多轮对话历史', tokens: Math.max(0, parseInt($('cb-hist').value, 10) || 0), priority: 60, required: false },
+      { id: '工具大段原始输出（未摘要）', tokens: Math.max(0, parseInt($('cb-tool').value, 10) || 0), priority: 40, required: false }
+    ];
+    const ranked = sections.map((s, i) => ({ s, i })).sort((a, b) => Number(b.s.required) - Number(a.s.required) || b.s.priority - a.s.priority || a.i - b.i);
+    let used = 0;
+    const included = [], omitted = [];
+    for (const { s } of ranked) {
+      if (used + s.tokens <= avail) { used += s.tokens; included.push(s); }
+      else omitted.push(s);
+    }
+    $('cb-avail').textContent = avail.toLocaleString() + ' tok';
+    $('cb-used').textContent = `${used.toLocaleString()} (${avail ? Math.round((used / avail) * 100) : 0}%)`;
+    $('cb-omit').textContent = omitted.length ? omitted.length + ' 项被淘汰' : '0 项（全部容纳）';
+    $('cb-log').textContent =
+      '[已准入段]\n' + included.map(s => `  ✓ ${s.id}: ${s.tokens} tok (P${s.priority}${s.required ? ', REQUIRED' : ''})`).join('\n') +
+      '\n\n[超出预算 — 触发裁剪/压缩告警]\n' +
+      (omitted.length
+        ? omitted.map(s => `  ✗ ${s.id}: ${s.tokens} tok → 建议先做工具输出截断/摘要或历史 Compaction，严禁静默丢弃系统约束。`).join('\n')
+        : '  无裁剪，预算充足。');
+  }
+  ['cb-win', 'cb-out', 'cb-hist', 'cb-rag', 'cb-tool'].forEach(id => $(id).addEventListener('input', run));
+  run();
+})();
+</script></body></html>

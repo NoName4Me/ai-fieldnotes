@@ -10,4 +10,66 @@
 <h2>3. Rerank 解决什么问题？</h2><p>第一阶段检索要高召回、低成本；第二阶段 Cross-Encoder/Reranker 对 query-document pair 深度打分，改善候选排序。Rerank 无法召回第一阶段完全没找到的证据，所以同时看 Recall@K 与 nDCG/MRR。</p>
 <h2>4. 常见策略及适用情景</h2><table class="metric-table"><tr><th>策略</th><th>作用</th><th>代价/风险</th></tr><tr><td>Multi-query</td><td>生成多种表达，扩展召回覆盖。</td><td>查询数、成本、噪声上升。</td></tr><tr><td>HyDE</td><td>先生成假设性答案/文档再检索。</td><td>幻觉文本可能偏移检索方向。</td></tr><tr><td>MMR</td><td>平衡相关性和结果多样性。</td><td>可能牺牲 top relevance。</td></tr><tr><td>Parent-child</td><td>小块匹配，大块补语境。</td><td>上下文变大和证据去重。</td></tr><tr><td>Query decomposition</td><td>复杂问题拆成可检索子问题。</td><td>子问题遗漏、答案合成复杂。</td></tr><tr><td>Iterative retrieval</td><td>根据当前证据再发起检索。</td><td>延迟、循环控制、成本和终止条件。</td></tr></table>
 <h2>5. 推荐的逐层调优顺序</h2><div class="stage-list"><div><section><b>先做过滤与正确的数据边界</b><p>确保租户、权限、时间、版本筛选无误。</p></section></div><div><section><b>测 baseline Recall@K</b><p>确认 evidence 是否进入候选集合。</p></section></div><div><section><b>增加 Hybrid Search</b><p>观察 exact entity 与语义 query 的分层收益。</p></section></div><div><section><b>再做 Rerank 和上下文组装</b><p>观察排序、上下文 precision 与 token 成本。</p></section></div><div><section><b>最后尝试 Agentic / iterative</b><p>只为明确存在多跳或多轮检索需求的 query 增加复杂度。</p></section></div></div>
-<h2>检查点</h2><div class="checkpoint"><p>正确答案没有出现在 top-50 候选里，提高 reranker 模型大小能解决吗？</p><details><summary>参考答案</summary><p>不能直接解决。Reranker 只重排候选。需要检查 query 改写、切分、索引覆盖、稀疏召回、过滤条件和召回参数。</p></details></div><div class="lesson-footer"><a href="07-vector-db.html">← 07 · 向量数据库</a><a class="next" href="09-graph-rag.html">下一章：09 · GraphRAG →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+
+<h2>6. 交互实验：Hybrid Search 与 RRF 融合排序模拟器</h2>
+<div class="lab" id="rrf-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · RRF FUSION</span><b>BM25 稀疏检索 + Dense 向量检索融合计算</b></div>
+  <p style="margin-top:0;font-size:14px;">切换查询类型和 RRF 平滑常数 <code>k</code>（默认 60），观察双路排名如何通过 <code>w_bm25/(k+r1) + w_dense/(k+r2)</code> 重新排序。</p>
+  <div class="lab-grid-inputs">
+    <label>测试查询场景
+      <select id="rrf-case">
+        <option value="code" selected>精确报错码查询：“部署时报错 ERR_4092 怎么排查？”</option>
+        <option value="policy">口语语义查询：“出差住酒店超标了能不能报销？”</option>
+      </select>
+    </label>
+    <label>RRF 平滑常数 k（越小越偏向各自第 1 名）
+      <input id="rrf-k" type="number" min="1" max="120" value="60">
+    </label>
+    <label>BM25 权重（0.0–2.0）
+      <input id="rrf-wb" type="number" min="0" max="2" step="0.1" value="1.0">
+    </label>
+    <label>Dense 向量权重（0.0–2.0）
+      <input id="rrf-wd" type="number" min="0" max="2" step="0.1" value="1.0">
+    </label>
+  </div>
+  <pre id="rrf-out"></pre>
+</div>
+<h2>检查点</h2><div class="checkpoint"><p>正确答案没有出现在 top-50 候选里，提高 reranker 模型大小能解决吗？</p><details><summary>参考答案</summary><p>不能直接解决。Reranker 只重排候选。需要检查 query 改写、切分、索引覆盖、稀疏召回、过滤条件和召回参数。</p></details></div><div class="lesson-footer"><a href="07-vector-db.html">← 07 · 向量数据库</a><a class="next" href="09-graph-rag.html">下一章：09 · GraphRAG →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+(() => {
+  const CASES = {
+    code: {
+      bm25: ['D1: ERR_4092 显存碎片排障手册 (精确命中)', 'D3: 历史 Issue #4092 讨论帖', 'D2: vLLM OOM 通用排查指南', 'D4: 部署架构总览'],
+      dense: ['D2: vLLM OOM 通用排查指南', 'D1: ERR_4092 显存碎片排障手册 (精确命中)', 'D4: 部署架构总览', 'D5: CUDA 升级公告']
+    },
+    policy: {
+      bm25: ['P4: 酒店协议名单', 'P2: 报销发票抬头说明', 'P1: 差旅住宿上限与旺季 30% 上浮审批条款 (最佳证据)', 'P3: 员工出差补贴表'],
+      dense: ['P1: 差旅住宿上限与旺季 30% 上浮审批条款 (最佳证据)', 'P3: 员工出差补贴表', 'P2: 报销发票抬头说明', 'P5: 财务年度审计制度']
+    }
+  };
+  const $ = id => document.getElementById(id);
+  function run() {
+    const c = CASES[$('rrf-case').value];
+    const k = Math.max(1, parseInt($('rrf-k').value, 10) || 60);
+    const wb = Math.max(0, parseFloat($('rrf-wb').value) || 0);
+    const wd = Math.max(0, parseFloat($('rrf-wd').value) || 0);
+    const map = {};
+    c.bm25.forEach((doc, i) => {
+      map[doc] = map[doc] || { r1: null, r2: null, score: 0 };
+      map[doc].r1 = i + 1;
+      map[doc].score += wb / (k + i + 1);
+    });
+    c.dense.forEach((doc, i) => {
+      map[doc] = map[doc] || { r1: null, r2: null, score: 0 };
+      map[doc].r2 = i + 1;
+      map[doc].score += wd / (k + i + 1);
+    });
+    const ranked = Object.entries(map).sort((a, b) => b[1].score - a[1].score);
+    const lines = ranked.map(([doc, v], idx) =>
+      `#${idx + 1} [${v.score.toFixed(5)}] (BM25=${v.r1 ?? '-'}, Dense=${v.r2 ?? '-'})  ${doc}`
+    );
+    $('rrf-out').textContent = `RRF 融合结果（k=${k}, w_bm25=${wb.toFixed(1)}, w_dense=${wd.toFixed(1)}）：\n` + lines.join('\n');
+  }
+  ['rrf-case', 'rrf-k', 'rrf-wb', 'rrf-wd'].forEach(id => $(id).addEventListener('input', run));
+  run();
+})();
+</script></body></html>

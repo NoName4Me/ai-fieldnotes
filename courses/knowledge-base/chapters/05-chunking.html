@@ -17,4 +17,93 @@
 <h2>3. 上下文补全与父子块</h2><p>一个句子“该标准适用于上述情形”脱离标题和前文后可能无法理解。可以把标题路径、文档摘要或局部背景作为 contextual prefix；也可以只对小 child chunk 建索引，命中后返回 parent section。前缀也会消耗 token，并可能使相似主题的块过度接近。</p>
 <h2>4. 去重和规范化</h2><p>处理重复页眉、页脚、导航、模板声明、重复上传和近重复版本。精确去重可用哈希；近重复可用 SimHash/MinHash 等方法。但不要把相似内容误合并：不同版本、不同租户、不同有效日期的制度可能必须保留。</p>
 <h2>5. 切分实验</h2><div class="decision-grid"><div><b>方案 A：每 500 tokens 切一次</b><p>平均长度稳定，但条款边界可能被切断。</p></div><div><b>方案 B：按标题/条款树切分</b><p>更易完整返回条款，但超长条款需要再递归拆分。</p></div></div><div class="inline-note">对制度文档通常以结构切分为主，超长节点递归拆分，同时保留条款 ID、父级标题与页码。必须用评估集验证。</div>
-<h2>检查点</h2><div class="checkpoint"><p>为什么重叠 20% 不一定优于重叠 0%？</p><details><summary>参考答案</summary><p>重叠提高边界信息保留，但增加索引体积、重复召回与上下文冗余，可能降低有效证据密度。选择取决于切分边界、检索策略和上下文预算。</p></details></div><div class="lesson-footer"><a href="04-parsing.html">← 04 · 文档解析</a><a class="next" href="06-embedding-index.html">下一章：06 · Embedding 与索引 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+
+<h2>6. 交互实验：切分策略与 Overlap 实时预览</h2>
+<div class="lab" id="chunk-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · CHUNKING PREVIEW</span><b>切分粒度、边界断裂与重叠率对比</b></div>
+  <p style="margin-top:0;font-size:14px;">观察同一份制度片段在“固定长度切分”与“按标题结构切分”下的证据完整度、切块数量与重叠开销。</p>
+  <div class="lab-grid-inputs">
+    <label>切分策略
+      <select id="ck-mode">
+        <option value="fixed">Fixed-size + Overlap（固定字符滑窗）</option>
+        <option value="heading" selected>Heading-aware（按标题/条款边界 + 超长递归）</option>
+        <option value="parent">Parent-Child（小块检索 + 父段落返回）</option>
+      </select>
+    </label>
+    <label>目标块长度（字符数，40–180）
+      <input id="ck-size" type="number" min="40" max="180" step="10" value="80">
+    </label>
+    <label>重叠比例 Overlap（0% / 15% / 30%）
+      <select id="ck-overlap">
+        <option value="0">0%（无重叠）</option>
+        <option value="0.15" selected>15%（轻度重叠）</option>
+        <option value="0.30">30%（高重叠）</option>
+      </select>
+    </label>
+  </div>
+  <div class="lab-metrics">
+    <div class="lab-metric"><small>切出 Chunk 数量</small><strong id="ck-count">—</strong></div>
+    <div class="lab-metric"><small>索引总字符（含重叠）</small><strong id="ck-chars">—</strong></div>
+    <div class="lab-metric"><small>标题/例外条款完整度</small><strong id="ck-health">—</strong></div>
+  </div>
+  <pre id="ck-out"></pre>
+</div>
+<h2>检查点</h2><div class="checkpoint"><p>为什么重叠 20% 不一定优于重叠 0%？</p><details><summary>参考答案</summary><p>重叠提高边界信息保留，但增加索引体积、重复召回与上下文冗余，可能降低有效证据密度。选择取决于切分边界、检索策略和上下文预算。</p></details></div><div class="lesson-footer"><a href="04-parsing.html">← 04 · 文档解析</a><a class="next" href="06-embedding-index.html">下一章：06 · Embedding 与索引 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+(() => {
+  const SAMPLE = [
+    '# 差旅住宿标准',
+    '一线城市（北上广深）普通员工住宿上限为 650 元/晚，需提供增值税专用发票并在 15 个工作日内提交报销。',
+    '## 例外与审批条款',
+    '上述标准在重大展会或旺季溢价期间可上浮 30%，但必须事前经部门总监在 OA 系统审批通过，事后补单默认驳回。',
+    '## 交通补助说明',
+    '往返机场优先乘坐轨道交通；夜间 23:00 后抵达可实报网约车费用，凭行程单与发票核销。'
+  ];
+  const FULL = SAMPLE.join('\n');
+  const $ = id => document.getElementById(id);
+  function run() {
+    const mode = $('ck-mode').value;
+    const size = Math.max(40, Math.min(180, parseInt($('ck-size').value, 10) || 80));
+    const ovRatio = parseFloat($('ck-overlap').value) || 0;
+    const chunks = [];
+    if (mode === 'fixed') {
+      const step = Math.max(15, Math.round(size * (1 - ovRatio)));
+      for (let i = 0; i < FULL.length; i += step) {
+        chunks.push({ meta: `offset ${i}..${Math.min(FULL.length, i + size)}`, text: FULL.slice(i, i + size) });
+        if (i + size >= FULL.length) break;
+      }
+    } else if (mode === 'heading') {
+      let curHead = '文档根';
+      for (const line of SAMPLE) {
+        if (line.startsWith('#')) { curHead = line.replace(/^#+\s*/, ''); continue; }
+        const body = `[${curHead}] ${line}`;
+        if (body.length <= size) chunks.push({ meta: `heading=${curHead}`, text: body });
+        else {
+          const step = Math.max(20, Math.round(size * (1 - ovRatio)));
+          for (let i = 0; i < body.length; i += step) {
+            chunks.push({ meta: `heading=${curHead} (递归分片)`, text: body.slice(i, i + size) });
+            if (i + size >= body.length) break;
+          }
+        }
+      }
+    } else {
+      let curHead = '文档根';
+      for (const line of SAMPLE) {
+        if (line.startsWith('#')) { curHead = line.replace(/^#+\s*/, ''); continue; }
+        const parts = line.split('；');
+        parts.forEach((p, idx) => chunks.push({
+          meta: `child#${idx + 1} -> parent[${curHead}]`,
+          text: `索引小块: ${p} || 命中回传父段: [${curHead}] ${line}`
+        }));
+      }
+    }
+    const totalChars = chunks.reduce((s, c) => s + c.text.length, 0);
+    const brokenRef = chunks.some(c => c.text.includes('上述标准') && !c.text.includes('差旅住宿') && !c.text.includes('例外与审批'));
+    $('ck-count').textContent = chunks.length + ' 块';
+    $('ck-chars').textContent = totalChars + ' 字符 (' + Math.round((totalChars / FULL.length) * 100) + '%)';
+    $('ck-health').textContent = mode === 'fixed' && brokenRef ? '风险：指代与标题断裂' : '良好：保留标题语境';
+    $('ck-out').textContent = chunks.map((c, i) => `[Chunk ${i + 1} | ${c.meta}]\n${c.text}`).join('\n\n');
+  }
+  ['ck-mode', 'ck-size', 'ck-overlap'].forEach(id => $(id).addEventListener('input', run));
+  run();
+})();
+</script></body></html>

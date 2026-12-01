@@ -4,5 +4,27 @@
 <h2>3. 不要把 SQL 问题硬塞进图</h2><p>订单、余额、库存等结构化事实，优先使用权威数据库和业务 API；图适用于关系密集、连接模式多变的知识。复杂系统经常需要 SQL + keyword + vector + graph 的查询路由。</p>
 <h2>4. 实体解析与关系置信</h2><p>“苹果”可能是公司或水果；“小李”可能是多个员工。应利用上下文、实体类型、来源和唯一标识消歧。抽取结果先成为候选事实，再经过规则、交叉来源或人工审核决定是否发布。</p>
 <h2>5. GraphRAG 的成本模型</h2><div class="decision-grid"><div><b>离线成本</b><p>实体抽取、关系抽取、实体对齐、社区发现、摘要生成和增量维护。</p></div><div><b>在线成本</b><p>图查询、路径扩展、权限过滤、证据回溯与上下文控制。</p></div></div>
+
+<h2>6. 带血缘与时效约束的图抽取 Schema</h2>
+<p>没有来源定位、有效时间与置信度的三元组一旦进图，后续几乎无法纠错或下架。推荐将抽取结果结构化为带血缘的候选断言（Assertion）：</p>
+<div class="code-card"><div class="code-head"><span>ENTITY &amp; RELATION ASSERTION SCHEMA / JSON</span><button data-copy="gr09-code">复制</button></div><pre><code id="gr09-code" class="language-json">{
+  "subject": { "id": "ent:svc-billing", "type": "Service", "name": "BillingService" },
+  "predicate": "DEPENDS_ON",
+  "object": { "id": "ent:db-ledger", "type": "Database", "name": "LedgerPG" },
+  "provenance": { "doc_id": "arch-2026-v3", "chunk_id": "chunk-14", "quote": "BillingService 强依赖 LedgerPG 主库" },
+  "valid_from": "2026-03-01",
+  "valid_to": null,
+  "confidence": 0.92,
+  "tenant_id": "tenant-core",
+  "acl_groups": ["eng-backend"]
+}</code></pre></div>
+
+<h2>7. 什么时候不该用 GraphRAG？（工程止损清单）</h2>
+<table class="metric-table"><thead><tr><th>场景判断</th><th>推荐做法</th><th>原因</th></tr></thead><tbody>
+<tr><td>80% 是“查某条制度 / 找某段操作步骤”</td><td><strong>不要上 GraphRAG</strong>，用 Hybrid + Rerank</td><td>GraphRAG 离线抽取与社区摘要消耗 5×–20× LLM Token，增量更新极重，但对单文档定位增益微弱</td></tr>
+<tr><td>跨数百份文档做“全局主题综述 / 风险汇总”</td><td><strong>Global Community Summary</strong></td><td>传统 Top-10 向量召回视野太窄，层次化社区摘要能聚合全局脉络</td></tr>
+<tr><td>追踪“谁审批了什么 / 服务 A 挂了波及哪些上游”</td><td><strong>Local Multi-hop + 实体链接</strong></td><td>需要 2–3 跳显式关系遍历，且必须把权限过滤下推到每一跳边与节点</td></tr>
+<tr><td>精确聚合统计（“上季度华东区退货总额”）</td><td><strong>Text-to-SQL / 语义层 API</strong></td><td>数值聚合与实时状态必须走权威关系库/数仓，绝不靠图抽取近似</td></tr>
+</tbody></table>
 <div class="source-links"><a href="https://github.com/neo4j/neo4j-graphrag-python">Neo4j GraphRAG Python ↗</a><a href="https://github.com/microsoft/graphrag">Microsoft GraphRAG ↗</a></div>
 <h2>检查点</h2><div class="checkpoint"><p>某段文本抽取出“团队 A 管理服务 B”关系。能否直接将其作为企业组织结构的权威关系？</p><details><summary>参考答案</summary><p>不能。要记录来源、抽取模型和置信度，并核验权威组织系统、时间范围和反向证据。图谱应能追溯并修订，不应把模型猜测升级成事实。</p></details></div><div class="lesson-footer"><a href="08-advanced-retrieval.html">← 08 · 高级检索</a><a class="next" href="10-generation.html">下一章：10 · 生成与引用 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
