@@ -52,3 +52,29 @@
 ## 如何形成选型结论
 
 不要以功能数量或单次 Demo 作为结论。显式状态流、强持久化任务适合优先考察 Graph/Workflow；多角色协作要重点考察消息协议和协调语义；应用内工具编排则比较 DI、schema、可测试性和安全边界。最终结论必须绑定具体业务约束。
+
+## 可复现基准实验与实测矩阵（`benchmark_fault_matrix.py`）
+
+本目录下提供了零外部依赖的确定性故障注入对比基准，针对上述同一四步任务（`search` → `read` → `approval write` → `summarize`）与四类故障，对比三种核心编排范式：
+
+- **`event_loop_harness`**（DSH / Mini-Harness 风格：Append-only 事件溯源 + 工具幂等账本）
+- **`state_graph_pregel`**（LangGraph 风格：Superstep 状态归约 + 节点级 Checkpoint 恢复）
+- **`actor_message_bus`**（AutoGen / Crew 风格：多角色消息总线传递，未内置工具级幂等账本与细粒度步骤快照）
+
+运行命令：
+
+```bash
+cd courses/dsh/comparisons
+python3 benchmark_fault_matrix.py
+python3 -m unittest discover -v
+```
+
+### 实测对照数据
+
+| 故障注入场景 | `event_loop_harness` | `state_graph_pregel` | `actor_message_bus` | 核心架构差异结论 |
+|---|---|---|---|---|
+| `happy_path`（正常全链路） | 4 步 / 2,340 tok | 4 步 / 2,500 tok | 4 步 / 3,620 tok | 多角色消息广播带来约 1.5× 上下文 Token 放大开销 |
+| `model_transient_error`（首轮流中断） | 5 步 / 安全重试 | 5 步 / 安全重试 | 5 步 / 安全重试 | 未进外部副作用边界前，三种范式均可做请求级无损重试 |
+| `write_timeout_ambiguous`（远端已落盘但响应超时） | **写入 1 次（幂等对账）** | **写入 1 次（幂等对账）** | **写入 2 次（重复副作用！）** | 决定生产安全性的不是外层循环形态，而是工具流水线是否强制携带 `idempotency_key` |
+| `user_cancel_pre_write`（写操作前用户取消） | 干净中止（0 写入） | 干净中止（0 写入） | 干净中止（0 写入） | 在审批/准入边界检查 `AbortSignal` 可避免产生悬空脏写 |
+| `worker_crash_after_read`（读完文档后进程崩溃） | **从 Step 2 恢复（不重读）** | **从 Checkpoint 恢复（不重读）** | **从头重跑（重复读取 + 5,320 tok）** | 缺乏持久化事件日志或 Superstep 快照的编排层在 Worker 重启后会丢失中间进度 |

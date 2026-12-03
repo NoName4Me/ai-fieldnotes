@@ -23,4 +23,57 @@ listener B:
   return next(request)
 
 handler:
-  callProvider(request)</code></pre></div><p>waterfall 的关键不是“所有监听者都执行”，而是每个中间层主动决定是否继续委托。一个监听器不调用 next() 就能短路后续流程。</p><h2>5. 交互实验：分发模式选择器</h2><div class="lab" id="dispatch-lab"><div class="lab-head"><span>INTERACTIVE LAB / 03</span><b>事件语义可视化</b></div><label for="dispatch-mode">选择分发方式</label><select id="dispatch-mode"><option value="waterfall">waterfall</option><option value="emit">emit</option><option value="parallel">parallel</option><option value="serial">serial</option><option value="bail">bail</option></select><div class="dispatch-flow" id="dispatch-flow"></div><p class="feedback" id="dispatch-explain"></p><button id="run-dispatch">运行一次事件</button></div><h2>6. 源码地图：从哪里读起</h2><p>不要试图一次读完 Cordis vendor 目录。先从 DSH 自己的插件使用方式入手，再沿注入、服务与事件声明向下追。</p><div class="source-links"><a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.zh.md">docs/cordis-primer.zh.md：概念、分发与 Loader ↗</a><a href="https://github.com/deepseek-ai/deepseek-harness/tree/master/vendor">vendor/：Cordis 源码同步位置 ↗</a><a href="https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/core">packages/core/：核心服务消费方 ↗</a><a href="https://github.com/deepseek-ai/deepseek-harness/tree/master/docs/cordis-tutorial">docs/cordis-tutorial/：7 节动手教程 ↗</a></div><div class="checkpoint"><p>思考：为什么注册工具最好放在 ctx.effect() 中，而不是插件 apply() 里直接修改一个全局 Map？</p><details><summary>展开答案</summary><p>effect 把注册的所有权绑定到插件作用域，能在卸载、重载或失败回滚时撤销。全局 Map 隐藏了资源所有权，容易造成重复注册、残留状态和跨实例污染。</p></details></div><div class="lesson-footer"><a href="00-mental-model.html">← 00 · Harness 到底是什么</a><a class="next" href="02-composition.html">下一章：02 · Profile、Bundle 与 Patch →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+  callProvider(request)</code></pre></div><p>waterfall 的关键不是“所有监听者都执行”，而是每个中间层主动决定是否继续委托。一个监听器不调用 next() 就能短路后续流程。</p><h2>5. 交互实验：分发模式选择器</h2><div class="lab" id="dispatch-lab"><div class="lab-head"><span>INTERACTIVE LAB / 03</span><b>事件语义可视化</b></div><label for="dispatch-mode">选择分发方式</label><select id="dispatch-mode"><option value="waterfall">waterfall</option><option value="emit">emit</option><option value="parallel">parallel</option><option value="serial">serial</option><option value="bail">bail</option></select><div class="dispatch-flow" id="dispatch-flow"></div><p class="feedback" id="dispatch-explain"></p><button id="run-dispatch">运行一次事件</button></div><h2>6. 源码地图：从哪里读起</h2><p>不要试图一次读完 Cordis vendor 目录。先从 DSH 自己的插件使用方式入手，再沿注入、服务与事件声明向下追。</p><div class="source-links"><a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/cordis-primer.zh.md">docs/cordis-primer.zh.md：概念、分发与 Loader ↗</a><a href="https://github.com/deepseek-ai/deepseek-harness/tree/master/vendor">vendor/：Cordis 源码同步位置 ↗</a><a href="https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/core">packages/core/：核心服务消费方 ↗</a><a href="https://github.com/deepseek-ai/deepseek-harness/tree/master/docs/cordis-tutorial">docs/cordis-tutorial/：7 节动手教程 ↗</a></div><div class="checkpoint"><p>思考：为什么注册工具最好放在 ctx.effect() 中，而不是插件 apply() 里直接修改一个全局 Map？</p><details><summary>展开答案</summary><p>effect 把注册的所有权绑定到插件作用域，能在卸载、重载或失败回滚时撤销。全局 Map 隐藏了资源所有权，容易造成重复注册、残留状态和跨实例污染。</p></details></div><div class="lesson-footer"><a href="00-mental-model.html">← 00 · Harness 到底是什么</a><a class="next" href="02-composition.html">下一章：02 · Profile、Bundle 与 Patch →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+/* DSH_CHAPTER_LAB */
+(() => {
+  const byId = id => document.getElementById(id);
+  const setText = (id, v) => { const e = byId(id); if (e) e.textContent = v; };
+  let mounted = false;
+  function effectRender(msg) {
+    if (!byId('effect-state')) return;
+    setText('effect-state', mounted ? 'MOUNTED' : 'UNMOUNTED');
+    byId('effect-state').className = mounted ? 'state-on' : 'state-off';
+    setText('r-tool', mounted ? 'search_files 已注册' : '—');
+    setText('r-listener', mounted ? 'fs/changed listener 已注册' : '—');
+    setText('r-cleanup', mounted ? '等待卸载' : 'disposers 已执行');
+    setText('effect-log', msg);
+  }
+  byId('mount')?.addEventListener('click', () => {
+    if (mounted) return effectRender('插件已经挂载，不应重复安装同一组副作用。');
+    mounted = true;
+    effectRender('apply() 完成：effect 注册 Tool 与 Listener，当前作用域拥有两个 disposer。');
+  });
+  byId('unmount')?.addEventListener('click', () => {
+    if (!mounted) return effectRender('插件尚未挂载，无需清理。');
+    mounted = false;
+    effectRender('插件退出：两个 disposer 均执行，工具和监听器从注册表移除。');
+  });
+  byId('reset')?.addEventListener('click', () => {
+    mounted = false;
+    effectRender('状态已重置。');
+  });
+
+  const dispatchExplain = {
+    waterfall: '监听器按顺序包装下游；每一层都必须调用 next() 才会继续。可以改写参数或短路。',
+    emit: '通知监听器观察事件，不等待其异步工作，也没有聚合返回值。',
+    parallel: '所有监听器并发执行，分发方等待全部完成。',
+    serial: '按注册顺序逐个等待，前一个完成后才进入下一个。',
+    bail: '按顺序尝试，直到某个监听器返回可接受的 bail 值。'
+  };
+  function dispatchDraw() {
+    const flow = byId('dispatch-flow');
+    if (!flow) return;
+    const mode = byId('dispatch-mode')?.value || 'waterfall';
+    const labels = mode === 'parallel' ? ['A ↘', 'B ↙', 'C ↗'] : ['A', 'B', 'C'];
+    flow.innerHTML = labels.map(x => '<span>' + x + '</span>').join('');
+    setText('dispatch-explain', dispatchExplain[mode]);
+  }
+  byId('dispatch-mode')?.addEventListener('change', dispatchDraw);
+  byId('run-dispatch')?.addEventListener('click', () => {
+    dispatchDraw();
+    document.querySelectorAll('#dispatch-flow span').forEach((s, i) => setTimeout(() => s.classList.add('done'), i * 180));
+  });
+  dispatchDraw();
+})();
+</script>
+</body></html>

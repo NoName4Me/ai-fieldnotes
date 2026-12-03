@@ -1,13 +1,226 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f8f7f4"><title>18 · Production Runtime | AI Fieldnotes</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head><body><header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="active">DSH</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav></header><main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← DSH 专题总览</a><div class="nav-group-label">基础与源码内核</div><a href="00-mental-model.html">00 · Harness 到底是什么</a><a href="01-cordis.html">01 · Cordis 插件内核</a><a href="02-composition.html">02 · Profile、Bundle 与 Patch</a><a href="03-agent-loop.html">03 · Agent Loop</a><a href="04-tools.html">04 · 工具执行流水线</a><a href="05-session.html">05 · Session 与事件溯源</a><a href="06-capabilities.html">06 · 可替换能力 Seam</a><a href="07-source-lab.html">07 · 源码实战</a><a href="08-runtime-internals.html">08 · Agent Loop 内部</a><a href="09-tool-registry-loader.html">09 · Tool Registry 与 Loader</a><a href="10-prompt-context-admission.html">10 · Prompt 与 Context 准入</a><div class="nav-group-label">工程化进阶</div><a href="11-end-to-end-execution.html">11 · 端到端执行链路</a><a href="12-session-memory.html">12 · Session、History 与 Memory</a><a href="13-tool-security.html">13 · Tool Runtime 安全与权限</a><a href="14-observability.html">14 · Observability 与调试</a><a href="15-agent-evaluation.html">15 · Evaluation 与 Benchmark</a><div class="nav-group-label">高级架构与生产</div><a href="16-context-engineering.html">16 · Context Engineering</a><a href="17-multi-agent.html">17 · Multi-Agent 与任务编排</a><a class="selected" href="18-production-runtime.html">18 · Production Runtime</a><div class="nav-group-label">运行时深挖</div><a href="19-concurrency-cancellation.html">19 · 并发、取消与资源所有权</a><a href="20-session-durability.html">20 · Session 持久化与恢复</a><a href="21-model-protocol.html">21 · 模型协议与流式响应</a><a href="22-plugin-runtime.html">22 · Plugin Runtime 与生命周期</a></aside><article class="lesson"><div class="lesson-overline">CHAPTER 18 <span>高级架构与生产</span></div><h1>Production Runtime</h1><p class="lead">从单进程 Demo 走向多租户、持久化恢复、队列调度、隔离、成本治理和发布管理。</p><div class="callout"><b>学习目标</b><p>设计租户隔离、持久化任务、背压、公平调度、超时/取消/重试、灰度和可观测性。</p></div><p>生产运行时需要把单进程 Demo 的隐含假设显式化：</p>
-<ol><li><strong>多租户隔离：</strong> Session、Memory、Tool Registry、文件和缓存的租户边界。</li><li><strong>持久化与恢复：</strong> 任务状态、事件日志、checkpoint、outbox/inbox 和幂等消费。</li><li><strong>队列与调度：</strong> 背压、公平性、优先级、租户配额和长任务隔离。</li><li><strong>执行隔离：</strong> 每任务/每租户 sandbox、网络出口策略、资源限制和进程回收。</li><li><strong>可靠性：</strong> 超时、取消、重试预算、熔断、降级和死信队列。</li><li><strong>发布治理：</strong> Prompt/Tool/Model/Runtime 版本绑定、灰度、回滚和兼容性测试。</li><li><strong>成本治理：</strong> Token、模型路由、缓存、工具调用和并发预算。</li><li><strong>数据治理：</strong> 加密、保留期、删除、审计、备份与恢复演练。</li></ol>
-<details class="concept-note"><summary>基础概念：租约、幂等、背压与多租户沙箱</summary><p>从单机 Demo 到万级并发 Agent 服务，最先炸掉的通常不是模型本身，而是队列背压、同一 Session 多写者竞争、孤儿沙箱进程和重试风暴。</p><a href="../../../foundations/systems-software.html#distributed" target="_blank" rel="noreferrer">深入学习：02 · 系统软件与分布式基础 ↗</a></details><h2>参考部署形态</h2>
-<div class="code-card"><div class="code-head"><span>FLOW / DIAGRAM</span></div><pre><code class="language-mermaid">flowchart LR
-  U[API / UI] --&gt; Q[Durable Queue]
-  Q --&gt; W[Agent Workers]
-  W --&gt; L[LLM Gateway]
-  W --&gt; T[Tool Sandbox]
-  W --&gt; S[(Session Store)]
-  W --&gt; O[Trace / Metrics]
-  W --&gt; P[Policy / Approval]
-  S --&gt; R[Recovery Worker]</code></pre></div>
-<p><strong>实践题：</strong> 设计支持 1 万并发会话的 Agent 服务。写出队列分区、Session 单写者策略、工具沙箱、租户配额、故障恢复和成本预算方案。</p><h2>实践验收</h2><div class="checkpoint"><p>设计支持高并发会话的 Agent 服务，写出队列、Session 单写者、沙箱和故障恢复方案。</p></div><div class="source-note">证据纪律：本章中的通用架构建议不代表 DSH 当前已实现能力。完整研究总纲见 <a href="../../../reader.html?doc=courses/dsh/architecture-and-practice.md">DSH 高级架构与框架横向比较（16–18） →</a></div><div class="lesson-footer"><a href="17-multi-agent.html">← 17 · Multi-Agent 与任务编排</a><a class="next" href="19-concurrency-cancellation.html">下一章：19 · 并发、取消与资源所有权 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="description" content="Production Runtime：从单进程 Demo 走向多租户、持久恢复、队列背压与沙箱隔离。">
+  <title>18 · Production Runtime | AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="active">DSH</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav">
+      <a href="../index.html" class="back">← DSH 专题总览</a>
+      <div class="nav-group-label">基础与源码内核</div>
+      <a href="00-mental-model.html">00 · Harness 到底是什么</a>
+      <a href="01-cordis.html">01 · Cordis 插件内核</a>
+      <a href="02-composition.html">02 · Profile、Bundle 与 Patch</a>
+      <a href="03-agent-loop.html">03 · Agent Loop</a>
+      <a href="04-tools.html">04 · 工具执行流水线</a>
+      <a href="05-session.html">05 · Session 与事件溯源</a>
+      <a href="06-capabilities.html">06 · 可替换能力 Seam</a>
+      <a href="07-source-lab.html">07 · 源码实战</a>
+      <a href="08-runtime-internals.html">08 · Agent Loop 内部</a>
+      <a href="09-tool-registry-loader.html">09 · Tool Registry 与 Loader</a>
+      <a href="10-prompt-context-admission.html">10 · Prompt 与 Context 准入</a>
+      <div class="nav-group-label">工程化进阶</div>
+      <a href="11-end-to-end-execution.html">11 · 端到端执行链路</a>
+      <a href="12-session-memory.html">12 · Session、History 与 Memory</a>
+      <a href="13-tool-security.html">13 · Tool Runtime 安全与权限</a>
+      <a href="14-observability.html">14 · Observability 与调试</a>
+      <a href="15-agent-evaluation.html">15 · Evaluation 与 Benchmark</a>
+      <div class="nav-group-label">高级架构与生产</div>
+      <a href="16-context-engineering.html">16 · Context Engineering</a>
+      <a href="17-multi-agent.html">17 · Multi-Agent 与任务编排</a>
+      <a class="selected" href="18-production-runtime.html">18 · Production Runtime</a>
+      <div class="nav-group-label">运行时深挖</div>
+      <a href="19-concurrency-cancellation.html">19 · 并发、取消与资源所有权</a>
+      <a href="20-session-durability.html">20 · Session 持久化与恢复</a>
+      <a href="21-model-protocol.html">21 · 模型协议与流式响应</a>
+      <a href="22-plugin-runtime.html">22 · Plugin Runtime 与生命周期</a>
+    </aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 18 <span>高级架构与生产 · 约 40 分钟 · 含容量估算器</span></div>
+      <h1>Production Runtime：高并发、多租户与崩溃恢复</h1>
+      <p class="lead">单进程 Demo 可以把状态全放在内存数组里、把工具直接跑在宿主机进程里；一旦走向生产级多租户服务，最先击垮系统的往往不是大模型推理，而是<strong>同一 Session 的并发写冲突、队列积压雪崩与失控的孤儿沙箱</strong>。</p>
+
+      <div class="callout"><b>学习目标</b>
+        <p>掌握生产级 Agent 运行时的四道防线：Durable Queue 分区与背压、Session 单写者租约（Single-Writer Lease）、Outbox/Checkpoint 崩溃恢复，以及按租户隔离的沙箱资源池。</p>
+      </div>
+
+      <details class="concept-note"><summary>基础概念：租约、幂等、背压与多租户沙箱</summary>
+        <p>在分布式 Agent 服务中，一次 Turn 可能持续数十秒到数分钟。网络抖动或 Worker 滚动重启时，如果缺乏租约与幂等键，就会同时出现两个 Worker 修改同一条会话、或重复扣费/重复调用外部写入接口。</p>
+        <a href="../../../foundations/systems-software.html#distributed" target="_blank" rel="noreferrer">深入学习：02 · 系统软件与分布式基础 ↗</a>
+      </details>
+
+      <h2>1. 生产级多租户运行时参考架构</h2>
+      <p>生产环境必须把“接入层、调度队列、无状态 Worker、模型网关、工具沙箱与事件存储”彻底解耦，确保任意 Worker 宕机时，未完成的 Turn 能被 Recovery Worker 接管而不会丢消息或破坏历史顺序。</p>
+
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>PRODUCTION AGENT RUNTIME TOPOLOGY</span><span>接入背压 · 会话单写者 · 沙箱隔离 · 故障接管</span></div>
+        <div class="arch-zone info">
+          <div class="arch-zone-label"><span>控制与接入层（Control &amp; Ingress）</span><small>租户鉴权 · 限流 · Durable Queue 分区</small></div>
+          <div class="arch-grid two">
+            <div class="arch-box">
+              <strong>API Gateway + Tenant Quota</strong>
+              <span>按租户校验并发数、Token 预算与工具权限边界；超出阈值时在入口直接返回 <code>429</code> 与退避提示，保护下游队列不被打穿。</span>
+            </div>
+            <div class="arch-box">
+              <strong>Partitioned Durable Queue</strong>
+              <span>按 <code>hash(session_id)</code> 路由分区，把同一会话的消息串行化，同时按短对话与长后台任务拆分优先级队列防止队头阻塞。</span>
+            </div>
+          </div>
+        </div>
+        <div class="arch-connector">↓ Worker 抢占 Session Lease（租约 TTL + 心跳续约）后启动 Turn ↓</div>
+        <div class="arch-zone highlight">
+          <div class="arch-zone-label"><span>执行与隔离层（Execution &amp; Isolation）</span><small>Agent Worker · LLM Gateway · Tool Sandbox</small></div>
+          <div class="arch-grid three">
+            <div class="arch-box">
+              <strong>Agent Workers</strong>
+              <span>仅在持有有效 <code>lease_epoch</code> 时才允许提交事件；一旦心跳超时失去租约，立即中止本地流。</span>
+            </div>
+            <div class="arch-box">
+              <strong>LLM Gateway（MaaS）</strong>
+              <span>统一承接流式代理、模型故障自动切换、前缀缓存亲和路由与单次 Turn 成本熔断。</span>
+            </div>
+            <div class="arch-box">
+              <strong>MicroVM / 容器沙箱池</strong>
+              <span>每租户/每会话隔离执行环境，严格限制 CPU、内存、PID 与网络出口（禁止访问内网元数据地址）。</span>
+            </div>
+          </div>
+        </div>
+        <div class="arch-connector">↓ Append-Only 持久化 + 异步恢复与观测 ↓</div>
+        <div class="arch-zone">
+          <div class="arch-zone-label"><span>存储与恢复面（Durability &amp; Observability）</span><small>Event Log · Outbox · OTel</small></div>
+          <div class="arch-grid two">
+            <div class="arch-box">
+              <strong>Session Store（Append-Only + CAS）</strong>
+              <span>基于 <code>(session_id, expected_seq, lease_epoch)</code> 的乐观锁写入，彻底杜绝双写分叉；配合 Checkpoint 压缩长历史。</span>
+            </div>
+            <div class="arch-box">
+              <strong>Recovery Worker &amp; OTel</strong>
+              <span>扫描过期租约的悬空 Turn：未进副作用边界的安全重试，已触发外部工具的先查幂等状态再决定重放或人工挂起。</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <h2>2. 八个核心工程维度</h2>
+      <table class="data-table">
+        <thead><tr><th>维度</th><th>生产必须显式化的设计</th><th>常见踩坑后果</th></tr></thead>
+        <tbody>
+          <tr><td><strong>多租户隔离</strong></td><td>Session、Memory、Tool Registry、对象存储路径与向量过滤全部强制绑定 <code>tenant_id</code></td><td>缓存键或检索过滤遗漏租户字段导致跨租户数据泄露</td></tr>
+          <tr><td><strong>单写者租约</strong></td><td><code>acquireLease(sessionId, ttl)</code> + 写入事件时校验 <code>lease_epoch</code></td><td>用户连发两条消息或 Worker 假死恢复后并发修改同一 Session</td></tr>
+          <tr><td><strong>队列与背压</strong></td><td>按任务时长分池、设定队列最大深度与死信队列（DLQ）</td><td>少数长耗时代码任务占满全部 Worker，拖垮普通问答 SLA</td></tr>
+          <tr><td><strong>执行隔离</strong></td><td>MicroVM / gVisor 沙箱、只读根文件系统、出口防火墙与到期强制回收</td><td>SSRF 探测云厂商元数据服务、或异常退出留下大量僵尸进程</td></tr>
+          <tr><td><strong>可靠性与幂等</strong></td><td>区分可重试模型错误与不可盲目重试的外部写工具；工具调用带 <code>idempotency_key</code></td><td>工具执行超时后框架自动重试，导致重复下单或重复发送通知</td></tr>
+          <tr><td><strong>发布治理</strong></td><td>将 Runtime、Prompt、Tool Schema 与 Model 版本绑定进 Run 快照，支持按租户灰度</td><td>热更新 Prompt 或工具描述后，线上进行中的长会话行为突变</td></tr>
+          <tr><td><strong>成本治理</strong></td><td>单 Turn 步数上限、Token 硬预算、模型分级路由与前缀缓存命中监控</td><td>模型陷入死循环调用工具，单次会话烧掉数百美元 Token</td></tr>
+          <tr><td><strong>数据治理</strong></td><td>静态加密、租户级保留期与删除传播、审计日志与定时恢复演练</td><td>合规要求删除数据时仅删了主库，向量索引与事件归档仍残留</td></tr>
+        </tbody>
+      </table>
+
+      <h2>3. 崩溃恢复：如何判定悬空 Turn 该重试还是挂起？</h2>
+      <p>当 Recovery Worker 发现某个 Turn 的租约已过期且尚未写入 <code>turn/end</code> 时，不能一刀切地重跑整个 Turn，而应沿着 <code>Session Store</code> 最后一条已落盘事件的类型做精确决策：</p>
+      <div class="code-card">
+        <div class="code-head"><span>RECOVERY DECISION / PSEUDOCODE</span><button data-copy="prod18-code">复制</button></div>
+        <pre><code id="prod18-code" class="language-typescript">async function recoverTurn(sessionId: string, lastEvent: SessionEvent) {
+  // 1. 仅停在准备或准入前：无外部副作用，可直接退回队列或安全重入
+  if (lastEvent.type === "user-message") {
+    return requeueTurn(sessionId);
+  }
+  // 2. 停在模型请求中间或拿到 tool-call 但尚未执行工具：未触碰外部系统，可安全继续
+  if (lastEvent.type === "tool-call" && !hasToolStarted(lastEvent.toolCallId)) {
+    return resumeFromToolDispatch(sessionId, lastEvent);
+  }
+  // 3. 工具已启动但无 tool-result（进程在副作用边界崩溃）：
+  // 只读工具可直接重放；写操作必须先用 idempotencyKey 查询外部状态，不可盲目重试！
+  if (lastEvent.type === "tool-started") {
+    return lastEvent.isReadOnly
+      ? resumeFromToolDispatch(sessionId, lastEvent)
+      : reconcileOrSuspendForApproval(sessionId, lastEvent);
+  }
+}</code></pre>
+      </div>
+
+      <h2>4. 交互实验：高并发 Agent 服务容量与沙箱估算器</h2>
+      <div class="lab" id="prod-cap-lab">
+        <div class="lab-head"><span>INTERACTIVE LAB · CAPACITY &amp; BACKPRESSURE</span><b>高并发 Agent 服务资源估算器</b></div>
+        <p style="margin-top:0;font-size:14px;">调整在线并发会话数与单轮平均耗时，估算需要准备的 Worker 并发槽位、Session 存储写入 QPS 与沙箱内存池基线。</p>
+        <div class="lab-grid-inputs">
+          <label>目标并发活跃会话数
+            <input id="pcap-conc" type="number" min="50" max="50000" step="50" value="2000">
+          </label>
+          <label>单 Turn 平均 Step 数
+            <input id="pcap-steps" type="number" min="1" max="20" value="4">
+          </label>
+          <label>单 Turn 平均总耗时（秒）
+            <input id="pcap-dur" type="number" min="2" max="120" value="18">
+          </label>
+          <label>需要沙箱隔离的会话占比（%）
+            <input id="pcap-sbx" type="number" min="0" max="100" value="35">
+          </label>
+        </div>
+        <div class="lab-metrics">
+          <div class="lab-metric"><small>峰值 Turn 吞吐（Turns/s）</small><strong id="pcap-tps">—</strong></div>
+          <div class="lab-metric"><small>Session 事件写入 QPS</small><strong id="pcap-eqps">—</strong></div>
+          <div class="lab-metric"><small>常驻沙箱内存需求（按 256MB/例）</small><strong id="pcap-mem">—</strong></div>
+        </div>
+        <pre id="pcap-out"></pre>
+      </div>
+
+      <h2>5. 实践验收</h2>
+      <div class="checkpoint">
+        <p>设计支持 1 万并发会话的 Agent 服务：写出队列分区键、Session 单写者租约参数、沙箱预热池大小以及非幂等写工具超时后的对账流程。</p>
+        <details>
+          <summary>参考验收要点</summary>
+          <p>1. 队列按 <code>session_id</code> 一致性哈希分区；2. 租约 TTL 设为 30s、心跳 10s 续约，提交事件强制校验 <code>lease_epoch</code>；3. 沙箱按常驻并发 20%–30% 预热冷启动池，超长任务隔离进独立慢队列；4. 写工具调用前生成 <code>idempotency_key = hash(sessionId, step, toolCallId)</code>，超时后先查状态或转人工审批，绝不自动重试。</p>
+        </details>
+      </div>
+
+      <div class="source-note">证据纪律：本章中的通用架构建议不代表 DSH 当前已实现能力。完整研究总纲见 <a href="../../../reader.html?doc=courses/dsh/architecture-and-practice.md">DSH 高级架构与框架横向比较（16–18） →</a></div>
+      <div class="lesson-footer"><a href="17-multi-agent.html">← 17 · Multi-Agent 与任务编排</a><a class="next" href="19-concurrency-cancellation.html">下一章：19 · 并发、取消与资源所有权 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+  (() => {
+    const $ = id => document.getElementById(id);
+    function calc() {
+      const conc = Math.max(1, parseInt($('pcap-conc').value, 10) || 2000);
+      const steps = Math.max(1, parseInt($('pcap-steps').value, 10) || 4);
+      const dur = Math.max(1, parseInt($('pcap-dur').value, 10) || 18);
+      const sbxPct = Math.min(100, Math.max(0, parseInt($('pcap-sbx').value, 10) || 35)) / 100;
+
+      const tps = conc / dur;
+      const eventsPerTurn = 2 + Math.round(steps * 2.5);
+      const eqps = tps * eventsPerTurn;
+      const sandboxes = Math.ceil(conc * sbxPct);
+      const memGB = (sandboxes * 256) / 1024;
+      const leaseTtl = Math.max(15, Math.min(60, Math.ceil(dur * 1.5)));
+
+      $('pcap-tps').textContent = tps.toFixed(1) + ' /s';
+      $('pcap-eqps').textContent = Math.round(eqps) + ' eps';
+      $('pcap-mem').textContent = memGB.toFixed(1) + ' GB';
+
+      $('pcap-out').textContent =
+        `并发规模：${conc} 活跃会话（平均 ${steps} 步/Turn，单 Turn 约 ${dur}s）\n` +
+        `• 建议异步 Worker 槽位：至少 ${Math.ceil(conc * 1.25)} 个协程/轻量并发槽（含 25% 背压余量）\n` +
+        `• 并发沙箱实例数：${sandboxes} 个，需预留约 ${memGB.toFixed(1)} GB 内存池并配置超期自动回收\n` +
+        `• 建议 Session 租约 TTL：${leaseTtl}s（每 ${Math.max(5, Math.floor(leaseTtl / 3))}s 续约一次），Event Store 需稳定承载 ~${Math.round(eqps)} 次追加写/秒`;
+    }
+    ['pcap-conc', 'pcap-steps', 'pcap-dur', 'pcap-sbx'].forEach(id => $(id).addEventListener('input', calc));
+    calc();
+  })();
+  </script>
+</body>
+</html>

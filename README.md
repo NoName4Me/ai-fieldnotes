@@ -2,7 +2,7 @@
 
 > 从源码理解 AI 系统。把复杂项目拆解成可以验证的心智模型。
 
-一个面向工程师的 AI 学习笔记与交互课程集合。这里不只记录概念，更沿着真实项目的目录、接口与执行路径，研究 Agent、Harness、知识系统、检索、上下文工程与 AI 应用架构。
+一个面向工程师的 **Interactive Web Fieldnotes & TypeScript Labs** 集合（纯静态网页工作台与交互式模拟器，非 `.ipynb` Jupyter Notebook）。沿着真实项目的目录、接口与执行路径，研究 Agent 运行时、知识系统、智能体平台架构、大模型原理与推理部署及底层计算机基础。
 
 ## 学习专题
 
@@ -54,32 +54,43 @@
 - **Engineering-focused**：不只解释“是什么”，还讨论为什么、边界在哪里、代价是什么。
 - **Incremental**：以专题为单位持续增加，首页作为统一入口。
 
-## 本地预览
+## 本地预览与实验运行
 
 这是一个纯静态 GitHub Pages 项目，无需构建工具：
 
 ```bash
+# 1. 启动静态站点预览
 python3 -m http.server 8000
-```
+# 打开 http://localhost:8000
 
-打开 `http://localhost:8000`。
+# 2. 运行四大专题配套工程实验与基准测试
+python3 -m unittest discover -s courses/dsh/comparisons -v
+python3 -m unittest discover -s courses/knowledge-base/labs/hybrid-rag-eval -v
+python3 -m unittest discover -s courses/agent-platforms/labs/minimal-mcp-server -v
+python3 -m unittest discover -s courses/model-deployment/labs/flash-deploy-kit -v
+
+# 3. 运行 DSH Mini Harness TypeScript 实验
+cd courses/dsh/labs/mini-harness
+npm install
+npm run typecheck && npm test
+```
 
 ## 目录结构
 
 ```text
 .
-├── index.html
-├── assets/
-├── docs/
+├── .github/workflows/           # CI：Pages 部署、Mini Harness 测试与全站完整性/实验校验
+├── index.html                   # AI Fieldnotes 个人学习工作台首页
+├── reader.html                  # 站内 Markdown 文档阅读器（支持 ⌘K 跳转）
+├── LICENSE                      # 代码 MIT + 文档 CC-BY-4.0 双协议说明
+├── assets/                      # 全局设计系统、lesson.js、catalog.js 索引与 workbench.js 动态壳
+├── foundations/                 # 专题 00：AI Foundations（5 篇底座指南 + 导览页）
+├── docs/                        # Markdown 源码证据与跨平台核验基线
 └── courses/
-    ├── dsh/
-    │   ├── index.html
-    │   └── chapters/
-    └── knowledge-base/
-        ├── index.html
-        ├── course.css
-        ├── README.md
-        └── chapters/
+    ├── dsh/                     # 专题 01：DeepSeek Harness（23 章 + comparisons 基准 + labs/mini-harness）
+    ├── knowledge-base/          # 专题 02：Knowledge Systems（30 章 + labs/hybrid-rag-eval）
+    ├── agent-platforms/         # 专题 03：智能体平台架构与生态（10 章 + labs/minimal-mcp-server）
+    └── model-deployment/        # 专题 04：DeepSeek Flash 原理与部署实战（8 章 + labs/flash-deploy-kit）
 ```
 
 ## 资料与版本

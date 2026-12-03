@@ -83,7 +83,8 @@
 <h2>3. 检查点</h2>
 <div class="checkpoint"><p>为什么说 Coze Studio（Go + MySQL/ES/Milvus/NSQ/MinIO）在初期部署门槛上高于单机 Compose 跑起来的轻量工具，但更接近中大型企业微服务架构？</p><details><summary>展开参考答案</summary><p>它将元数据（MySQL）、缓存（Redis）、全文检索（ES）、向量检索（Milvus）、异步队列（NSQ）和对象存储（MinIO）按职责拆分成独立基础设施组件，并用 Go DDD 分层承载高并发编排——初期运维组件多，但在高并发扩展、资源独立伸缩和故障域隔离上留足了企业级空间。</p></details></div>
 
-      <div class="lesson-footer"><a href="07-observability-eval.html">← 07 · 平台级可观测性、版本快照与灰度评测</a><a class="next" href="09-build-vs-buy.html">下一章：09 · 选型、二次开发与自建决策框架 →</a></div>
+      <div class="source-note">源码核验基线（Baseline 2026-12）：Coze Studio / Dify / LangGraph / FastGPT 核心源码路径与选型复核清单见 <a href="../../../reader.html?doc=docs/weknora-and-platforms-evidence.md">开源智能体平台源码核验基线 →</a></div>
+<div class="lesson-footer"><a href="07-observability-eval.html">← 07 · 平台级可观测性、版本快照与灰度评测</a><a class="next" href="09-build-vs-buy.html">下一章：09 · 选型、二次开发与自建决策框架 →</a></div>
     </article>
   </main>
   <script src="../lesson.js"></script>

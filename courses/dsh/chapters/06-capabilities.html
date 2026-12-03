@@ -1,1 +1,156 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="theme-color" content="#f8f7f4"><meta name="viewport" content="width=device-width,initial-scale=1"><title>06 · 能力 Seam</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head><body><header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="active">DSH</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav></header><main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← DSH 专题总览</a><div class="nav-group-label">基础与源码内核</div><a href="00-mental-model.html">00 · Harness 到底是什么</a><a href="01-cordis.html">01 · Cordis 插件内核</a><a href="02-composition.html">02 · Profile、Bundle 与 Patch</a><a href="03-agent-loop.html">03 · Agent Loop</a><a href="04-tools.html">04 · 工具执行流水线</a><a href="05-session.html">05 · Session 与事件溯源</a><a class="selected" href="06-capabilities.html">06 · 可替换能力 Seam</a><a href="07-source-lab.html">07 · 源码实战</a><a href="08-runtime-internals.html">08 · Agent Loop 内部</a><a href="09-tool-registry-loader.html">09 · Tool Registry 与 Loader</a><a href="10-prompt-context-admission.html">10 · Prompt 与 Context 准入</a><div class="nav-group-label">工程化进阶</div><a href="11-end-to-end-execution.html">11 · 端到端执行链路</a><a href="12-session-memory.html">12 · Session、History 与 Memory</a><a href="13-tool-security.html">13 · Tool Runtime 安全与权限</a><a href="14-observability.html">14 · Observability 与调试</a><a href="15-agent-evaluation.html">15 · Evaluation 与 Benchmark</a><div class="nav-group-label">高级架构与生产</div><a href="16-context-engineering.html">16 · Context Engineering</a><a href="17-multi-agent.html">17 · Multi-Agent 与任务编排</a><a href="18-production-runtime.html">18 · Production Runtime</a><div class="nav-group-label">运行时深挖</div><a href="19-concurrency-cancellation.html">19 · 并发、取消与资源所有权</a><a href="20-session-durability.html">20 · Session 持久化与恢复</a><a href="21-model-protocol.html">21 · 模型协议与流式响应</a><a href="22-plugin-runtime.html">22 · Plugin Runtime 与生命周期</a></aside><article class="lesson"><div class="lesson-overline">CHAPTER 06 <span>CAPABILITY SEAMS / 约 22 分钟</span></div><h1>能力 Seam：替换实现，不改消费方</h1><p class="lead">Seam 是一个可替换能力的架构边界。它把服务契约、提供方和消费方分开，让同一个 Agent 工具能使用本地、沙箱或远程后端。</p><div class="callout"><b>Seam 的三种角色</b><p>Service Definition 定义能力接口；Provider 实现能力；Consumer 使用接口。一个包可能承担多个角色，但设计能力时要把三者的职责想清楚。</p></div><h2>1. 以文件系统为例</h2><div class="diagram-card"><div class="diagram-title">FILESYSTEM SEAM</div><div class="seam-graph"><div><small>CONSUMER</small><b>tool-fs</b><p>读 / 写 / 编辑文件</p></div><i>调用抽象契约</i><div class="seam-contract"><small>INTERFACE</small><b>ctx.fs</b><p>统一文件系统能力</p></div><i>由 Provider 实现</i><div class="seam-providers"><div>fs-local</div><div>fs-sandbox</div><div>fs-ssh</div></div></div></div><p>消费方只依赖 ctx.fs，不直接 import fs-local。切换到 sandbox 或 SSH provider 时，消费方不需要知道底层路径映射、传输协议或隔离细节。</p><h2>2. 这种边界能带来什么？</h2><ul class="reason-list"><li><b>替换实现：</b>本地文件系统可切换为 sandbox 或 SSH。</li><li><b>统一策略：</b>多个消费方共享相同的安全边界。</li><li><b>测试隔离：</b>注入内存或测试 provider，避免依赖真实环境。</li><li><b>复用消费方：</b>Bash、PTY、LSP 等进程能力可通过共享 subprocess seam 搬到同一执行环境。</li></ul><h2>3. 更复杂的例子：Subagent</h2><p>DSH 的 subagent seam 允许调用方委派任务，但提供方可以是进程内新建 Agent、从父历史 fork 的 Agent、ACP 外部 Agent、Codex、Claude Code 或另一 DSH SDK Runtime。统一的是委派能力契约，不是所有后端的内部实现。</p><h2>4. 交互实验：替换 Provider</h2><div class="lab" id="seam-lab"><div class="lab-head"><span>INTERACTIVE LAB / 08</span><b>Filesystem Provider Switcher</b></div><div class="provider-select"><button data-provider="local" class="active">fs-local</button><button data-provider="sandbox">fs-sandbox</button><button data-provider="ssh">fs-ssh</button></div><div class="provider-output"><div><small>CONSUMER</small><b>tool-fs.readFile(path)</b><p>消费方始终调用同一个接口。</p></div><div class="provider-arrow">→</div><div><small>ACTIVE PROVIDER</small><b id="provider-name">fs-local</b><p id="provider-desc">读取当前机器文件系统。</p></div></div><div class="provider-output result"><div><small>RESULT</small><b id="provider-result">/workspace/README.md</b><p id="provider-detail">由本地文件系统返回内容。</p></div></div><p class="feedback" id="provider-feedback">切换 provider 不需要改变消费方调用。</p></div><h2>5. 安全边界需要一致</h2><p>替换 Provider 不能只关注“接口长得一样”。文件系统、子进程、Shell、Sandbox 可能共享同一个执行世界：若 Bash 使用本地子进程，而文件系统使用远程沙箱，工具就可能在不同的资源边界中工作。上游的 capability seam 设计强调配套提供方保持一致。</p><div class="insight"><b>架构边界也是安全边界</b><p>对文件、进程、网络和凭据的访问路径应当形成一致策略。Seam 让策略能够集中在能力接口与提供方层，而不是散落在每个模型工具的业务逻辑里。</p></div><h2>6. 源码阅读路径</h2><div class="source-links"><a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/capability-seams.zh.md">docs/capability-seams.zh.md · Seam 地图 ↗</a><a href="https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/fs">packages/fs/ ↗</a><a href="https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/shell">packages/shell/ ↗</a><a href="https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/sandbox">packages/sandbox/ ↗</a><a href="https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/subagent">packages/subagent/ ↗</a></div><div class="checkpoint"><p>若要把文件访问从本地磁盘切换到远程 SSH，而不修改 tool-fs，哪些角色需要变化？</p><details><summary>展开参考答案</summary><p>替换 ctx.fs 对应的 Provider（或通过组合包添加 SSH Provider），并确保运行时的其他相关能力（如 subprocess/sandbox）在同一执行边界下协调。Consumer 继续依赖相同的 Service Definition。</p></details></div><div class="lesson-footer"><a href="05-session.html">← 05 · Session 与事件溯源</a><a class="next" href="07-source-lab.html">下一章：07 · 源码实战 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#f8f7f4">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>06 · 能力 Seam</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="stylesheet" href="../course.css">
+<link rel="stylesheet" href="../lesson.css"></head>
+
+<body>
+<header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="active">DSH</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav>
+</header>
+
+<main class="lesson-layout">
+<aside class="lesson-nav">
+  <a href="../index.html" class="back">← DSH 专题总览</a>
+<div class="nav-group-label">基础与源码内核</div>
+
+  <a href="00-mental-model.html">00 · Harness 到底是什么</a>
+  <a href="01-cordis.html">01 · Cordis 插件内核</a>
+  <a href="02-composition.html">02 · Profile、Bundle 与 Patch</a>
+  <a href="03-agent-loop.html">03 · Agent Loop</a>
+  <a href="04-tools.html">04 · 工具执行流水线</a>
+  <a href="05-session.html">05 · Session 与事件溯源</a>
+  <a class="selected" href="06-capabilities.html">06 · 可替换能力 Seam</a>
+  <a href="07-source-lab.html">07 · 源码实战</a>
+  <a href="08-runtime-internals.html">08 · Agent Loop 内部</a>
+  <a href="09-tool-registry-loader.html">09 · Tool Registry 与 Loader</a>
+  <a href="10-prompt-context-admission.html">10 · Prompt 与 Context 准入</a>
+<div class="nav-group-label">工程化进阶</div>
+
+  <a href="11-end-to-end-execution.html">11 · 端到端执行链路</a>
+  <a href="12-session-memory.html">12 · Session、History 与 Memory</a>
+  <a href="13-tool-security.html">13 · Tool Runtime 安全与权限</a>
+  <a href="14-observability.html">14 · Observability 与调试</a>
+  <a href="15-agent-evaluation.html">15 · Evaluation 与 Benchmark</a>
+<div class="nav-group-label">高级架构与生产</div>
+
+  <a href="16-context-engineering.html">16 · Context Engineering</a>
+  <a href="17-multi-agent.html">17 · Multi-Agent 与任务编排</a>
+  <a href="18-production-runtime.html">18 · Production Runtime</a>
+<div class="nav-group-label">运行时深挖</div>
+
+  <a href="19-concurrency-cancellation.html">19 · 并发、取消与资源所有权</a>
+  <a href="20-session-durability.html">20 · Session 持久化与恢复</a>
+  <a href="21-model-protocol.html">21 · 模型协议与流式响应</a>
+  <a href="22-plugin-runtime.html">22 · Plugin Runtime 与生命周期</a>
+</aside>
+
+<article class="lesson">
+<div class="lesson-overline">CHAPTER 06 <span>CAPABILITY SEAMS / 约 22 分钟</span></div>
+
+<h1>能力 Seam：替换实现，不改消费方</h1>
+<p class="lead">Seam 是一个可替换能力的架构边界。它把服务契约、提供方和消费方分开，让同一个 Agent 工具能使用本地、沙箱或远程后端。</p>
+<div class="callout"><b>Seam 的三种角色</b>
+<p>Service Definition 定义能力接口；Provider 实现能力；Consumer 使用接口。一个包可能承担多个角色，但设计能力时要把三者的职责想清楚。</p></div>
+
+<h2>1. 以文件系统为例</h2>
+<div class="diagram-card">
+<div class="diagram-title">FILESYSTEM SEAM</div>
+
+<div class="seam-graph">
+<div><small>CONSUMER</small><b>tool-fs</b>
+<p>读 / 写 / 编辑文件</p></div>
+<i>调用抽象契约</i>
+<div class="seam-contract"><small>INTERFACE</small><b>ctx.fs</b>
+<p>统一文件系统能力</p></div>
+<i>由 Provider 实现</i>
+<div class="seam-providers">
+<div>fs-local</div>
+
+<div>fs-sandbox</div>
+
+<div>fs-ssh</div>
+</div>
+</div>
+</div>
+
+<p>消费方只依赖 ctx.fs，不直接 import fs-local。切换到 sandbox 或 SSH provider 时，消费方不需要知道底层路径映射、传输协议或隔离细节。</p>
+<h2>2. 这种边界能带来什么？</h2>
+<ul class="reason-list">
+<li><b>替换实现：</b>本地文件系统可切换为 sandbox 或 SSH。</li>
+<li><b>统一策略：</b>多个消费方共享相同的安全边界。</li>
+<li><b>测试隔离：</b>注入内存或测试 provider，避免依赖真实环境。</li>
+<li><b>复用消费方：</b>Bash、PTY、LSP 等进程能力可通过共享 subprocess seam 搬到同一执行环境。</li></ul>
+
+<h2>3. 更复杂的例子：Subagent</h2>
+<p>DSH 的 subagent seam 允许调用方委派任务，但提供方可以是进程内新建 Agent、从父历史 fork 的 Agent、ACP 外部 Agent、Codex、Claude Code 或另一 DSH SDK Runtime。统一的是委派能力契约，不是所有后端的内部实现。</p>
+<h2>4. 交互实验：替换 Provider</h2>
+<div class="lab" id="seam-lab">
+<div class="lab-head"><span>INTERACTIVE LAB / 08</span><b>Filesystem Provider Switcher</b></div>
+
+<div class="provider-select"><button data-provider="local" class="active">fs-local</button><button data-provider="sandbox">fs-sandbox</button><button data-provider="ssh">fs-ssh</button></div>
+
+<div class="provider-output">
+<div><small>CONSUMER</small><b>tool-fs.readFile(path)</b>
+<p>消费方始终调用同一个接口。</p></div>
+
+<div class="provider-arrow">→</div>
+
+<div><small>ACTIVE PROVIDER</small><b id="provider-name">fs-local</b>
+<p id="provider-desc">读取当前机器文件系统。</p></div>
+</div>
+
+<div class="provider-output result">
+<div><small>RESULT</small><b id="provider-result">/workspace/README.md</b>
+<p id="provider-detail">由本地文件系统返回内容。</p></div>
+</div>
+
+<p class="feedback" id="provider-feedback">切换 provider 不需要改变消费方调用。</p></div>
+
+<h2>5. 安全边界需要一致</h2>
+<p>替换 Provider 不能只关注“接口长得一样”。文件系统、子进程、Shell、Sandbox 可能共享同一个执行世界：若 Bash 使用本地子进程，而文件系统使用远程沙箱，工具就可能在不同的资源边界中工作。上游的 capability seam 设计强调配套提供方保持一致。</p>
+<div class="insight"><b>架构边界也是安全边界</b>
+<p>对文件、进程、网络和凭据的访问路径应当形成一致策略。Seam 让策略能够集中在能力接口与提供方层，而不是散落在每个模型工具的业务逻辑里。</p></div>
+
+<h2>6. 源码阅读路径</h2>
+<div class="source-links"><a href="https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/capability-seams.zh.md">docs/capability-seams.zh.md · Seam 地图 ↗</a><a href="https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/fs">packages/fs/ ↗</a><a href="https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/shell">packages/shell/ ↗</a><a href="https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/sandbox">packages/sandbox/ ↗</a><a href="https://github.com/deepseek-ai/deepseek-harness/tree/master/packages/subagent">packages/subagent/ ↗</a></div>
+
+<div class="checkpoint">
+<p>若要把文件访问从本地磁盘切换到远程 SSH，而不修改 tool-fs，哪些角色需要变化？</p>
+<details>
+<summary>展开参考答案</summary>
+<p>替换 ctx.fs 对应的 Provider（或通过组合包添加 SSH Provider），并确保运行时的其他相关能力（如 subprocess/sandbox）在同一执行边界下协调。Consumer 继续依赖相同的 Service Definition。</p></details>
+</div>
+
+<div class="lesson-footer"><a href="05-session.html">← 05 · Session 与事件溯源</a><a class="next" href="07-source-lab.html">下一章：07 · 源码实战 →</a></div>
+</article>
+</main>
+<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+/* DSH_CHAPTER_LAB */
+(() => {
+  const byId = id => document.getElementById(id);
+  const setText = (id, v) => { const e = byId(id); if (e) e.textContent = v; };
+  const providers = {
+    local: ['fs-local', '读取当前机器文件系统。', '/workspace/README.md', '由本地文件系统返回内容。'],
+    sandbox: ['fs-sandbox', '在统一沙箱策略约束内访问工作区。', '/workspace/README.md', '路径被限制在允许的工作区根目录。'],
+    ssh: ['fs-ssh', '通过已认证 SSH 执行远端文件访问。', 'remote:/workspace/README.md', '远端 provider 返回相同抽象接口的结果。']
+  };
+  document.querySelectorAll('[data-provider]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-provider]').forEach(x => x.classList.toggle('active', x === b));
+    const p = providers[b.dataset.provider];
+    if (!p) return;
+    setText('provider-name', p[0]);
+    setText('provider-desc', p[1]);
+    setText('provider-result', p[2]);
+    setText('provider-detail', p[3]);
+    setText('provider-feedback', 'Provider 已切换；tool-fs 的调用仍然是 ctx.fs.readFile(path)。');
+  }));
+})();
+</script>
+</body>
+</html>

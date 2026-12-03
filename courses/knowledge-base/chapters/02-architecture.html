@@ -1,9 +1,116 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="theme-color" content="#f8f7f4"><meta name="viewport" content="width=device-width,initial-scale=1"><title>02 · 总体架构：数据面、控制面与在线查询面</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head><body><header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav></header><main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← 知识系统总览</a><div class="nav-group-label">架构、接入与检索</div><a href="00-landscape.html">00 · 知识系统全景</a><a href="01-requirements.html">01 · 需求建模</a><a class="selected" href="02-architecture.html">02 · 总体架构</a><a href="03-ingestion.html">03 · 数据接入</a><a href="04-parsing.html">04 · 文档解析</a><a href="05-chunking.html">05 · 切分与表示</a><a href="06-embedding-index.html">06 · Embedding 与索引</a><a href="07-vector-db.html">07 · 向量数据库</a><a href="08-advanced-retrieval.html">08 · 高级检索</a><a href="09-graph-rag.html">09 · GraphRAG</a><a href="10-generation.html">10 · 生成与引用</a><div class="nav-group-label">评估、治理与开源生态</div><a href="11-evaluation.html">11 · 评估体系</a><a href="12-observability.html">12 · 可观测性</a><a href="13-governance.html">13 · 安全与权限</a><a href="14-lifecycle.html">14 · 数据生命周期</a><a href="15-ecosystem.html">15 · 开源生态选型</a><a href="16-weknora.html">16 · WeKnora 源码</a><a href="17-business.html">17 · 业务场景总览</a><a href="18-production.html">18 · 生产部署</a><a href="19-capstone.html">19 · 综合实战</a><div class="nav-group-label">产品落地与治理运营</div><a href="20-product-map.html">20 · 知识产品地图</a><a href="21-enterprise-search.html">21 · 企业搜索产品</a><a href="22-customer-support.html">22 · 智能客服产品</a><a href="23-engineering-copilot.html">23 · 研发知识助手</a><a href="24-legal-compliance.html">24 · 法务与合规产品</a><a href="25-personal-wiki.html">25 · 个人知识与团队 Wiki</a><a href="26-analytics-decision.html">26 · 数据分析与决策产品</a><a href="27-product-architecture.html">27 · 知识产品架构</a><a href="28-governance-operations.html">28 · 知识治理运营</a><a href="29-quality-lineage.html">29 · 知识质量与血缘</a></aside><article class="lesson"><div class="lesson-overline">CHAPTER 02 <span>ARCHITECTURE / 约 35 分钟</span></div><h1>总体架构：数据面、控制面与在线查询面</h1><p class="lead">知识库既有离线/异步的数据工程，也有在线的低延迟查询链路。把两条链路和治理控制面分开，是可靠性和可扩展性的基础。</p>
-<h2>1. 三个逻辑平面</h2><div class="concept-grid"><div><small>DATA PLANE</small><b>数据面</b><p>连接器、解析、切分、embedding、索引、对象存储、搜索。</p></div><div><small>QUERY PLANE</small><b>查询面</b><p>身份解析、路由、查询改写、检索、重排、上下文构建、生成。</p></div><div><small>CONTROL PLANE</small><b>控制面</b><p>租户、权限、数据源配置、任务调度、版本、审计、配额和策略。</p></div></div>
-<h2>2. 异步 ingestion 与同步 query</h2><div class="diagram-card"><div class="diagram-title">TWO PIPELINES + GOVERNANCE</div><div class="stage-list"><div><section><b>Ingestion（异步）</b><p>Connector → Raw Object → Parse → Normalize → Chunk → Embed → Index → Publish Version</p></section></div><div><section><b>Query（在线）</b><p>Authenticate → ACL → Route → Retrieve → Fuse → Rerank → Assemble Evidence → Generate → Verify</p></section></div><div><section><b>Governance（贯穿）</b><p>Tenant / Identity / Policy / Audit / Version / Quota / Data Retention</p></section></div></div></div>
-<h2>3. 关键存储职责</h2><table class="metric-table"><tr><th>存储</th><th>建议保存</th><th>不应该承担</th></tr><tr><td>Object Storage</td><td>原始文件、解析产物、图片、版本快照。</td><td>复杂检索和权限决策。</td></tr><tr><td>Relational DB</td><td>租户、用户、文档元数据、任务、版本、ACL。</td><td>大规模语义近邻的唯一索引（除非规模合适）。</td></tr><tr><td>Search / Vector</td><td>文本倒排、向量、稀疏向量、可过滤 payload。</td><td>权威原件与完整业务事务。</td></tr><tr><td>Graph DB</td><td>实体、关系、来源与多跳关系。</td><td>自动替代所有全文/向量检索。</td></tr><tr><td>Queue</td><td>解析、embedding、重建、同步等任务事件。</td><td>长期业务事实的唯一来源。</td></tr><tr><td>Cache</td><td>模型结果、检索结果、权限决策的安全缓存。</td><td>忽略 tenant/principal/ACL 版本的跨用户缓存。</td></tr></table>
-<h2>4. 可重放与版本化</h2><p>每个文档应具有稳定的 source identity、source version、parser version、chunker version、embedding model/version 和 index version。这样才能解释一个结果来自哪个原文件、哪套解析逻辑与哪次索引构建。</p>
-<div class="code-card"><div class="code-head"><span>INDEX RECORD / CONCEPTUAL</span><button data-copy="record-code">复制</button></div><pre><code id="record-code" class="language-json">{
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#f8f7f4">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>02 · 总体架构：数据面、控制面与在线查询面</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="stylesheet" href="../course.css">
+<link rel="stylesheet" href="../lesson.css"></head>
+
+<body>
+<header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
+</header>
+
+<main class="lesson-layout">
+<aside class="lesson-nav">
+  <a href="../index.html" class="back">← 知识系统总览</a>
+<div class="nav-group-label">架构、接入与检索</div>
+
+  <a href="00-landscape.html">00 · 知识系统全景</a>
+  <a href="01-requirements.html">01 · 需求建模</a>
+  <a class="selected" href="02-architecture.html">02 · 总体架构</a>
+  <a href="03-ingestion.html">03 · 数据接入</a>
+  <a href="04-parsing.html">04 · 文档解析</a>
+  <a href="05-chunking.html">05 · 切分与表示</a>
+  <a href="06-embedding-index.html">06 · Embedding 与索引</a>
+  <a href="07-vector-db.html">07 · 向量数据库</a>
+  <a href="08-advanced-retrieval.html">08 · 高级检索</a>
+  <a href="09-graph-rag.html">09 · GraphRAG</a>
+  <a href="10-generation.html">10 · 生成与引用</a>
+<div class="nav-group-label">评估、治理与开源生态</div>
+
+  <a href="11-evaluation.html">11 · 评估体系</a>
+  <a href="12-observability.html">12 · 可观测性</a>
+  <a href="13-governance.html">13 · 安全与权限</a>
+  <a href="14-lifecycle.html">14 · 数据生命周期</a>
+  <a href="15-ecosystem.html">15 · 开源生态选型</a>
+  <a href="16-weknora.html">16 · WeKnora 源码</a>
+  <a href="17-business.html">17 · 业务场景总览</a>
+  <a href="18-production.html">18 · 生产部署</a>
+  <a href="19-capstone.html">19 · 综合实战</a>
+<div class="nav-group-label">产品落地与治理运营</div>
+
+  <a href="20-product-map.html">20 · 知识产品地图</a>
+  <a href="21-enterprise-search.html">21 · 企业搜索产品</a>
+  <a href="22-customer-support.html">22 · 智能客服产品</a>
+  <a href="23-engineering-copilot.html">23 · 研发知识助手</a>
+  <a href="24-legal-compliance.html">24 · 法务与合规产品</a>
+  <a href="25-personal-wiki.html">25 · 个人知识与团队 Wiki</a>
+  <a href="26-analytics-decision.html">26 · 数据分析与决策产品</a>
+  <a href="27-product-architecture.html">27 · 知识产品架构</a>
+  <a href="28-governance-operations.html">28 · 知识治理运营</a>
+  <a href="29-quality-lineage.html">29 · 知识质量与血缘</a>
+</aside>
+
+<article class="lesson">
+<div class="lesson-overline">CHAPTER 02 <span>ARCHITECTURE / 约 35 分钟</span></div>
+
+<h1>总体架构：数据面、控制面与在线查询面</h1>
+<p class="lead">知识库既有离线/异步的数据工程，也有在线的低延迟查询链路。把两条链路和治理控制面分开，是可靠性和可扩展性的基础。</p>
+
+<h2>1. 三个逻辑平面</h2>
+<div class="concept-grid">
+<div><small>DATA PLANE</small><b>数据面</b>
+<p>连接器、解析、切分、embedding、索引、对象存储、搜索。</p></div>
+
+<div><small>QUERY PLANE</small><b>查询面</b>
+<p>身份解析、路由、查询改写、检索、重排、上下文构建、生成。</p></div>
+
+<div><small>CONTROL PLANE</small><b>控制面</b>
+<p>租户、权限、数据源配置、任务调度、版本、审计、配额和策略。</p></div>
+</div>
+
+<h2>2. 异步 ingestion 与同步 query</h2>
+<div class="diagram-card">
+<div class="diagram-title">TWO PIPELINES + GOVERNANCE</div>
+
+<div class="stage-list">
+<div>
+<section><b>Ingestion（异步）</b>
+<p>Connector → Raw Object → Parse → Normalize → Chunk → Embed → Index → Publish Version</p></section>
+</div>
+
+<div>
+<section><b>Query（在线）</b>
+<p>Authenticate → ACL → Route → Retrieve → Fuse → Rerank → Assemble Evidence → Generate → Verify</p></section>
+</div>
+
+<div>
+<section><b>Governance（贯穿）</b>
+<p>Tenant / Identity / Policy / Audit / Version / Quota / Data Retention</p></section>
+</div>
+</div>
+</div>
+
+<h2>3. 关键存储职责</h2>
+<table class="metric-table">
+<tr><th>存储</th><th>建议保存</th><th>不应该承担</th></tr>
+<tr><td>Object Storage</td><td>原始文件、解析产物、图片、版本快照。</td><td>复杂检索和权限决策。</td></tr>
+<tr><td>Relational DB</td><td>租户、用户、文档元数据、任务、版本、ACL。</td><td>大规模语义近邻的唯一索引（除非规模合适）。</td></tr>
+<tr><td>Search / Vector</td><td>文本倒排、向量、稀疏向量、可过滤 payload。</td><td>权威原件与完整业务事务。</td></tr>
+<tr><td>Graph DB</td><td>实体、关系、来源与多跳关系。</td><td>自动替代所有全文/向量检索。</td></tr>
+<tr><td>Queue</td><td>解析、embedding、重建、同步等任务事件。</td><td>长期业务事实的唯一来源。</td></tr>
+<tr><td>Cache</td><td>模型结果、检索结果、权限决策的安全缓存。</td><td>忽略 tenant/principal/ACL 版本的跨用户缓存。</td></tr></table>
+
+<h2>4. 可重放与版本化</h2>
+<p>每个文档应具有稳定的 source identity、source version、parser version、chunker version、embedding model/version 和 index version。这样才能解释一个结果来自哪个原文件、哪套解析逻辑与哪次索引构建。</p>
+
+<div class="code-card">
+<div class="code-head"><span>INDEX RECORD / CONCEPTUAL</span><button data-copy="record-code">复制</button></div>
+<pre><code id="record-code" class="language-json">{
   "tenant_id": "tenant_a",
   "document_id": "policy-001",
   "source_version": "etag:8f31",
@@ -14,4 +121,17 @@
   "valid_from": "2026-11-01T00:00:00Z",
   "index_generation": 42
 }</code></pre></div>
-<h2>5. 架构设计练习</h2><div class="checkpoint"><p>某个 100MB PDF 解析需要 3 分钟。用户上传后，是否应该让 HTTP 请求一直等到 embedding 和向量写入结束？</p><details><summary>参考答案</summary><p>通常不应该。上传接口应保存原件和任务记录，返回 job ID；后台队列执行解析和索引，状态机暴露阶段进度与失败原因。发布时使用 generation/version 做原子切换，避免用户查询到半成品。</p></details></div><div class="lesson-footer"><a href="01-requirements.html">← 01 · 需求建模</a><a class="next" href="03-ingestion.html">下一章：03 · 数据接入 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+
+<h2>5. 架构设计练习</h2>
+<div class="checkpoint">
+<p>某个 100MB PDF 解析需要 3 分钟。用户上传后，是否应该让 HTTP 请求一直等到 embedding 和向量写入结束？</p>
+<details>
+<summary>参考答案</summary>
+<p>通常不应该。上传接口应保存原件和任务记录，返回 job ID；后台队列执行解析和索引，状态机暴露阶段进度与失败原因。发布时使用 generation/version 做原子切换，避免用户查询到半成品。</p></details>
+</div>
+
+<div class="lesson-footer"><a href="01-requirements.html">← 01 · 需求建模</a><a class="next" href="03-ingestion.html">下一章：03 · 数据接入 →</a></div>
+</article>
+</main>
+<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body>
+</html>

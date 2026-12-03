@@ -103,6 +103,33 @@
       brand.innerHTML = '<span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span>';
     }
 
+    // Sync unified topbar links across all non-home pages so older tracks include Tracks 03 & 04
+    const curPath = normalizePath(window.location.pathname);
+    const nav = topbar.querySelector('nav');
+    if (nav && curPath !== 'index.html') {
+      const ghLink = nav.querySelector('a.github');
+      const existingTools = nav.querySelector('.topbar-tools');
+      const navItems = [
+        { label: '工作台', href: 'index.html', active: false, mobileHide: false },
+        { label: 'DSH', href: 'courses/dsh/index.html', active: curPath.startsWith('courses/dsh/'), mobileHide: true },
+        { label: '知识系统', href: 'courses/knowledge-base/index.html', active: curPath.startsWith('courses/knowledge-base/'), mobileHide: true },
+        { label: '智能体平台', href: 'courses/agent-platforms/index.html', active: curPath.startsWith('courses/agent-platforms/'), mobileHide: true },
+        { label: '模型部署', href: 'courses/model-deployment/index.html', active: curPath.startsWith('courses/model-deployment/'), mobileHide: true },
+        { label: '基础知识', href: 'foundations/index.html', active: curPath.startsWith('foundations/'), mobileHide: true }
+      ];
+      nav.innerHTML = '';
+      for (const item of navItems) {
+        const a = document.createElement('a');
+        a.href = toSiteUrl(item.href);
+        a.textContent = item.label;
+        if (item.active) a.classList.add('active');
+        else if (item.mobileHide) a.classList.add('hide-mobile');
+        nav.appendChild(a);
+      }
+      if (ghLink) nav.appendChild(ghLink);
+      if (existingTools) nav.appendChild(existingTools);
+    }
+
     let tools = topbar.querySelector('.topbar-tools');
     if (!tools) {
       tools = document.createElement('div');
@@ -410,8 +437,41 @@
       headings.forEach(h => observer.observe(h));
     }
 
-    // Mobile collapsible sidebar toggle for lesson pages
+    // Dynamically synchronize left chapter sidebar (.lesson-nav) and bottom prev/next (.lesson-footer) from catalog.js
     const sidebar = document.querySelector('.lesson-nav');
+    if (sidebar && match && match.track.id !== 'foundations') {
+      const items = match.track.items || [];
+      const curIdx = items.findIndex(it => it.path === currentPath);
+      let navHtml = `<a href="../index.html" class="back">← ${escapeHtml(match.track.title)} 总览</a>`;
+      let lastGroup = '';
+      for (const it of items) {
+        if (it.group && it.group !== lastGroup) {
+          lastGroup = it.group;
+          navHtml += `<div class="nav-group-label">${escapeHtml(lastGroup)}</div>`;
+        }
+        const fileName = it.path.split('/').pop();
+        const cls = [];
+        if (it.path === currentPath) cls.push('selected');
+        if (prog.done[it.path]) cls.push('is-done');
+        navHtml += `<a${cls.length ? ` class="${cls.join(' ')}"` : ''} href="${escapeHtml(fileName)}">${escapeHtml(it.no)} · ${escapeHtml(it.title)}</a>`;
+      }
+      sidebar.innerHTML = navHtml;
+
+      const footer = article.querySelector('.lesson-footer');
+      if (footer && curIdx >= 0) {
+        const prev = curIdx > 0 ? items[curIdx - 1] : null;
+        const next = curIdx < items.length - 1 ? items[curIdx + 1] : null;
+        const prevHtml = prev
+          ? `<a href="${escapeHtml(prev.path.split('/').pop())}">← ${escapeHtml(prev.no)} · ${escapeHtml(prev.title)}</a>`
+          : `<a href="../index.html">← 返回专题总览</a>`;
+        const nextHtml = next
+          ? `<a class="next" href="${escapeHtml(next.path.split('/').pop())}">下一章：${escapeHtml(next.no)} · ${escapeHtml(next.title)} →</a>`
+          : `<a class="next" href="../index.html">返回专题总览 ↑</a>`;
+        footer.innerHTML = prevHtml + nextHtml;
+      }
+    }
+
+    // Mobile collapsible sidebar toggle for lesson pages
     if (sidebar && !document.querySelector('.mobile-nav-toggle')) {
       const toggle = document.createElement('button');
       toggle.type = 'button';
@@ -432,7 +492,7 @@
     const curDir = normalizePath(window.location.pathname).split('/').slice(0, -1).join('/');
     document.querySelectorAll('.lesson-nav a[href], .chapter-list a.chapter[href]').forEach(a => {
       const href = a.getAttribute('href') || '';
-      if (!href || href.startsWith('http') || href.startsWith('#') || href.includes('index.html')) return;
+      if (!href || href.startsWith('http') || href.startsWith('#') || href === 'index.html' || href.endsWith('/index.html')) return;
       const resolved = resolveRelative(curDir, href);
       a.classList.toggle('is-done', Boolean(prog.done[resolved]));
     });

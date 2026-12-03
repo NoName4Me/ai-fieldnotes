@@ -1,7 +1,187 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="theme-color" content="#f8f7f4"><meta name="viewport" content="width=device-width,initial-scale=1"><title>14 · 增量更新、删除、版本与索引一致性</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head><body><header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav></header><main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← 知识系统总览</a><div class="nav-group-label">架构、接入与检索</div><a href="00-landscape.html">00 · 知识系统全景</a><a href="01-requirements.html">01 · 需求建模</a><a href="02-architecture.html">02 · 总体架构</a><a href="03-ingestion.html">03 · 数据接入</a><a href="04-parsing.html">04 · 文档解析</a><a href="05-chunking.html">05 · 切分与表示</a><a href="06-embedding-index.html">06 · Embedding 与索引</a><a href="07-vector-db.html">07 · 向量数据库</a><a href="08-advanced-retrieval.html">08 · 高级检索</a><a href="09-graph-rag.html">09 · GraphRAG</a><a href="10-generation.html">10 · 生成与引用</a><div class="nav-group-label">评估、治理与开源生态</div><a href="11-evaluation.html">11 · 评估体系</a><a href="12-observability.html">12 · 可观测性</a><a href="13-governance.html">13 · 安全与权限</a><a class="selected" href="14-lifecycle.html">14 · 数据生命周期</a><a href="15-ecosystem.html">15 · 开源生态选型</a><a href="16-weknora.html">16 · WeKnora 源码</a><a href="17-business.html">17 · 业务场景总览</a><a href="18-production.html">18 · 生产部署</a><a href="19-capstone.html">19 · 综合实战</a><div class="nav-group-label">产品落地与治理运营</div><a href="20-product-map.html">20 · 知识产品地图</a><a href="21-enterprise-search.html">21 · 企业搜索产品</a><a href="22-customer-support.html">22 · 智能客服产品</a><a href="23-engineering-copilot.html">23 · 研发知识助手</a><a href="24-legal-compliance.html">24 · 法务与合规产品</a><a href="25-personal-wiki.html">25 · 个人知识与团队 Wiki</a><a href="26-analytics-decision.html">26 · 数据分析与决策产品</a><a href="27-product-architecture.html">27 · 知识产品架构</a><a href="28-governance-operations.html">28 · 知识治理运营</a><a href="29-quality-lineage.html">29 · 知识质量与血缘</a></aside><article class="lesson"><div class="lesson-overline">CHAPTER 14 <span>LIFECYCLE / 约 35 分钟</span></div><h1>增量更新、删除、版本与索引一致性</h1><p class="lead">知识系统中的更新会穿过对象存储、元数据库、多个索引、缓存和图谱。需要显式的版本模型、发布边界和修复流程，才能避免新旧内容混杂。</p>
-<details class="concept-note"><summary>基础概念：B+Tree / LSM-Tree、MVCC 与最终一致性窗口</summary><p>主业务库与向量/倒排索引通常是异构存储，文档删除与重建索引天然存在最终一致性窗口，需要版本号、双写与 Tombstone 清理策略配合。</p><a href="../../../foundations/data-and-retrieval.html#engines" target="_blank" rel="noreferrer">深入学习：05 · 数据存储与检索基础（存储引擎与事件溯源） ↗</a></details><h2>1. Source version 与 index generation</h2><p>Source version 代表上游事实的版本；index generation 代表某次完整/增量构建的发布集合。它们不要混成一个字段。一次 pipeline 可能用新 parser 或 embedding 处理相同 source version，产生新的 generation。</p>
-<h2>2. 蓝绿索引与原子切换</h2><div class="stage-list"><div><section><b>Snapshot</b><p>固定数据源版本集合与 pipeline manifest。</p></section></div><div><section><b>Build new generation</b><p>在新索引中完整写入或增量应用，旧索引继续服务。</p></section></div><div><section><b>Validate</b><p>检查文档数、chunk 数、向量维度、goldset 指标、ACL 与抽样引用。</p></section></div><div><section><b>Switch pointer</b><p>路由层原子更新 active generation。</p></section></div><div><section><b>Rollback / cleanup</b><p>保留回滚窗口，确认稳定后清理旧 generation。</p></section></div></div>
-<h2>3. 删除传播链</h2><p>删除事件应包含删除范围、版本和原因。传播到原始对象（按留存策略）、解析产物、Chunk、dense/sparse index、graph edges、cache、检索结果快照和导出。对备份和法律保留应按策略处理，并能证明清理完成。</p>
-<h2>4. 一致性模式比较</h2><table class="metric-table"><tr><th>模式</th><th>特征</th><th>适用</th></tr><tr><td>Strong publish boundary</td><td>新版本完成校验才对外可见。</td><td>制度/合同等版本敏感场景。</td></tr><tr><td>Eventual indexing</td><td>短时间索引滞后，任务异步完成。</td><td>普通知识问答、低风险内容。</td></tr><tr><td>Dual read / shadow</td><td>新旧索引并行验证或影子流量。</td><td>大规模迁移、模型/解析器升级。</td></tr></table>
-<h2>5. 幂等与可重放</h2><p>每个 pipeline stage 的输出都可由输入版本与配置版本确定；失败后从最近成功边界重试。写入操作要幂等，不能因重复消息产生重复 Chunk 或重复关系。</p>
-<h2>检查点</h2><div class="checkpoint"><p>一个文档只是改了标题，但内容未变。是否必须重新计算所有 Embedding？</p><details><summary>参考答案</summary><p>取决于标题是否进入 Chunk 内容/上下文前缀。若标题参与 contextual prefix 或过滤元数据，相关 chunk 可能要更新；可用内容 hash 与依赖图确定最小重算范围。</p></details></div><div class="lesson-footer"><a href="13-governance.html">← 13 · 安全与权限</a><a class="next" href="15-ecosystem.html">下一章：15 · 开源生态选型 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#f8f7f4">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>14 · 增量更新、删除、版本与索引一致性</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="stylesheet" href="../course.css">
+<link rel="stylesheet" href="../lesson.css"></head>
+
+<body>
+<header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
+</header>
+
+<main class="lesson-layout">
+<aside class="lesson-nav">
+  <a href="../index.html" class="back">← 知识系统总览</a>
+<div class="nav-group-label">架构、接入与检索</div>
+
+  <a href="00-landscape.html">00 · 知识系统全景</a>
+  <a href="01-requirements.html">01 · 需求建模</a>
+  <a href="02-architecture.html">02 · 总体架构</a>
+  <a href="03-ingestion.html">03 · 数据接入</a>
+  <a href="04-parsing.html">04 · 文档解析</a>
+  <a href="05-chunking.html">05 · 切分与表示</a>
+  <a href="06-embedding-index.html">06 · Embedding 与索引</a>
+  <a href="07-vector-db.html">07 · 向量数据库</a>
+  <a href="08-advanced-retrieval.html">08 · 高级检索</a>
+  <a href="09-graph-rag.html">09 · GraphRAG</a>
+  <a href="10-generation.html">10 · 生成与引用</a>
+<div class="nav-group-label">评估、治理与开源生态</div>
+
+  <a href="11-evaluation.html">11 · 评估体系</a>
+  <a href="12-observability.html">12 · 可观测性</a>
+  <a href="13-governance.html">13 · 安全与权限</a>
+  <a class="selected" href="14-lifecycle.html">14 · 数据生命周期</a>
+  <a href="15-ecosystem.html">15 · 开源生态选型</a>
+  <a href="16-weknora.html">16 · WeKnora 源码</a>
+  <a href="17-business.html">17 · 业务场景总览</a>
+  <a href="18-production.html">18 · 生产部署</a>
+  <a href="19-capstone.html">19 · 综合实战</a>
+<div class="nav-group-label">产品落地与治理运营</div>
+
+  <a href="20-product-map.html">20 · 知识产品地图</a>
+  <a href="21-enterprise-search.html">21 · 企业搜索产品</a>
+  <a href="22-customer-support.html">22 · 智能客服产品</a>
+  <a href="23-engineering-copilot.html">23 · 研发知识助手</a>
+  <a href="24-legal-compliance.html">24 · 法务与合规产品</a>
+  <a href="25-personal-wiki.html">25 · 个人知识与团队 Wiki</a>
+  <a href="26-analytics-decision.html">26 · 数据分析与决策产品</a>
+  <a href="27-product-architecture.html">27 · 知识产品架构</a>
+  <a href="28-governance-operations.html">28 · 知识治理运营</a>
+  <a href="29-quality-lineage.html">29 · 知识质量与血缘</a>
+</aside>
+
+<article class="lesson">
+<div class="lesson-overline">CHAPTER 14 <span>LIFECYCLE / 约 35 分钟</span></div>
+
+<h1>增量更新、删除、版本与索引一致性</h1>
+<p class="lead">知识系统中的更新会穿过对象存储、元数据库、多个索引、缓存和图谱。需要显式的版本模型、发布边界和修复流程，才能避免新旧内容混杂。</p>
+
+<details class="concept-note">
+<summary>基础概念：B+Tree / LSM-Tree、MVCC 与最终一致性窗口</summary>
+<p>主业务库与向量/倒排索引通常是异构存储，文档删除与重建索引天然存在最终一致性窗口，需要版本号、双写与 Tombstone 清理策略配合。</p><a href="../../../foundations/data-and-retrieval.html#engines" target="_blank" rel="noreferrer">深入学习：05 · 数据存储与检索基础（存储引擎与事件溯源） ↗</a></details>
+
+<h2>1. Source version 与 index generation</h2>
+<p>Source version 代表上游事实的版本；index generation 代表某次完整/增量构建的发布集合。它们不要混成一个字段。一次 pipeline 可能用新 parser 或 embedding 处理相同 source version，产生新的 generation。</p>
+
+<h2>2. 蓝绿索引与原子切换</h2>
+<div class="stage-list">
+<div>
+<section><b>Snapshot</b>
+<p>固定数据源版本集合与 pipeline manifest。</p></section>
+</div>
+
+<div>
+<section><b>Build new generation</b>
+<p>在新索引中完整写入或增量应用，旧索引继续服务。</p></section>
+</div>
+
+<div>
+<section><b>Validate</b>
+<p>检查文档数、chunk 数、向量维度、goldset 指标、ACL 与抽样引用。</p></section>
+</div>
+
+<div>
+<section><b>Switch pointer</b>
+<p>路由层原子更新 active generation。</p></section>
+</div>
+
+<div>
+<section><b>Rollback / cleanup</b>
+<p>保留回滚窗口，确认稳定后清理旧 generation。</p></section>
+</div>
+</div>
+
+<h2>3. 删除传播链</h2>
+<p>删除事件应包含删除范围、版本和原因。传播到原始对象（按留存策略）、解析产物、Chunk、dense/sparse index、graph edges、cache、检索结果快照和导出。对备份和法律保留应按策略处理，并能证明清理完成。</p>
+
+<h2>4. 一致性模式比较</h2>
+<table class="metric-table">
+<tr><th>模式</th><th>特征</th><th>适用</th></tr>
+<tr><td>Strong publish boundary</td><td>新版本完成校验才对外可见。</td><td>制度/合同等版本敏感场景。</td></tr>
+<tr><td>Eventual indexing</td><td>短时间索引滞后，任务异步完成。</td><td>普通知识问答、低风险内容。</td></tr>
+<tr><td>Dual read / shadow</td><td>新旧索引并行验证或影子流量。</td><td>大规模迁移、模型/解析器升级。</td></tr></table>
+
+<h2>5. 幂等与可重放</h2>
+<p>每个 pipeline stage 的输出都可由输入版本与配置版本确定；失败后从最近成功边界重试。写入操作要幂等，不能因重复消息产生重复 Chunk 或重复关系。</p>
+
+<h2>检查点</h2>
+<div class="checkpoint">
+<p>一个文档只是改了标题，但内容未变。是否必须重新计算所有 Embedding？</p>
+<details>
+<summary>参考答案</summary>
+<p>取决于标题是否进入 Chunk 内容/上下文前缀。若标题参与 contextual prefix 或过滤元数据，相关 chunk 可能要更新；可用内容 hash 与依赖图确定最小重算范围。</p></details>
+</div>
+
+<!-- KB_DEEP_14-lifecycle.html -->
+<h2>增量同步、软删墓碑与多索引世代切换架构</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>OUTBOX &amp; GENERATION-BASED INDEX CONSISTENCY</span><span>杜绝幽灵旧块残留与换模型期间的在线中断</span></div>
+  <div class="pipeline">
+    <div><b>1. Source &amp; Tombstone</b><small>主库事务内写入新版本或 <code>deleted_at</code> 墓碑并追加 Outbox 事件</small></div>
+    <i>→</i>
+    <div><b>2. Generation Build</b><small>Worker 构建新 <code>doc_version</code> 切片写入稠密与稀疏双索引</small></div>
+    <i>→</i>
+    <div><b>3. Atomic Pointer Swap</b><small>在线查询过滤 <code>active_version = v_new</code> 原子生效，零停机切换</small></div>
+    <i>→</i>
+    <div class="pipeline-final"><b>4. Async GC Sweeper</b><small>宽限期后异步物理清理旧版本向量、BM25 倒排项与缓存</small></div>
+  </div>
+</div>
+<h2>交互实验：文档删除与索引版本切换窗口推演器</h2>
+<div class="lab" id="kb14-sync-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · CONSISTENCY WINDOW</span><b>删除传播策略与泄露风险推演</b></div>
+  <div class="lab-grid-inputs">
+    <label>删除执行策略
+      <select id="kb14-mode">
+        <option value="async-only">仅异步删向量库（无主库预过滤）</option>
+        <option value="soft-join">主库软删 + 检索后过滤（Post-filter）</option>
+        <option value="outbox-gen" selected>主库墓碑 + Pre-filter 版本号 + Outbox GC（推荐）</option>
+      </select>
+    </label>
+    <label>异步队列积压延迟（秒）
+      <input id="kb14-lag" type="number" min="0" max="3600" value="120">
+    </label>
+  </div>
+  <div class="lab-metrics">
+    <div class="lab-metric"><small>已删文档泄露窗口</small><strong id="kb14-leak">—</strong></div>
+    <div class="lab-metric"><small>Top-K 结果被掏空风险</small><strong id="kb14-hole">—</strong></div>
+    <div class="lab-metric"><small>生产合规评级</small><strong id="kb14-grade">—</strong></div>
+  </div>
+  <pre id="kb14-out"></pre>
+</div>
+<div class="lesson-footer"><a href="13-governance.html">← 13 · 安全与权限</a><a class="next" href="15-ecosystem.html">下一章：15 · 开源生态选型 →</a></div>
+</article>
+</main>
+<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function run() {
+    const mode = $('kb14-mode').value;
+    const lag = Math.max(0, parseInt($('kb14-lag').value, 10) || 0);
+    if (mode === 'async-only') {
+      $('kb14-leak').textContent = lag + 's 暴露窗口';
+      $('kb14-hole').textContent = '低';
+      $('kb14-grade').textContent = '高危（严禁用于涉密库）';
+      $('kb14-out').textContent = `队列积压 ${lag}s 期间，已撤销制度或离职权限文档仍会被向量库直接召回并进入模型上下文！`;
+    } else if (mode === 'soft-join') {
+      $('kb14-leak').textContent = '0s（已拦截）';
+      $('kb14-hole').textContent = lag > 60 ? '高（旧块占满候选池）' : '中';
+      $('kb14-grade').textContent = '可用但大量删除时召回退化';
+      $('kb14-out').textContent = `虽然回表剔除了已删文档，但在 ${lag}s GC 完成前，大量旧向量仍占据 ANN Top-K 槽位，可能导致最终有效结果不足。`;
+    } else {
+      $('kb14-leak').textContent = '0s（强一致屏蔽）';
+      $('kb14-hole').textContent = '低（下推过滤）';
+      $('kb14-grade').textContent = '生产推荐方案';
+      $('kb14-out').textContent = `查询直接带 status='active' 与 active_generation 下推过滤，即便异步物理清理延迟 ${lag}s，线上也零泄露且不挤占 Top-K。`;
+    }
+  }
+  ['kb14-mode', 'kb14-lag'].forEach(id => $(id).addEventListener('input', run));
+  run();
+})();
+</script>
+</body>
+</html>

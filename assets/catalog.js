@@ -157,8 +157,15 @@ window.AI_NOTEBOOK_CATALOG = {
     { id: 'doc-dsh-arch', title: 'DSH 高级架构、框架比较与 Mini Harness（16–18）', path: 'courses/dsh/architecture-and-practice.md', group: '深度讲义与研究笔记', tags: 'dsh context multi-agent langgraph autogen crewai' },
     { id: 'doc-dsh-comp', title: 'Agent Framework 横向对比方法论', path: 'courses/dsh/comparisons/README.md', group: '深度讲义与研究笔记', tags: 'comparison langgraph autogen pydantic-ai' },
     { id: 'doc-dsh-lab', title: 'Mini Harness TypeScript 实战路线', path: 'courses/dsh/labs/README.md', group: '深度讲义与研究笔记', tags: 'mini harness lab typescript' },
+    { id: 'doc-kb-lab', title: 'Knowledge Systems 混合检索与 ACL 评测实验', path: 'courses/knowledge-base/labs/hybrid-rag-eval/README.md', group: '深度讲义与研究笔记', tags: 'rag hybrid bm25 rrf acl eval lab' },
+    { id: 'doc-ap-lab', title: 'Agent Platforms 最小 MCP Server 与沙箱实验', path: 'courses/agent-platforms/labs/minimal-mcp-server/README.md', group: '深度讲义与研究笔记', tags: 'mcp jsonrpc sandbox ssrf lab' },
+    { id: 'doc-md-lab', title: 'DeepSeek Flash 算卡器与 vLLM/SGLang 部署套件', path: 'courses/model-deployment/labs/flash-deploy-kit/README.md', group: '深度讲义与研究笔记', tags: 'deepseek flash vllm sglang pd vram lab' },
     { id: 'doc-dsh-src', title: 'DSH 源码深度分析与证据索引', path: 'docs/dsh-source-analysis.md', group: '深度讲义与研究笔记', tags: 'source analysis evidence' },
+    { id: 'doc-dsh-ev', title: 'DSH 源码证据清单（Commit 与路径索引）', path: 'docs/dsh-source-evidence.md', group: '深度讲义与研究笔记', tags: 'source evidence commit path' },
+    { id: 'doc-dsh-tool', title: 'DSH Tool Registry 与 Loader 源码解析', path: 'docs/dsh-tool-registry-loader.md', group: '深度讲义与研究笔记', tags: 'tool registry loader scope dsh' },
+    { id: 'doc-dsh-ctx', title: 'DSH Prompt Assembly 与 Context Admission 解析', path: 'docs/dsh-prompt-context-admission.md', group: '深度讲义与研究笔记', tags: 'prompt assembly context admission kv cache' },
     { id: 'doc-dsh-road', title: 'DSH 深度研究路线（19–22）', path: 'docs/dsh-deep-dive-roadmap.md', group: '深度讲义与研究笔记', tags: 'roadmap concurrency durability protocol' },
+    { id: 'doc-kb-ap-ev', title: 'WeKnora 与开源智能体平台源码核验基线', path: 'docs/weknora-and-platforms-evidence.md', group: '深度讲义与研究笔记', tags: 'weknora coze dify langgraph fastgpt commit source evidence' },
     { id: 'doc-fn-map', title: 'AI Foundations 知识映射表', path: 'docs/ai-foundations-map.md', group: '深度讲义与研究笔记', tags: 'foundations mapping' }
   ],
   queue: [

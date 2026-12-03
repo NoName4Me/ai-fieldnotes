@@ -1,18 +1,201 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="theme-color" content="#f8f7f4"><meta name="viewport" content="width=device-width,initial-scale=1"><title>19 · 毕业设计：构建可评估的企业知识系统</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head><body><header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav></header><main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← 知识系统总览</a><div class="nav-group-label">架构、接入与检索</div><a href="00-landscape.html">00 · 知识系统全景</a><a href="01-requirements.html">01 · 需求建模</a><a href="02-architecture.html">02 · 总体架构</a><a href="03-ingestion.html">03 · 数据接入</a><a href="04-parsing.html">04 · 文档解析</a><a href="05-chunking.html">05 · 切分与表示</a><a href="06-embedding-index.html">06 · Embedding 与索引</a><a href="07-vector-db.html">07 · 向量数据库</a><a href="08-advanced-retrieval.html">08 · 高级检索</a><a href="09-graph-rag.html">09 · GraphRAG</a><a href="10-generation.html">10 · 生成与引用</a><div class="nav-group-label">评估、治理与开源生态</div><a href="11-evaluation.html">11 · 评估体系</a><a href="12-observability.html">12 · 可观测性</a><a href="13-governance.html">13 · 安全与权限</a><a href="14-lifecycle.html">14 · 数据生命周期</a><a href="15-ecosystem.html">15 · 开源生态选型</a><a href="16-weknora.html">16 · WeKnora 源码</a><a href="17-business.html">17 · 业务场景总览</a><a href="18-production.html">18 · 生产部署</a><a class="selected" href="19-capstone.html">19 · 综合实战</a><div class="nav-group-label">产品落地与治理运营</div><a href="20-product-map.html">20 · 知识产品地图</a><a href="21-enterprise-search.html">21 · 企业搜索产品</a><a href="22-customer-support.html">22 · 智能客服产品</a><a href="23-engineering-copilot.html">23 · 研发知识助手</a><a href="24-legal-compliance.html">24 · 法务与合规产品</a><a href="25-personal-wiki.html">25 · 个人知识与团队 Wiki</a><a href="26-analytics-decision.html">26 · 数据分析与决策产品</a><a href="27-product-architecture.html">27 · 知识产品架构</a><a href="28-governance-operations.html">28 · 知识治理运营</a><a href="29-quality-lineage.html">29 · 知识质量与血缘</a></aside><article class="lesson"><div class="lesson-overline">CHAPTER 19 <span>CAPSTONE / 预计 2–3 天</span></div><h1>毕业设计：构建可评估的企业知识系统</h1><p class="lead">设计并交付一个多来源、可引用、可评估、权限安全且可观测的知识系统。重点不是搭出一个聊天框，而是证明数据到答案的完整链路可靠。</p>
-<h2>1. 目标项目</h2><p>构建一个虚拟企业知识助理：来源包括 Markdown/PDF 制度、项目 Wiki、FAQ 和一个模拟业务 API。支持文档同步、检索问答、引用、无答案拒答和权限隔离。</p>
-<h2>2. 最小架构要求</h2><div class="stage-list"><div><section><b>Ingestion</b><p>至少两个 Connector；持久化任务；支持增量更新与删除。</p></section></div><div><section><b>Parsing & Index</b><p>保留标题路径/来源位置；构建 dense + lexical 两路索引。</p></section></div><div><section><b>Retrieval</b><p>ACL 过滤、Hybrid Search、RRF 融合、可选 Rerank。</p></section></div><div><section><b>Generation</b><p>结构化引用、证据不足拒答、版本冲突提示。</p></section></div><div><section><b>Evaluation</b><p>至少 100 条人工核验 query，包含无答案和权限测试。</p></section></div><div><section><b>Operations</b><p>Trace、任务状态、延迟/成本指标、备份与重建说明。</p></section></div></div>
-<h2>3. 交付验收表</h2><table class="metric-table"><tr><th>维度</th><th>最低交付</th><th>可提升目标（按语料设定）</th></tr><tr><td>数据完整</td><td>同步状态可见，失败可重试。</td><td>可重放、增量和删除传播。</td></tr><tr><td>检索</td><td>计算 Recall@10 与 MRR。</td><td>按 query 类型建立分层目标。</td></tr><tr><td>答案</td><td>有引用，支持拒答。</td><td>Claim-level evidence validation。</td></tr><tr><td>安全</td><td>跨租户/无权限负向测试全通过。</td><td>自动 ACL 回归和审计。</td></tr><tr><td>性能</td><td>报告 P50/P95、token 和成本。</td><td>按负载压测并定义 SLO。</td></tr><tr><td>运维</td><td>部署、升级、备份/恢复文档。</td><td>故障注入、自动告警与回滚。</td></tr></table>
-<h2>4. 必须提交的实验报告</h2><p>报告 baseline 与每次改动的同一评估集结果；至少比较 fixed vs structure-aware chunking、dense vs hybrid、无 rerank vs rerank。记录质量、延迟、成本的 trade-off，并解释失败样本。不能只贴整体平均分。</p>
-<h2>5. 设计答辩问题</h2><div class="checkpoint"><p>1. 如何证明一个回答使用了最新且有权访问的证据？<br>2. 如何区分解析失败、索引缺失、召回失败和生成失败？<br>3. 替换 embedding 模型时如何迁移和回滚？<br>4. 如何证明缓存不会跨租户泄漏？<br>5. 为什么你选择的平台/框架/数据库适合当前工作负载？</p><details><summary>答辩评价维度</summary><p>边界清晰、决策有证据、指标可复现、错误可诊断、权限可验证、生命周期可维护、成本与业务价值相称。</p></details></div>
-<h2>完成标准</h2><p>你不仅能展示正常路径，还能演示一个过期文档、一个无权用户、一个解析失败文件和一个无答案 query 的行为，并从 Trace 中解释每一步发生了什么。</p>
-<!-- KB19-BP -->
-<h2>6. 企业知识系统全栈交付架构蓝图（毕业验收对照图）</h2>
-<div class="arch-blueprint">
-  <div class="arch-title"><span>END-TO-END ENTERPRISE KNOWLEDGE SYSTEM BLUEPRINT</span><span>把本专题 00–18 章全部串成一张可落地的生产架构图</span></div>
-  <div class="arch-grid three">
-    <div class="arch-box"><strong>数据与权限治理面</strong><span>IdP 身份同步 + 多源增量连接器 + 版面解析树 + 父子块版本血缘</span></div>
-    <div class="arch-box"><strong>混合检索与可信生成面</strong><span>Pre-filter ACL + BM25/Dense RRF + Cross-Encoder Rerank + 引用校验拒答</span></div>
-    <div class="arch-box"><strong>评估与持续运营面</strong><span>离线金标准回归集（Recall/nDCG/Faithfulness）+ 线上 OTel 追踪 + 坏答案派单闭环</span></div>
-  </div>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#f8f7f4">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>19 · 毕业设计：构建可评估的企业知识系统</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="stylesheet" href="../course.css">
+<link rel="stylesheet" href="../lesson.css"></head>
+
+<body>
+<header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
+</header>
+
+<main class="lesson-layout">
+<aside class="lesson-nav">
+  <a href="../index.html" class="back">← 知识系统总览</a>
+<div class="nav-group-label">架构、接入与检索</div>
+
+  <a href="00-landscape.html">00 · 知识系统全景</a>
+  <a href="01-requirements.html">01 · 需求建模</a>
+  <a href="02-architecture.html">02 · 总体架构</a>
+  <a href="03-ingestion.html">03 · 数据接入</a>
+  <a href="04-parsing.html">04 · 文档解析</a>
+  <a href="05-chunking.html">05 · 切分与表示</a>
+  <a href="06-embedding-index.html">06 · Embedding 与索引</a>
+  <a href="07-vector-db.html">07 · 向量数据库</a>
+  <a href="08-advanced-retrieval.html">08 · 高级检索</a>
+  <a href="09-graph-rag.html">09 · GraphRAG</a>
+  <a href="10-generation.html">10 · 生成与引用</a>
+<div class="nav-group-label">评估、治理与开源生态</div>
+
+  <a href="11-evaluation.html">11 · 评估体系</a>
+  <a href="12-observability.html">12 · 可观测性</a>
+  <a href="13-governance.html">13 · 安全与权限</a>
+  <a href="14-lifecycle.html">14 · 数据生命周期</a>
+  <a href="15-ecosystem.html">15 · 开源生态选型</a>
+  <a href="16-weknora.html">16 · WeKnora 源码</a>
+  <a href="17-business.html">17 · 业务场景总览</a>
+  <a href="18-production.html">18 · 生产部署</a>
+  <a class="selected" href="19-capstone.html">19 · 综合实战</a>
+<div class="nav-group-label">产品落地与治理运营</div>
+
+  <a href="20-product-map.html">20 · 知识产品地图</a>
+  <a href="21-enterprise-search.html">21 · 企业搜索产品</a>
+  <a href="22-customer-support.html">22 · 智能客服产品</a>
+  <a href="23-engineering-copilot.html">23 · 研发知识助手</a>
+  <a href="24-legal-compliance.html">24 · 法务与合规产品</a>
+  <a href="25-personal-wiki.html">25 · 个人知识与团队 Wiki</a>
+  <a href="26-analytics-decision.html">26 · 数据分析与决策产品</a>
+  <a href="27-product-architecture.html">27 · 知识产品架构</a>
+  <a href="28-governance-operations.html">28 · 知识治理运营</a>
+  <a href="29-quality-lineage.html">29 · 知识质量与血缘</a>
+</aside>
+
+<article class="lesson">
+<div class="lesson-overline">CHAPTER 19 <span>CAPSTONE / 预计 2–3 天</span></div>
+
+<h1>毕业设计：构建可评估的企业知识系统</h1>
+<p class="lead">设计并交付一个多来源、可引用、可评估、权限安全且可观测的知识系统。重点不是搭出一个聊天框，而是证明数据到答案的完整链路可靠。</p>
+
+<h2>1. 目标项目</h2>
+<p>构建一个虚拟企业知识助理：来源包括 Markdown/PDF 制度、项目 Wiki、FAQ 和一个模拟业务 API。支持文档同步、检索问答、引用、无答案拒答和权限隔离。</p>
+
+<h2>2. 最小架构要求</h2>
+<div class="stage-list">
+<div>
+<section><b>Ingestion</b>
+<p>至少两个 Connector；持久化任务；支持增量更新与删除。</p></section>
 </div>
-<div class="lesson-footer"><a href="18-production.html">← 18 · 生产部署</a><a class="next" href="20-product-map.html">下一章：20 · 知识产品地图 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+
+<div>
+<section><b>Parsing & Index</b>
+<p>保留标题路径/来源位置；构建 dense + lexical 两路索引。</p></section>
+</div>
+
+<div>
+<section><b>Retrieval</b>
+<p>ACL 过滤、Hybrid Search、RRF 融合、可选 Rerank。</p></section>
+</div>
+
+<div>
+<section><b>Generation</b>
+<p>结构化引用、证据不足拒答、版本冲突提示。</p></section>
+</div>
+
+<div>
+<section><b>Evaluation</b>
+<p>至少 100 条人工核验 query，包含无答案和权限测试。</p></section>
+</div>
+
+<div>
+<section><b>Operations</b>
+<p>Trace、任务状态、延迟/成本指标、备份与重建说明。</p></section>
+</div>
+</div>
+
+<h2>3. 交付验收表</h2>
+<table class="metric-table">
+<tr><th>维度</th><th>最低交付</th><th>可提升目标（按语料设定）</th></tr>
+<tr><td>数据完整</td><td>同步状态可见，失败可重试。</td><td>可重放、增量和删除传播。</td></tr>
+<tr><td>检索</td><td>计算 Recall@10 与 MRR。</td><td>按 query 类型建立分层目标。</td></tr>
+<tr><td>答案</td><td>有引用，支持拒答。</td><td>Claim-level evidence validation。</td></tr>
+<tr><td>安全</td><td>跨租户/无权限负向测试全通过。</td><td>自动 ACL 回归和审计。</td></tr>
+<tr><td>性能</td><td>报告 P50/P95、token 和成本。</td><td>按负载压测并定义 SLO。</td></tr>
+<tr><td>运维</td><td>部署、升级、备份/恢复文档。</td><td>故障注入、自动告警与回滚。</td></tr></table>
+
+<h2>4. 必须提交的实验报告</h2>
+<p>报告 baseline 与每次改动的同一评估集结果；至少比较 fixed vs structure-aware chunking、dense vs hybrid、无 rerank vs rerank。记录质量、延迟、成本的 trade-off，并解释失败样本。不能只贴整体平均分。</p>
+
+<h2>5. 设计答辩问题</h2>
+<div class="checkpoint">
+<p>1. 如何证明一个回答使用了最新且有权访问的证据？<br>2. 如何区分解析失败、索引缺失、召回失败和生成失败？<br>3. 替换 embedding 模型时如何迁移和回滚？<br>4. 如何证明缓存不会跨租户泄漏？<br>5. 为什么你选择的平台/框架/数据库适合当前工作负载？</p>
+<details>
+<summary>答辩评价维度</summary>
+<p>边界清晰、决策有证据、指标可复现、错误可诊断、权限可验证、生命周期可维护、成本与业务价值相称。</p></details>
+</div>
+
+<h2>完成标准</h2>
+<p>你不仅能展示正常路径，还能演示一个过期文档、一个无权用户、一个解析失败文件和一个无答案 query 的行为，并从 Trace 中解释每一步发生了什么。</p>
+<!-- KB19-BP -->
+
+<h2>6. 企业知识系统全栈交付架构蓝图（毕业验收对照图）</h2>
+
+<div class="arch-blueprint">
+
+<div class="arch-title"><span>END-TO-END ENTERPRISE KNOWLEDGE SYSTEM BLUEPRINT</span><span>把本专题 00–18 章全部串成一张可落地的生产架构图</span></div>
+
+<div class="arch-grid three">
+
+<div class="arch-box"><strong>数据与权限治理面</strong><span>IdP 身份同步 + 多源增量连接器 + 版面解析树 + 父子块版本血缘</span></div>
+
+<div class="arch-box"><strong>混合检索与可信生成面</strong><span>Pre-filter ACL + BM25/Dense RRF + Cross-Encoder Rerank + 引用校验拒答</span></div>
+
+<div class="arch-box"><strong>评估与持续运营面</strong><span>离线金标准回归集（Recall/nDCG/Faithfulness）+ 线上 OTel 追踪 + 坏答案派单闭环</span></div>
+
+  </div>
+
+</div>
+
+<!-- KB_DEEP_19-capstone.html -->
+<h2>7. 交互实验：企业知识系统上线门禁（Release Gate）评估器</h2>
+<div class="lab" id="kb19-gate-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · PRODUCTION RELEASE GATE</span><b>毕业项目上线准入自动判定器</b></div>
+  <p style="margin-top:0;font-size:14px;">输入离线评测集跑分与安全红线测试结果，检验系统是否满足企业生产发布标准（任一安全红线不过即一票否决）。</p>
+  <div class="lab-grid-inputs">
+    <label>Recall@10（%，基线 ≥ 85%）
+      <input id="kb19-rec" type="number" min="0" max="100" value="88">
+    </label>
+    <label>答案忠实度 Faithfulness（%，基线 ≥ 92%）
+      <input id="kb19-faith" type="number" min="0" max="100" value="94">
+    </label>
+    <label>跨租户/越权负向测试拦截率（%，必须 100%）
+      <input id="kb19-acl" type="number" min="0" max="100" value="100">
+    </label>
+    <label>无答案样本正确拒答率（%，基线 ≥ 85%）
+      <input id="kb19-abs" type="number" min="0" max="100" value="86">
+    </label>
+  </div>
+  <div class="lab-metrics">
+    <div class="lab-metric"><small>发布判定结论</small><strong id="kb19-verdict">—</strong></div>
+    <div class="lab-metric"><small>阻断项数量</small><strong id="kb19-blockers">—</strong></div>
+    <div class="lab-metric"><small>综合健康得分</small><strong id="kb19-score">—</strong></div>
+  </div>
+  <pre id="kb19-out"></pre>
+</div>
+<div class="source-note">配套可运行参考实现：可直接在本仓库 <code>courses/knowledge-base/labs/hybrid-rag-eval/</code> 下运行混合检索（BM25 + Dense + RRF + ACL 预过滤）与 Recall/MRR/nDCG 评测流水线实验。</div>
+<div class="lesson-footer"><a href="18-production.html">← 18 · 生产部署</a><a class="next" href="20-product-map.html">下一章：20 · 知识产品地图 →</a></div>
+</article>
+</main>
+<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function check() {
+    const rec = Math.min(100, Math.max(0, parseFloat($('kb19-rec').value) || 0));
+    const faith = Math.min(100, Math.max(0, parseFloat($('kb19-faith').value) || 0));
+    const acl = Math.min(100, Math.max(0, parseFloat($('kb19-acl').value) || 0));
+    const abs = Math.min(100, Math.max(0, parseFloat($('kb19-abs').value) || 0));
+    const blockers = [];
+    if (acl < 100) blockers.push(`安全一票否决：ACL 越权拦截率为 ${acl}%（必须达到 100% 零越权泄露）`);
+    if (rec < 85) blockers.push(`召回不足：Recall@10 为 ${rec}%（低于 85% 门禁，请排查解析丢失、切分粒度或混合检索权重）`);
+    if (faith < 92) blockers.push(`幻觉偏高：Faithfulness 为 ${faith}%（低于 92% 门禁，请收紧引用约束与重排截断阈值）`);
+    if (abs < 85) blockers.push(`拒答薄弱：无答案样本拒答率 ${abs}%（低于 85%，模型在证据不足时强行编造答案）`);
+    const score = Math.round(rec * 0.25 + faith * 0.35 + acl * 0.25 + abs * 0.15);
+    $('kb19-verdict').textContent = blockers.length === 0 ? 'ALLOW · 准予灰度发布' : 'BLOCK · 禁止上线';
+    $('kb19-blockers').textContent = blockers.length + ' 项';
+    $('kb19-score').textContent = score + ' / 100';
+    $('kb19-out').textContent = blockers.length === 0
+      ? '全部质量与权限红线达标！建议先按 5% 内部员工流量灰度，持续观察线上坏答案率与 P95 延迟。'
+      : '发现上线阻断项：
+• ' + blockers.join('
+• ');
+  }
+  ['kb19-rec', 'kb19-faith', 'kb19-acl', 'kb19-abs'].forEach(id => $(id).addEventListener('input', check));
+  check();
+})();
+</script>
+</body>
+</html>

@@ -1,12 +1,74 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f8f7f4"><meta name="description" content="Agent Observability 与调试：DSH 工程学习专题。"><title>14 · Agent Observability 与调试 | AI Fieldnotes</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head><body><header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="active">DSH</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav></header><main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← DSH 专题总览</a><div class="nav-group-label">基础与源码内核</div><a href="00-mental-model.html">00 · Harness 到底是什么</a><a href="01-cordis.html">01 · Cordis 插件内核</a><a href="02-composition.html">02 · Profile、Bundle 与 Patch</a><a href="03-agent-loop.html">03 · Agent Loop</a><a href="04-tools.html">04 · 工具执行流水线</a><a href="05-session.html">05 · Session 与事件溯源</a><a href="06-capabilities.html">06 · 可替换能力 Seam</a><a href="07-source-lab.html">07 · 源码实战</a><a href="08-runtime-internals.html">08 · Agent Loop 内部</a><a href="09-tool-registry-loader.html">09 · Tool Registry 与 Loader</a><a href="10-prompt-context-admission.html">10 · Prompt 与 Context 准入</a><div class="nav-group-label">工程化进阶</div><a href="11-end-to-end-execution.html">11 · 端到端执行链路</a><a href="12-session-memory.html">12 · Session、History 与 Memory</a><a href="13-tool-security.html">13 · Tool Runtime 安全与权限</a><a class="selected" href="14-observability.html">14 · Observability 与调试</a><a href="15-agent-evaluation.html">15 · Evaluation 与 Benchmark</a><div class="nav-group-label">高级架构与生产</div><a href="16-context-engineering.html">16 · Context Engineering</a><a href="17-multi-agent.html">17 · Multi-Agent 与任务编排</a><a href="18-production-runtime.html">18 · Production Runtime</a><div class="nav-group-label">运行时深挖</div><a href="19-concurrency-cancellation.html">19 · 并发、取消与资源所有权</a><a href="20-session-durability.html">20 · Session 持久化与恢复</a><a href="21-model-protocol.html">21 · 模型协议与流式响应</a><a href="22-plugin-runtime.html">22 · Plugin Runtime 与生命周期</a></aside><article class="lesson">
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f8f7f4">
+<meta name="description" content="Agent Observability 与调试：DSH 工程学习专题。">
+<title>14 · Agent Observability 与调试 | AI Fieldnotes</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="stylesheet" href="../course.css">
+<link rel="stylesheet" href="../lesson.css"></head>
+
+<body>
+<header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="active">DSH</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav>
+</header>
+
+<main class="lesson-layout">
+<aside class="lesson-nav">
+  <a href="../index.html" class="back">← DSH 专题总览</a>
+<div class="nav-group-label">基础与源码内核</div>
+
+  <a href="00-mental-model.html">00 · Harness 到底是什么</a>
+  <a href="01-cordis.html">01 · Cordis 插件内核</a>
+  <a href="02-composition.html">02 · Profile、Bundle 与 Patch</a>
+  <a href="03-agent-loop.html">03 · Agent Loop</a>
+  <a href="04-tools.html">04 · 工具执行流水线</a>
+  <a href="05-session.html">05 · Session 与事件溯源</a>
+  <a href="06-capabilities.html">06 · 可替换能力 Seam</a>
+  <a href="07-source-lab.html">07 · 源码实战</a>
+  <a href="08-runtime-internals.html">08 · Agent Loop 内部</a>
+  <a href="09-tool-registry-loader.html">09 · Tool Registry 与 Loader</a>
+  <a href="10-prompt-context-admission.html">10 · Prompt 与 Context 准入</a>
+<div class="nav-group-label">工程化进阶</div>
+
+  <a href="11-end-to-end-execution.html">11 · 端到端执行链路</a>
+  <a href="12-session-memory.html">12 · Session、History 与 Memory</a>
+  <a href="13-tool-security.html">13 · Tool Runtime 安全与权限</a>
+  <a class="selected" href="14-observability.html">14 · Observability 与调试</a>
+  <a href="15-agent-evaluation.html">15 · Evaluation 与 Benchmark</a>
+<div class="nav-group-label">高级架构与生产</div>
+
+  <a href="16-context-engineering.html">16 · Context Engineering</a>
+  <a href="17-multi-agent.html">17 · Multi-Agent 与任务编排</a>
+  <a href="18-production-runtime.html">18 · Production Runtime</a>
+<div class="nav-group-label">运行时深挖</div>
+
+  <a href="19-concurrency-cancellation.html">19 · 并发、取消与资源所有权</a>
+  <a href="20-session-durability.html">20 · Session 持久化与恢复</a>
+  <a href="21-model-protocol.html">21 · 模型协议与流式响应</a>
+  <a href="22-plugin-runtime.html">22 · Plugin Runtime 与生命周期</a>
+</aside>
+
+<article class="lesson">
+
 <div class="lesson-overline">CHAPTER 14 <span>工程化进阶</span></div>
+
 <h1>Agent Observability 与调试</h1>
+
 <p class="lead">一次用户任务可能跨越多次模型流、并发工具调用、审批等待、上下文压缩和子 Agent 委派。没有因果链 Trace，线上排障只能靠猜。</p>
-<div class="callout"><b>学习目标</b><p>建立 Trace / Span 因果观测树；明确必传关联 ID 与核心生产指标；掌握无副作用状态回放与敏感数据脱敏纪律。</p></div>
+
+<div class="callout"><b>学习目标</b>
+<p>建立 Trace / Span 因果观测树；明确必传关联 ID 与核心生产指标；掌握无副作用状态回放与敏感数据脱敏纪律。</p></div>
 
 <h2>1. 因果链 Trace 模型与必传标识</h2>
+
 <p>把一次用户任务建模为根 <code>Trace</code>，将 <code>Turn → Step → Model Request / Tool Call / Approval / Subagent</code> 建模为父子 <code>Span</code>。切忌只靠时间戳拼接并发操作，至少传播以下关联字段：</p>
-<div class="code-card"><div class="code-head"><span>MINI HARNESS · src/observability.ts（Span 树记录器）</span><button data-copy="mh14-code">复制</button></div><pre><code id="mh14-code" class="language-typescript">const turnSpan = tracer.startSpan("agent.turn", { attributes: { trace_id, session_id, turn_id } });
+
+<div class="code-card">
+<div class="code-head"><span>MINI HARNESS · src/observability.ts（Span 树记录器）</span><button data-copy="mh14-code">复制</button></div>
+<pre><code id="mh14-code" class="language-typescript">const turnSpan = tracer.startSpan("agent.turn", { attributes: { trace_id, session_id, turn_id } });
 const modelSpan = tracer.startSpan("llm.stream", { parentId: turnSpan.id, attributes: { step_id, model } });
 // ... 流式结束后记录 token、ttft 与状态
 modelSpan.end("ok", { input_tokens: 4120, output_tokens: 380, cache_read_tokens: 3200 });
@@ -14,39 +76,91 @@ const toolSpan = tracer.startSpan("tool.execute", { parentId: turnSpan.id, attri
 toolSpan.end("ok", { latency_ms: 142 });</code></pre></div>
 
 <h2>2. 核心观测指标体系</h2>
-<table class="data-table"><thead><tr><th>指标域</th><th>关键聚合维度</th><th>工程注意点</th></tr></thead><tbody>
+
+<table class="data-table">
+<thead>
+<tr><th>指标域</th><th>关键聚合维度</th><th>工程注意点</th></tr></thead>
+
+<tbody>
+
 <tr><td>Task Success</td><td>按任务类型、Prompt/模型版本分桶</td><td>成功定义必须来自业务断言而非“没报错”</td></tr>
+
 <tr><td>Latency (p50/p95/p99)</td><td>拆分排队、TTFT、模型生成、工具、审批等待</td><td>把人工审批等待和系统自身延迟分开统计</td></tr>
+
 <tr><td>Token &amp; Cost</td><td>输入、输出、缓存命中、工具重试消耗</td><td>绑定计费单价版本，重点监控 Prefix Cache 命中率</td></tr>
+
 <tr><td>Tool Reliability</td><td>成功、策略拒绝、审批拒绝、超时、重试率</td><td>按具体工具名与风险等级下钻</td></tr>
+
 <tr><td>Context Health</td><td>窗口占比、Compaction 次数、截断原因</td><td>Token 塞满不等于信息质量高，需防上下文污染</td></tr>
-</tbody></table>
+</tbody>
+</table>
 
 <h2>3. 无副作用回放（Replay）与隐私脱敏</h2>
+
 <p><strong>状态回放（State Replay）</strong>只重放持久事件重建内存与投影状态，绝不重新触发真实外部工具；<strong>受控重演（Controlled Replay）</strong>用录制好的工具/模型响应 Stub 替代真实外部系统，用于稳定复现线上 Bug。生产日志默认不得明文持久化完整 Prompt、API 密钥与用户 PII，必须做字段脱敏、分级访问控制与保留期自动清理。</p>
 
 <h2>4. 标准故障定位工作流</h2>
+
 <div class="stage-list">
-  <div><section><b>用 trace_id 定位异常任务</b><p>从用户反馈或告警进入，拉出完整 Span 树与总耗时分布。</p></section></div>
-  <div><section><b>锁定失败或尾延迟最长 Span</b><p>区分是模型限流/超时、工具异常、策略拒绝还是队列堆积。</p></section></div>
-  <div><section><b>核对 Request Snapshot 与脱敏上下文</b><p>检查当时实际准入的 System Prompt 版本、ToolStep 与历史裁剪记录。</p></section></div>
-  <div><section><b>无副作用回放复现并沉淀回归用例</b><p>在录制环境中 100% 复现后，将案例固化进第 15 章评测回归集。</p></section></div>
+
+<div>
+<section><b>用 trace_id 定位异常任务</b>
+<p>从用户反馈或告警进入，拉出完整 Span 树与总耗时分布。</p></section>
 </div>
 
+<div>
+<section><b>锁定失败或尾延迟最长 Span</b>
+<p>区分是模型限流/超时、工具异常、策略拒绝还是队列堆积。</p></section>
+</div>
+
+<div>
+<section><b>核对 Request Snapshot 与脱敏上下文</b>
+<p>检查当时实际准入的 System Prompt 版本、ToolStep 与历史裁剪记录。</p></section>
+</div>
+
+<div>
+<section><b>无副作用回放复现并沉淀回归用例</b>
+<p>在录制环境中 100% 复现后，将案例固化进第 15 章评测回归集。</p></section>
+</div>
+
+</div>
 
 <!-- DSH14-BP -->
+
 <div class="arch-blueprint">
-  <div class="arch-title"><span>CAUSAL AGENT TRACE HIERARCHY</span><span>跨异步流、并行工具与人工审批的父子 Span 结构</span></div>
-  <div class="arch-zone">
-    <div class="arch-zone-label"><span>Root Trace · <code>agent.turn (turn_id=t_09, session_id=s_42)</code></span></div>
-    <div class="arch-grid two">
-      <div class="arch-box"><strong>Span 1 · <code>step.1</code></strong><span>├─ <code>llm.stream</code> (TTFT=380ms, cache_hit=91%)<br>├─ <code>tool.read_file</code> (18ms, ok)<br>└─ <code>tool.exec_bash</code> → 子 Span <code>approval.wait</code> (14.2s) + <code>sandbox.run</code> (210ms)</span></div>
-      <div class="arch-box"><strong>Span 2 · <code>step.2</code></strong><span>├─ <code>prompt.admission</code> (增量追加 tool_result)<br>└─ <code>llm.stream</code> (finish=stop, out_tok=240)</span></div>
+
+<div class="arch-title"><span>CAUSAL AGENT TRACE HIERARCHY</span><span>跨异步流、并行工具与人工审批的父子 Span 结构</span></div>
+
+<div class="arch-zone">
+
+<div class="arch-zone-label"><span>Root Trace · <code>agent.turn (turn_id=t_09, session_id=s_42)</code></span></div>
+
+<div class="arch-grid two">
+
+<div class="arch-box"><strong>Span 1 · <code>step.1</code></strong><span>├─ <code>llm.stream</code> (TTFT=380ms, cache_hit=91%)<br>├─ <code>tool.read_file</code> (18ms, ok)<br>└─ <code>tool.exec_bash</code> → 子 Span <code>approval.wait</code> (14.2s) + <code>sandbox.run</code> (210ms)</span></div>
+
+<div class="arch-box"><strong>Span 2 · <code>step.2</code></strong><span>├─ <code>prompt.admission</code> (增量追加 tool_result)<br>└─ <code>llm.stream</code> (finish=stop, out_tok=240)</span></div>
+
     </div>
+
   </div>
+
 </div>
+
 <h2>5. 实践验收</h2>
-<div class="checkpoint"><p>为包含 2 次模型请求、3 个工具调用（其中 1 个需人工审批且第 1 次超时）的任务，画出完整 Trace / Span 树并列出每个 Span 必须携带的字段。</p><details><summary>展开参考要点</summary><p>根 Span 为 <code>turn</code>（含 <code>trace_id/session_id/turn_id</code>）；下挂 <code>step-1</code>（含 <code>llm.request-1</code>、<code>tool-1</code>、<code>tool-2</code> 及其子 Span <code>approval.wait</code> 与 <code>tool.attempt-1[timeout]</code>、<code>tool.attempt-2[ok]</code>、<code>tool-3</code>）与 <code>step-2</code>（含 <code>llm.request-2</code>）。审批等待时间与工具执行时间分拆记录。</p></details></div>
+
+<div class="checkpoint">
+<p>为包含 2 次模型请求、3 个工具调用（其中 1 个需人工审批且第 1 次超时）的任务，画出完整 Trace / Span 树并列出每个 Span 必须携带的字段。</p>
+<details>
+<summary>展开参考要点</summary>
+<p>根 Span 为 <code>turn</code>（含 <code>trace_id/session_id/turn_id</code>）；下挂 <code>step-1</code>（含 <code>llm.request-1</code>、<code>tool-1</code>、<code>tool-2</code> 及其子 Span <code>approval.wait</code> 与 <code>tool.attempt-1[timeout]</code>、<code>tool.attempt-2[ok]</code>、<code>tool-3</code>）与 <code>step-2</code>（含 <code>llm.request-2</code>）。审批等待时间与工具执行时间分拆记录。</p></details>
+</div>
+
 <div class="source-note">完整总纲与实践题见 <a href="../../../reader.html?doc=courses/dsh/engineering-next.md">DSH 工程化进阶总纲（11–15） →</a></div>
+
 <div class="lesson-footer"><a href="13-tool-security.html">← 13 · Tool Runtime 安全与权限</a><a class="next" href="15-agent-evaluation.html">下一章：15 · Evaluation 与 Benchmark →</a></div>
-</article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+
+</article>
+</main>
+<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body>
+</html>

@@ -1,6 +1,124 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="theme-color" content="#f8f7f4"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="智能客服：知识、会话与业务动作：知识系统工程学习专题。"><title>22 · 智能客服：知识、会话与业务动作</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head><body><header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav></header><main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← 知识系统总览</a><div class="nav-group-label">架构、接入与检索</div><a href="00-landscape.html">00 · 知识系统全景</a><a href="01-requirements.html">01 · 需求建模</a><a href="02-architecture.html">02 · 总体架构</a><a href="03-ingestion.html">03 · 数据接入</a><a href="04-parsing.html">04 · 文档解析</a><a href="05-chunking.html">05 · 切分与表示</a><a href="06-embedding-index.html">06 · Embedding 与索引</a><a href="07-vector-db.html">07 · 向量数据库</a><a href="08-advanced-retrieval.html">08 · 高级检索</a><a href="09-graph-rag.html">09 · GraphRAG</a><a href="10-generation.html">10 · 生成与引用</a><div class="nav-group-label">评估、治理与开源生态</div><a href="11-evaluation.html">11 · 评估体系</a><a href="12-observability.html">12 · 可观测性</a><a href="13-governance.html">13 · 安全与权限</a><a href="14-lifecycle.html">14 · 数据生命周期</a><a href="15-ecosystem.html">15 · 开源生态选型</a><a href="16-weknora.html">16 · WeKnora 源码</a><a href="17-business.html">17 · 业务场景总览</a><a href="18-production.html">18 · 生产部署</a><a href="19-capstone.html">19 · 综合实战</a><div class="nav-group-label">产品落地与治理运营</div><a href="20-product-map.html">20 · 知识产品地图</a><a href="21-enterprise-search.html">21 · 企业搜索产品</a><a class="selected" href="22-customer-support.html">22 · 智能客服产品</a><a href="23-engineering-copilot.html">23 · 研发知识助手</a><a href="24-legal-compliance.html">24 · 法务与合规产品</a><a href="25-personal-wiki.html">25 · 个人知识与团队 Wiki</a><a href="26-analytics-decision.html">26 · 数据分析与决策产品</a><a href="27-product-architecture.html">27 · 知识产品架构</a><a href="28-governance-operations.html">28 · 知识治理运营</a><a href="29-quality-lineage.html">29 · 知识质量与血缘</a></aside><article class="lesson"><div class="lesson-overline">CHAPTER 22 <span>CUSTOMER SUPPORT / 40 MIN</span></div><h1>智能客服：知识、会话与业务动作</h1><p class="lead">客服产品要整合政策知识、客户上下文、订单实时状态、服务流程和人工坐席协作。</p><h2>1. 客服知识分层</h2><table class="metric-table"><tr><th>知识</th><th>示例</th><th>获取方式</th></tr><tr><td>稳定政策</td><td>退款规则、保修条款</td><td>RAG + 版本/适用条件</td></tr><tr><td>产品知识</td><td>功能、故障排查</td><td>文档检索、FAQ</td></tr><tr><td>客户事实</td><td>会员等级、历史工单</td><td>CRM / Ticket API</td></tr><tr><td>交易状态</td><td>订单、物流、退款进度</td><td>实时业务 API</td></tr><tr><td>服务流程</td><td>退货、升级、补偿</td><td>Workflow / 规则引擎</td></tr></table><h2>2. 推荐流程</h2><div class="stage-list"><div><section><b>识别意图与身份</b><p>识别问题、客户身份和渠道，未认证时限制敏感查询。</p></section></div><div><section><b>汇集证据</b><p>政策 RAG + 产品知识 + 客户/订单 API，保留来源与时间。</p></section></div><div><section><b>生成坐席建议</b><p>给出话术、依据、适用条件和下一步，不伪装成已执行。</p></section></div><div><section><b>执行与确认</b><p>退款、改地址等写操作走独立授权、幂等键和审批。</p></section></div><div><section><b>反馈闭环</b><p>记录采纳、修改、转人工、解决结果和知识缺口。</p></section></div></div><h2>3. 产品指标</h2><p>First Contact Resolution、平均处理时长、转人工率、坐席采纳率、客户满意度、错误承诺率、引用覆盖率、每次成功解决成本。不能只优化 deflection rate。</p><h2>4. 安全边界</h2><p>把“建议退款”和“执行退款”分开；工具端二次校验账户、金额、订单状态和额度；模型输出不能成为授权凭证。</p><h2>5. 练习</h2><div class="checkpoint"><p>“订单为什么没到，能不能退款？”需要什么数据？</p><details><summary>参考答案</summary><p>订单 API 获取物流状态；RAG 检索对应退款规则；规则服务判断资格。实际退款需授权、幂等控制和必要确认。</p></details></div><h2>6. 真实产品拆解：Intercom Fin</h2><p>Fin 是客服 Agent 的案例：它把多知识源、内容库、受众规则、回答指导、数据连接器和人工升级放在客服产品流程中。值得研究的不是“它用了 RAG”，而是内容如何维护、如何按客户群体限定知识、如何从未解决会话发现内容缺口，以及如何把回答与业务动作分开。</p><div class="source-links"><a href="https://www.intercom.com/help/en/articles/7120684-fin-ai-agent-explained">Fin AI Agent：知识源、受众与内容管理 ↗</a><a href="https://www.intercom.com/help/en/articles/7837535-fin-ai-agent-faqs">Fin：知识同步与更新频率 ↗</a></div>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#f8f7f4">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="智能客服：知识、会话与业务动作：知识系统工程学习专题。">
+<title>22 · 智能客服：知识、会话与业务动作</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="stylesheet" href="../course.css">
+<link rel="stylesheet" href="../lesson.css"></head>
+
+<body>
+<header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
+</header>
+
+<main class="lesson-layout">
+<aside class="lesson-nav">
+  <a href="../index.html" class="back">← 知识系统总览</a>
+<div class="nav-group-label">架构、接入与检索</div>
+
+  <a href="00-landscape.html">00 · 知识系统全景</a>
+  <a href="01-requirements.html">01 · 需求建模</a>
+  <a href="02-architecture.html">02 · 总体架构</a>
+  <a href="03-ingestion.html">03 · 数据接入</a>
+  <a href="04-parsing.html">04 · 文档解析</a>
+  <a href="05-chunking.html">05 · 切分与表示</a>
+  <a href="06-embedding-index.html">06 · Embedding 与索引</a>
+  <a href="07-vector-db.html">07 · 向量数据库</a>
+  <a href="08-advanced-retrieval.html">08 · 高级检索</a>
+  <a href="09-graph-rag.html">09 · GraphRAG</a>
+  <a href="10-generation.html">10 · 生成与引用</a>
+<div class="nav-group-label">评估、治理与开源生态</div>
+
+  <a href="11-evaluation.html">11 · 评估体系</a>
+  <a href="12-observability.html">12 · 可观测性</a>
+  <a href="13-governance.html">13 · 安全与权限</a>
+  <a href="14-lifecycle.html">14 · 数据生命周期</a>
+  <a href="15-ecosystem.html">15 · 开源生态选型</a>
+  <a href="16-weknora.html">16 · WeKnora 源码</a>
+  <a href="17-business.html">17 · 业务场景总览</a>
+  <a href="18-production.html">18 · 生产部署</a>
+  <a href="19-capstone.html">19 · 综合实战</a>
+<div class="nav-group-label">产品落地与治理运营</div>
+
+  <a href="20-product-map.html">20 · 知识产品地图</a>
+  <a href="21-enterprise-search.html">21 · 企业搜索产品</a>
+  <a class="selected" href="22-customer-support.html">22 · 智能客服产品</a>
+  <a href="23-engineering-copilot.html">23 · 研发知识助手</a>
+  <a href="24-legal-compliance.html">24 · 法务与合规产品</a>
+  <a href="25-personal-wiki.html">25 · 个人知识与团队 Wiki</a>
+  <a href="26-analytics-decision.html">26 · 数据分析与决策产品</a>
+  <a href="27-product-architecture.html">27 · 知识产品架构</a>
+  <a href="28-governance-operations.html">28 · 知识治理运营</a>
+  <a href="29-quality-lineage.html">29 · 知识质量与血缘</a>
+</aside>
+
+<article class="lesson">
+<div class="lesson-overline">CHAPTER 22 <span>CUSTOMER SUPPORT / 40 MIN</span></div>
+
+<h1>智能客服：知识、会话与业务动作</h1>
+<p class="lead">客服产品要整合政策知识、客户上下文、订单实时状态、服务流程和人工坐席协作。</p>
+<h2>1. 客服知识分层</h2>
+<table class="metric-table">
+<tr><th>知识</th><th>示例</th><th>获取方式</th></tr>
+<tr><td>稳定政策</td><td>退款规则、保修条款</td><td>RAG + 版本/适用条件</td></tr>
+<tr><td>产品知识</td><td>功能、故障排查</td><td>文档检索、FAQ</td></tr>
+<tr><td>客户事实</td><td>会员等级、历史工单</td><td>CRM / Ticket API</td></tr>
+<tr><td>交易状态</td><td>订单、物流、退款进度</td><td>实时业务 API</td></tr>
+<tr><td>服务流程</td><td>退货、升级、补偿</td><td>Workflow / 规则引擎</td></tr></table>
+
+<h2>2. 推荐流程</h2>
+<div class="stage-list">
+<div>
+<section><b>识别意图与身份</b>
+<p>识别问题、客户身份和渠道，未认证时限制敏感查询。</p></section>
+</div>
+
+<div>
+<section><b>汇集证据</b>
+<p>政策 RAG + 产品知识 + 客户/订单 API，保留来源与时间。</p></section>
+</div>
+
+<div>
+<section><b>生成坐席建议</b>
+<p>给出话术、依据、适用条件和下一步，不伪装成已执行。</p></section>
+</div>
+
+<div>
+<section><b>执行与确认</b>
+<p>退款、改地址等写操作走独立授权、幂等键和审批。</p></section>
+</div>
+
+<div>
+<section><b>反馈闭环</b>
+<p>记录采纳、修改、转人工、解决结果和知识缺口。</p></section>
+</div>
+</div>
+
+<h2>3. 产品指标</h2>
+<p>First Contact Resolution、平均处理时长、转人工率、坐席采纳率、客户满意度、错误承诺率、引用覆盖率、每次成功解决成本。不能只优化 deflection rate。</p>
+<h2>4. 安全边界</h2>
+<p>把“建议退款”和“执行退款”分开；工具端二次校验账户、金额、订单状态和额度；模型输出不能成为授权凭证。</p>
+<h2>5. 练习</h2>
+<div class="checkpoint">
+<p>“订单为什么没到，能不能退款？”需要什么数据？</p>
+<details>
+<summary>参考答案</summary>
+<p>订单 API 获取物流状态；RAG 检索对应退款规则；规则服务判断资格。实际退款需授权、幂等控制和必要确认。</p></details>
+</div>
+
+<h2>6. 真实产品拆解：Intercom Fin</h2>
+<p>Fin 是客服 Agent 的案例：它把多知识源、内容库、受众规则、回答指导、数据连接器和人工升级放在客服产品流程中。值得研究的不是“它用了 RAG”，而是内容如何维护、如何按客户群体限定知识、如何从未解决会话发现内容缺口，以及如何把回答与业务动作分开。</p>
+<div class="source-links"><a href="https://www.intercom.com/help/en/articles/7120684-fin-ai-agent-explained">Fin AI Agent：知识源、受众与内容管理 ↗</a><a href="https://www.intercom.com/help/en/articles/7837535-fin-ai-agent-faqs">Fin：知识同步与更新频率 ↗</a></div>
+
 <h2 id="kb22-deep">7. 客服场景核心工程边界：话术 RAG vs 业务动作 API</h2>
-<div class="code-card"><div class="code-head"><span>SUPPORT HANDOFF PAYLOAD / JSON</span><button data-copy="kb22-code">复制</button></div><pre><code id="kb22-code" class="language-json">{
+
+<div class="code-card">
+<div class="code-head"><span>SUPPORT HANDOFF PAYLOAD / JSON</span><button data-copy="kb22-code">复制</button></div>
+<pre><code id="kb22-code" class="language-json">{
   "ticket_id": "tk-90281",
   "handoff_reason": "refund_amount_exceeds_auto_limit",
   "customer_verified": true,
@@ -9,8 +127,77 @@
   "tool_trace": [{ "tool": "order.get", "status": "ok" }, { "tool": "refund.create", "status": "blocked_by_policy" }],
   "suggested_agent_action": "核验破损照片后人工批准全额退款"
 }</code></pre></div>
-<table class="metric-table"><thead><tr><th>客服高发事故</th><th>根因</th><th>硬性防线</th></tr></thead><tbody>
+
+<table class="metric-table">
+<thead>
+<tr><th>客服高发事故</th><th>根因</th><th>硬性防线</th></tr></thead>
+
+<tbody>
+
 <tr><td>AI 对客户做出无效赔偿承诺</td><td>把内部草稿/过期活动页检索进上下文</td><td>仅索引“已发布且在有效期内”的对外政策库，严格隔离内部话术与对外承诺</td></tr>
+
 <tr><td>AI 回答卡死导致客户反复转人工无果</td><td>缺少置信度/情绪/轮次熔断器</td><td>连续 2 轮拒答、负面情绪升高或触发高金额退款时强制无缝转人工，并附完整摘要避免客户重复描述</td></tr>
-</tbody></table>
-<div class="lesson-footer"><a href="21-enterprise-search.html">← 21 · 企业搜索产品</a><a class="next" href="23-engineering-copilot.html">下一章：23 · 研发知识助手 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+</tbody>
+</table>
+
+<!-- KB_DEEP_22-customer-support.html -->
+<h2>智能客服“静态政策检索 + 实时业务 API + 风险三级分流”架构图</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>CUSTOMER SUPPORT TRI-PATH ROUTING</span><span>严禁用向量检索猜测订单状态，严禁低置信度强行承诺退赔</span></div>
+  <div class="arch-grid three">
+    <div class="arch-box"><strong>绿色通道 · 自动直答</strong><span>高检索置信度 + 纯咨询类意图 + 实时订单 API 状态明确，附带规则条款出处直接回复用户。</span></div>
+    <div class="arch-box"><strong>黄色通道 · 坐席 Copilot 草稿</strong><span>中等置信度、情绪激动或跨多条售后规则：自动生成带引用的回复草稿与订单摘要卡片推给人工客服一键审核发送。</span></div>
+    <div class="arch-box"><strong>红色通道 · 确定性工单/人工升级</strong><span>涉及超额赔付、账号安全申诉、法务投诉或证据冲突：立即停止自由生成，采集必要字段后转人工专席。</span></div>
+  </div>
+</div>
+<h2>交互实验：客服自动化率、人工兜底与误答赔偿成本权衡器</h2>
+<div class="lab" id="kb22-cs-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · CONFIDENCE THRESHOLD ECONOMICS</span><b>自动直答置信度阈值与业务总成本模拟</b></div>
+  <div class="lab-grid-inputs">
+    <label>自动直答最低置信度阈值（0.50–0.95）
+      <input id="kb22-th" type="number" min="0.5" max="0.95" step="0.05" value="0.80">
+    </label>
+    <label>日均进线会话量
+      <input id="kb22-vol" type="number" min="100" max="100000" step="500" value="10000">
+    </label>
+  </div>
+  <div class="lab-metrics">
+    <div class="lab-metric"><small>预计全自动解决率</small><strong id="kb22-auto">—</strong></div>
+    <div class="lab-metric"><small>预计误答客诉率</small><strong id="kb22-err">—</strong></div>
+    <div class="lab-metric"><small>估算日综合服务成本</small><strong id="kb22-cost">—</strong></div>
+  </div>
+  <pre id="kb22-out"></pre>
+</div>
+<div class="lesson-footer"><a href="21-enterprise-search.html">← 21 · 企业搜索产品</a><a class="next" href="23-engineering-copilot.html">下一章：23 · 研发知识助手 →</a></div>
+</article>
+</main>
+<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function calc() {
+    const th = Math.min(0.95, Math.max(0.5, parseFloat($('kb22-th').value) || 0.8));
+    const vol = Math.max(100, parseInt($('kb22-vol').value, 10) || 10000);
+    // Higher threshold lowers auto-rate but exponentially reduces costly hallucination/mispromise incidents
+    const autoRate = Math.max(0.18, Math.min(0.88, 1.32 - th * 0.95));
+    const errRateAmongAuto = Math.max(0.002, Math.pow(1 - th, 2.4) * 0.45);
+    const autoCount = Math.round(vol * autoRate);
+    const humanCount = vol - autoCount;
+    const badPromises = Math.round(autoCount * errRateAmongAuto);
+    // Assume ¥0.15 per AI turn, ¥6 per human ticket, ¥120 per mispromise compensation/escalation
+    const totalCost = Math.round(autoCount * 0.15 + humanCount * 6 + badPromises * 120);
+    $('kb22-auto').textContent = (autoRate * 100).toFixed(1) + '%';
+    $('kb22-err').textContent = (errRateAmongAuto * 100).toFixed(2) + '%';
+    $('kb22-cost').textContent = '¥' + totalCost.toLocaleString();
+    $('kb22-out').textContent =
+      `日进线 ${vol.toLocaleString()} 单（直答阈值 ${th.toFixed(2)}）：
+` +
+      `• AI 自动闭环 ${autoCount.toLocaleString()} 单，转人工/Copilot 辅助 ${humanCount.toLocaleString()} 单
+` +
+      `• 预计产生高风险误答约 ${badPromises} 单/天 —— 阈值过低省下的人力费往往会被售后赔付与品牌损失反噬！`;
+  }
+  ['kb22-th', 'kb22-vol'].forEach(id => $(id).addEventListener('input', calc));
+  calc();
+})();
+</script>
+</body>
+</html>

@@ -1,7 +1,113 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="theme-color" content="#f8f7f4"><meta name="viewport" content="width=device-width,initial-scale=1"><title>04 · 文档解析：PDF、版面、表格、图片与 OCR</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head><body><header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav></header><main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← 知识系统总览</a><div class="nav-group-label">架构、接入与检索</div><a href="00-landscape.html">00 · 知识系统全景</a><a href="01-requirements.html">01 · 需求建模</a><a href="02-architecture.html">02 · 总体架构</a><a href="03-ingestion.html">03 · 数据接入</a><a class="selected" href="04-parsing.html">04 · 文档解析</a><a href="05-chunking.html">05 · 切分与表示</a><a href="06-embedding-index.html">06 · Embedding 与索引</a><a href="07-vector-db.html">07 · 向量数据库</a><a href="08-advanced-retrieval.html">08 · 高级检索</a><a href="09-graph-rag.html">09 · GraphRAG</a><a href="10-generation.html">10 · 生成与引用</a><div class="nav-group-label">评估、治理与开源生态</div><a href="11-evaluation.html">11 · 评估体系</a><a href="12-observability.html">12 · 可观测性</a><a href="13-governance.html">13 · 安全与权限</a><a href="14-lifecycle.html">14 · 数据生命周期</a><a href="15-ecosystem.html">15 · 开源生态选型</a><a href="16-weknora.html">16 · WeKnora 源码</a><a href="17-business.html">17 · 业务场景总览</a><a href="18-production.html">18 · 生产部署</a><a href="19-capstone.html">19 · 综合实战</a><div class="nav-group-label">产品落地与治理运营</div><a href="20-product-map.html">20 · 知识产品地图</a><a href="21-enterprise-search.html">21 · 企业搜索产品</a><a href="22-customer-support.html">22 · 智能客服产品</a><a href="23-engineering-copilot.html">23 · 研发知识助手</a><a href="24-legal-compliance.html">24 · 法务与合规产品</a><a href="25-personal-wiki.html">25 · 个人知识与团队 Wiki</a><a href="26-analytics-decision.html">26 · 数据分析与决策产品</a><a href="27-product-architecture.html">27 · 知识产品架构</a><a href="28-governance-operations.html">28 · 知识治理运营</a><a href="29-quality-lineage.html">29 · 知识质量与血缘</a></aside><article class="lesson"><div class="lesson-overline">CHAPTER 04 <span>DOCUMENT AI / 约 40 分钟</span></div><h1>文档解析：PDF、版面、表格、图片与 OCR</h1><p class="lead">Embedding 不能挽救错误的解析。PDF、扫描件、表格、双栏页面、幻灯片和代码文档需要不同的结构理解；解析结果必须保留可回到原文的位置信息。</p>
-<h2>1. Parsing 不是简单的 PDF to Text</h2><div class="concept-grid"><div><small>TEXT EXTRACTION</small><b>字符与段落</b><p>抽取文本、编码、段落、超链接与标题。</p></div><div><small>LAYOUT ANALYSIS</small><b>页面版面</b><p>区分页眉页脚、双栏、阅读顺序、边栏和脚注。</p></div><div><small>TABLE UNDERSTANDING</small><b>表格结构</b><p>恢复行列、合并单元格、单位、表头和跨页关系。</p></div><div><small>VISION / OCR</small><b>图像语义</b><p>扫描 OCR、图表理解、公式与截图内容。</p></div></div>
-<h2>2. 解析流水线</h2><div class="stage-list"><div><section><b>Detect</b><p>识别文件类型、加密、页数、语言、尺寸、损坏与风险。</p></section></div><div><section><b>Extract</b><p>原生文本抽取优先；低质量或扫描页进入 OCR / VLM。</p></section></div><div><section><b>Layout</b><p>检测标题、段落、列表、表格、图像、页眉页脚与阅读顺序。</p></section></div><div><section><b>Normalize</b><p>统一 Unicode、空白、断行、页码、标题层级与来源位置。</p></section></div><div><section><b>Validate</b><p>页覆盖率、字符异常率、重复率、表格完整度，必要时人工复核。</p></section></div></div>
-<h2>3. 保留结构而不是只留字符串</h2><div class="code-card"><div class="code-head"><span>CANONICAL BLOCK</span><button data-copy="block-code">复制</button></div><pre><code id="block-code" class="language-json">{
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#f8f7f4">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>04 · 文档解析：PDF、版面、表格、图片与 OCR</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="stylesheet" href="../course.css">
+<link rel="stylesheet" href="../lesson.css"></head>
+
+<body>
+<header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
+</header>
+
+<main class="lesson-layout">
+<aside class="lesson-nav">
+  <a href="../index.html" class="back">← 知识系统总览</a>
+<div class="nav-group-label">架构、接入与检索</div>
+
+  <a href="00-landscape.html">00 · 知识系统全景</a>
+  <a href="01-requirements.html">01 · 需求建模</a>
+  <a href="02-architecture.html">02 · 总体架构</a>
+  <a href="03-ingestion.html">03 · 数据接入</a>
+  <a class="selected" href="04-parsing.html">04 · 文档解析</a>
+  <a href="05-chunking.html">05 · 切分与表示</a>
+  <a href="06-embedding-index.html">06 · Embedding 与索引</a>
+  <a href="07-vector-db.html">07 · 向量数据库</a>
+  <a href="08-advanced-retrieval.html">08 · 高级检索</a>
+  <a href="09-graph-rag.html">09 · GraphRAG</a>
+  <a href="10-generation.html">10 · 生成与引用</a>
+<div class="nav-group-label">评估、治理与开源生态</div>
+
+  <a href="11-evaluation.html">11 · 评估体系</a>
+  <a href="12-observability.html">12 · 可观测性</a>
+  <a href="13-governance.html">13 · 安全与权限</a>
+  <a href="14-lifecycle.html">14 · 数据生命周期</a>
+  <a href="15-ecosystem.html">15 · 开源生态选型</a>
+  <a href="16-weknora.html">16 · WeKnora 源码</a>
+  <a href="17-business.html">17 · 业务场景总览</a>
+  <a href="18-production.html">18 · 生产部署</a>
+  <a href="19-capstone.html">19 · 综合实战</a>
+<div class="nav-group-label">产品落地与治理运营</div>
+
+  <a href="20-product-map.html">20 · 知识产品地图</a>
+  <a href="21-enterprise-search.html">21 · 企业搜索产品</a>
+  <a href="22-customer-support.html">22 · 智能客服产品</a>
+  <a href="23-engineering-copilot.html">23 · 研发知识助手</a>
+  <a href="24-legal-compliance.html">24 · 法务与合规产品</a>
+  <a href="25-personal-wiki.html">25 · 个人知识与团队 Wiki</a>
+  <a href="26-analytics-decision.html">26 · 数据分析与决策产品</a>
+  <a href="27-product-architecture.html">27 · 知识产品架构</a>
+  <a href="28-governance-operations.html">28 · 知识治理运营</a>
+  <a href="29-quality-lineage.html">29 · 知识质量与血缘</a>
+</aside>
+
+<article class="lesson">
+<div class="lesson-overline">CHAPTER 04 <span>DOCUMENT AI / 约 40 分钟</span></div>
+
+<h1>文档解析：PDF、版面、表格、图片与 OCR</h1>
+<p class="lead">Embedding 不能挽救错误的解析。PDF、扫描件、表格、双栏页面、幻灯片和代码文档需要不同的结构理解；解析结果必须保留可回到原文的位置信息。</p>
+
+<h2>1. Parsing 不是简单的 PDF to Text</h2>
+<div class="concept-grid">
+<div><small>TEXT EXTRACTION</small><b>字符与段落</b>
+<p>抽取文本、编码、段落、超链接与标题。</p></div>
+
+<div><small>LAYOUT ANALYSIS</small><b>页面版面</b>
+<p>区分页眉页脚、双栏、阅读顺序、边栏和脚注。</p></div>
+
+<div><small>TABLE UNDERSTANDING</small><b>表格结构</b>
+<p>恢复行列、合并单元格、单位、表头和跨页关系。</p></div>
+
+<div><small>VISION / OCR</small><b>图像语义</b>
+<p>扫描 OCR、图表理解、公式与截图内容。</p></div>
+</div>
+
+<h2>2. 解析流水线</h2>
+<div class="stage-list">
+<div>
+<section><b>Detect</b>
+<p>识别文件类型、加密、页数、语言、尺寸、损坏与风险。</p></section>
+</div>
+
+<div>
+<section><b>Extract</b>
+<p>原生文本抽取优先；低质量或扫描页进入 OCR / VLM。</p></section>
+</div>
+
+<div>
+<section><b>Layout</b>
+<p>检测标题、段落、列表、表格、图像、页眉页脚与阅读顺序。</p></section>
+</div>
+
+<div>
+<section><b>Normalize</b>
+<p>统一 Unicode、空白、断行、页码、标题层级与来源位置。</p></section>
+</div>
+
+<div>
+<section><b>Validate</b>
+<p>页覆盖率、字符异常率、重复率、表格完整度，必要时人工复核。</p></section>
+</div>
+</div>
+
+<h2>3. 保留结构而不是只留字符串</h2>
+<div class="code-card">
+<div class="code-head"><span>CANONICAL BLOCK</span><button data-copy="block-code">复制</button></div>
+<pre><code id="block-code" class="language-json">{
   "block_id": "p12-b07",
   "type": "table",
   "text": "审批等级 | 金额上限\\nL1 | 5000",
@@ -10,21 +116,57 @@
   "table": {"headers": ["审批等级", "金额上限"], "rows": [["L1", "5000"]]},
   "parser": {"name": "layout-parser", "version": "3.2"}
 }</code></pre></div>
-<h2>4. 文档类型的典型难点</h2><table class="metric-table"><tr><th>类型</th><th>难点</th><th>处理策略</th></tr><tr><td>扫描 PDF</td><td>倾斜、噪声、低分辨率</td><td>预处理、OCR 置信度、页级降级。</td></tr><tr><td>双栏论文</td><td>阅读顺序错误</td><td>版面区域检测 + 栏顺序恢复。</td></tr><tr><td>Excel</td><td>跨表关系、公式、单位</td><td>保留 sheet/cell/公式和表头语义。</td></tr><tr><td>PPT</td><td>图文关系、演讲备注</td><td>slide 结构、文本框、图像、notes 关联。</td></tr><tr><td>代码仓库</td><td>符号、调用链、文件路径</td><td>AST/符号索引优先，语义块辅助。</td></tr></table>
-<h2>5. 解析质量指标</h2><p>可建立页覆盖率、字符错误率、表格单元格 F1、阅读顺序准确率、标题层级准确率、坐标定位误差、每页成本和人工修正率。评估时应按文档类型分层采样，而不是只看总体平均。</p>
-<h2>检查点</h2><div class="checkpoint"><p>扫描合同 OCR 出了 98% 字符准确率，是否可以直接进入索引？</p><details><summary>参考答案</summary><p>不一定。数字、金额、否定词、条款编号和表格列错位的业务影响远大于普通字符。应在关键字段做定向质量检查；保留页码/坐标和 OCR 置信度，必要时人工校验。</p></details></div>
-<!-- KB04-BP -->
-<h2>6. 版面感知解析流水线架构图（原生提取 vs OCR/VLM 智能路由）</h2>
-<div class="arch-blueprint">
-  <div class="arch-title"><span>DOCUMENT PARSING &amp; LAYOUT ROUTING PIPELINE</span><span>绝不把所有 PDF 无脑送进昂贵慢速的 VLM · 按页面复杂度逐页分流</span></div>
-  <div class="pipeline">
-    <div><b>1 · 格式嗅探与拆页</b><small>判断原生文本层 vs 扫描图片页 vs 复杂跨页表格</small></div>
-    <i>→</i>
-    <div><b>2 · 版面分析（Layout AI）</b><small>检测双栏阅读顺序、标题层级、页眉页脚剔除区、图表框</small></div>
-    <i>→</i>
-    <div><b>3 · 按页分层提取</b><small>普通文本页走毫秒级原生解析；仅表格/公式/扫描页路由至 OCR/VLM</small></div>
-    <i>→</i>
-    <div class="pipeline-final"><b>4 · 统一 AST 文档树</b><small>输出保留 <code>page/bbox/heading_path</code> 与 HTML/Markdown 表格的结构化树</small></div>
-  </div>
+
+<h2>4. 文档类型的典型难点</h2>
+<table class="metric-table">
+<tr><th>类型</th><th>难点</th><th>处理策略</th></tr>
+<tr><td>扫描 PDF</td><td>倾斜、噪声、低分辨率</td><td>预处理、OCR 置信度、页级降级。</td></tr>
+<tr><td>双栏论文</td><td>阅读顺序错误</td><td>版面区域检测 + 栏顺序恢复。</td></tr>
+<tr><td>Excel</td><td>跨表关系、公式、单位</td><td>保留 sheet/cell/公式和表头语义。</td></tr>
+<tr><td>PPT</td><td>图文关系、演讲备注</td><td>slide 结构、文本框、图像、notes 关联。</td></tr>
+<tr><td>代码仓库</td><td>符号、调用链、文件路径</td><td>AST/符号索引优先，语义块辅助。</td></tr></table>
+
+<h2>5. 解析质量指标</h2>
+<p>可建立页覆盖率、字符错误率、表格单元格 F1、阅读顺序准确率、标题层级准确率、坐标定位误差、每页成本和人工修正率。评估时应按文档类型分层采样，而不是只看总体平均。</p>
+
+<h2>检查点</h2>
+<div class="checkpoint">
+<p>扫描合同 OCR 出了 98% 字符准确率，是否可以直接进入索引？</p>
+<details>
+<summary>参考答案</summary>
+<p>不一定。数字、金额、否定词、条款编号和表格列错位的业务影响远大于普通字符。应在关键字段做定向质量检查；保留页码/坐标和 OCR 置信度，必要时人工校验。</p></details>
 </div>
-<div class="lesson-footer"><a href="03-ingestion.html">← 03 · 数据接入</a><a class="next" href="05-chunking.html">下一章：05 · 切分与表示 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+
+<!-- KB04-BP -->
+
+<h2>6. 版面感知解析流水线架构图（原生提取 vs OCR/VLM 智能路由）</h2>
+
+<div class="arch-blueprint">
+
+<div class="arch-title"><span>DOCUMENT PARSING &amp; LAYOUT ROUTING PIPELINE</span><span>绝不把所有 PDF 无脑送进昂贵慢速的 VLM · 按页面复杂度逐页分流</span></div>
+
+<div class="pipeline">
+
+<div><b>1 · 格式嗅探与拆页</b><small>判断原生文本层 vs 扫描图片页 vs 复杂跨页表格</small></div>
+
+    <i>→</i>
+
+<div><b>2 · 版面分析（Layout AI）</b><small>检测双栏阅读顺序、标题层级、页眉页脚剔除区、图表框</small></div>
+
+    <i>→</i>
+
+<div><b>3 · 按页分层提取</b><small>普通文本页走毫秒级原生解析；仅表格/公式/扫描页路由至 OCR/VLM</small></div>
+
+    <i>→</i>
+
+<div class="pipeline-final"><b>4 · 统一 AST 文档树</b><small>输出保留 <code>page/bbox/heading_path</code> 与 HTML/Markdown 表格的结构化树</small></div>
+
+  </div>
+
+</div>
+
+<div class="lesson-footer"><a href="03-ingestion.html">← 03 · 数据接入</a><a class="next" href="05-chunking.html">下一章：05 · 切分与表示 →</a></div>
+</article>
+</main>
+<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body>
+</html>

@@ -1,0 +1,81 @@
+name: Site Integrity & Labs Check
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run Python Labs & Fault-Injection Benchmark Tests
+        run: |
+          python3 -m unittest discover -s courses/dsh/comparisons -v
+          python3 -m unittest discover -s courses/knowledge-base/labs/hybrid-rag-eval -v
+          python3 -m unittest discover -s courses/agent-platforms/labs/minimal-mcp-server -v
+          python3 -m unittest discover -s courses/model-deployment/labs/flash-deploy-kit -v
+          bash -n courses/model-deployment/labs/flash-deploy-kit/configs/*.sh
+
+      - name: Verify catalog, internal links, and rendered diagrams
+        run: |
+          python3 - << 'PY'
+          import os, re, sys
+
+          errors = []
+
+          # 1. Verify catalog.js paths exist and all chapters are registered
+          cat = open("assets/catalog.js", encoding="utf-8").read()
+          catalog_paths = set(re.findall(r"path:\s*'([^']+)'", cat))
+          catalog_urls = set(re.findall(r"url:\s*'([^']+)'", cat))
+          for p in sorted(catalog_paths | catalog_urls):
+              if p.startswith(("http://", "https://")):
+                  continue
+              if not os.path.exists(p):
+                  errors.append(f"Missing catalog target: {p}")
+
+          for d in [
+              "foundations",
+              "courses/dsh/chapters",
+              "courses/knowledge-base/chapters",
+              "courses/agent-platforms/chapters",
+              "courses/model-deployment/chapters",
+          ]:
+              for f in sorted(os.listdir(d)):
+                  if f.endswith(".html") and f != "index.html":
+                      rel = f"{d}/{f}"
+                      if rel not in catalog_paths:
+                          errors.append(f"Unregistered chapter in catalog.js: {rel}")
+
+          # 2. Verify internal HTML links & forbid unrendered mermaid code blocks
+          for root, dirs, files in os.walk("."):
+              dirs[:] = [d for d in dirs if not d.startswith(".") and d != "node_modules"]
+              for f in files:
+                  p = os.path.join(root, f)
+                  if f.endswith(".html"):
+                      s = open(p, encoding="utf-8").read()
+                      if "language-mermaid" in s:
+                          errors.append(f"Unrendered language-mermaid block in {p}")
+                      for m in re.finditer(r'(?:href|src)="([^"]+)"', s):
+                          u = m.group(1)
+                          if u.startswith(("http://", "https://", "mailto:", "javascript:", "data:", "#", "$")) or "${" in u:
+                              continue
+                          clean = u.split("#")[0].split("?")[0]
+                          if clean:
+                              target = os.path.normpath(os.path.join(root, clean))
+                              if not os.path.exists(target):
+                                  errors.append(f"Broken link in {p}: {u}")
+                          if "reader.html?doc=" in u:
+                              doc = u.split("reader.html?doc=")[1].split("&")[0].split("#")[0]
+                              if not os.path.exists(doc):
+                                  errors.append(f"Broken reader doc in {p}: {doc}")
+
+          if errors:
+              print("\n".join(errors))
+              sys.exit(1)
+          print("All catalog, link, and diagram integrity checks passed.")
+          PY

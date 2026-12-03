@@ -1,7 +1,141 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="theme-color" content="#f8f7f4"><meta name="viewport" content="width=device-width,initial-scale=1"><title>17 · 上层业务拓展：知识如何成为生产力</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head><body><header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav></header><main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← 知识系统总览</a><div class="nav-group-label">架构、接入与检索</div><a href="00-landscape.html">00 · 知识系统全景</a><a href="01-requirements.html">01 · 需求建模</a><a href="02-architecture.html">02 · 总体架构</a><a href="03-ingestion.html">03 · 数据接入</a><a href="04-parsing.html">04 · 文档解析</a><a href="05-chunking.html">05 · 切分与表示</a><a href="06-embedding-index.html">06 · Embedding 与索引</a><a href="07-vector-db.html">07 · 向量数据库</a><a href="08-advanced-retrieval.html">08 · 高级检索</a><a href="09-graph-rag.html">09 · GraphRAG</a><a href="10-generation.html">10 · 生成与引用</a><div class="nav-group-label">评估、治理与开源生态</div><a href="11-evaluation.html">11 · 评估体系</a><a href="12-observability.html">12 · 可观测性</a><a href="13-governance.html">13 · 安全与权限</a><a href="14-lifecycle.html">14 · 数据生命周期</a><a href="15-ecosystem.html">15 · 开源生态选型</a><a href="16-weknora.html">16 · WeKnora 源码</a><a class="selected" href="17-business.html">17 · 业务场景总览</a><a href="18-production.html">18 · 生产部署</a><a href="19-capstone.html">19 · 综合实战</a><div class="nav-group-label">产品落地与治理运营</div><a href="20-product-map.html">20 · 知识产品地图</a><a href="21-enterprise-search.html">21 · 企业搜索产品</a><a href="22-customer-support.html">22 · 智能客服产品</a><a href="23-engineering-copilot.html">23 · 研发知识助手</a><a href="24-legal-compliance.html">24 · 法务与合规产品</a><a href="25-personal-wiki.html">25 · 个人知识与团队 Wiki</a><a href="26-analytics-decision.html">26 · 数据分析与决策产品</a><a href="27-product-architecture.html">27 · 知识产品架构</a><a href="28-governance-operations.html">28 · 知识治理运营</a><a href="29-quality-lineage.html">29 · 知识质量与血缘</a></aside><article class="lesson"><div class="lesson-overline">CHAPTER 17 <span>BUSINESS EXTENSION / 约 40 分钟</span></div><h1>上层业务拓展：知识如何成为生产力</h1><p class="lead">一个知识平台的商业价值不止是“能回答问题”。知识应该进入工作流、决策、服务、协作与运营；不同业务的容错、实时性和审计要求差异很大。</p>
-<h2>1. 从知识问答升级为工作单元</h2><table class="metric-table"><tr><th>场景</th><th>知识能力</th><th>可拓展业务</th><th>关键控制</th></tr><tr><td>客服</td><td>政策检索、产品文档、工单历史</td><td>辅助答复、自动分类、工单摘要</td><td>引用、客户隔离、人工确认。</td></tr><tr><td>研发</td><td>代码、架构、ADR、Issue、Runbook</td><td>故障排查、代码导航、变更影响分析</td><td>仓库权限、版本、工具沙箱。</td></tr><tr><td>法务</td><td>合同、法规、模板、案例</td><td>条款比对、风险标记、审查工作流</td><td>版本、页码、人工签核。</td></tr><tr><td>销售</td><td>产品资料、CRM、客户历史</td><td>售前助手、方案生成、竞品知识</td><td>客户权限、数据新鲜度、审批。</td></tr><tr><td>运营</td><td>SOP、活动方案、复盘</td><td>运营问答、任务编排、自动报表</td><td>流程权限、执行日志。</td></tr><tr><td>管理层</td><td>经营数据、指标口径、文档</td><td>决策简报、根因分析、问数</td><td>权威数据源、口径和时间。</td></tr></table>
-<h2>2. RAG + Tools + Workflow</h2><p>知识检索回答“依据是什么”；业务 API 回答“当前状态是什么”；Workflow 定义“下一步该做什么”；Agent 在受控范围内规划和调用这些能力。把四者组合时必须把读操作和有副作用的写操作分开授权。</p>
-<h2>3. 常见上层能力</h2><div class="concept-grid"><div><b>Knowledge Copilot</b><p>检索与生成嵌入现有工作台。</p></div><div><b>Knowledge API</b><p>将检索、引用与答案能力开放给其他业务。</p></div><div><b>Auto Wiki</b><p>持续从资料抽取概念、实体和关联，供团队维护。</p></div><div><b>Decision Support</b><p>把证据、指标和规则整合为决策材料。</p></div><div><b>Workflow Automation</b><p>基于知识触发任务、审批、通知和回写。</p></div><div><b>Knowledge Analytics</b><p>发现知识缺口、重复内容、过期资料和热门需求。</p></div></div>
-<h2>4. 知识运营闭环</h2><div class="diagram-card"><div class="diagram-title">LEARN & IMPROVE LOOP</div><div class="flowline"><div><b>Question</b><small>真实查询</small></div><i>→</i><div><b>Feedback</b><small>评价/失败</small></div><i>→</i><div><b>Diagnosis</b><small>缺文档/召回差</small></div><i>→</i><div><b>Curate</b><small>补充/修订</small></div><i>→</i><div><b>Evaluate</b><small>回归测试</small></div></div></div>
-<h2>5. 业务方案必须包含的验收指标</h2><p>不能只验收“能聊天”。至少定义任务完成率、人工接管率、节省时间、错误造成的返工/损失、每次成功任务成本、引用覆盖率、权限违规率和用户留存。避免把调用量或问答量当成业务价值。</p>
-<h2>设计练习</h2><div class="checkpoint"><p>为研发团队设计故障助手。它能查询 Runbook、GitHub Issue、代码仓库和监控告警。哪些数据走 RAG，哪些走工具 API？</p><details><summary>参考答案</summary><p>Runbook/ADR/历史复盘适合索引检索；Issue/PR/代码可用专用连接器或代码索引，保留版本与路径；实时告警、服务状态、部署版本应调用监控/发布 API。Agent 先收集证据再提出诊断，执行重启/回滚等动作必须有显式权限和审批。</p></details></div><div class="lesson-footer"><a href="16-weknora.html">← 16 · WeKnora 源码</a><a class="next" href="18-production.html">下一章：18 · 生产部署 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#f8f7f4">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>17 · 上层业务拓展：知识如何成为生产力</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="stylesheet" href="../course.css">
+<link rel="stylesheet" href="../lesson.css"></head>
+
+<body>
+<header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
+</header>
+
+<main class="lesson-layout">
+<aside class="lesson-nav">
+  <a href="../index.html" class="back">← 知识系统总览</a>
+<div class="nav-group-label">架构、接入与检索</div>
+
+  <a href="00-landscape.html">00 · 知识系统全景</a>
+  <a href="01-requirements.html">01 · 需求建模</a>
+  <a href="02-architecture.html">02 · 总体架构</a>
+  <a href="03-ingestion.html">03 · 数据接入</a>
+  <a href="04-parsing.html">04 · 文档解析</a>
+  <a href="05-chunking.html">05 · 切分与表示</a>
+  <a href="06-embedding-index.html">06 · Embedding 与索引</a>
+  <a href="07-vector-db.html">07 · 向量数据库</a>
+  <a href="08-advanced-retrieval.html">08 · 高级检索</a>
+  <a href="09-graph-rag.html">09 · GraphRAG</a>
+  <a href="10-generation.html">10 · 生成与引用</a>
+<div class="nav-group-label">评估、治理与开源生态</div>
+
+  <a href="11-evaluation.html">11 · 评估体系</a>
+  <a href="12-observability.html">12 · 可观测性</a>
+  <a href="13-governance.html">13 · 安全与权限</a>
+  <a href="14-lifecycle.html">14 · 数据生命周期</a>
+  <a href="15-ecosystem.html">15 · 开源生态选型</a>
+  <a href="16-weknora.html">16 · WeKnora 源码</a>
+  <a class="selected" href="17-business.html">17 · 业务场景总览</a>
+  <a href="18-production.html">18 · 生产部署</a>
+  <a href="19-capstone.html">19 · 综合实战</a>
+<div class="nav-group-label">产品落地与治理运营</div>
+
+  <a href="20-product-map.html">20 · 知识产品地图</a>
+  <a href="21-enterprise-search.html">21 · 企业搜索产品</a>
+  <a href="22-customer-support.html">22 · 智能客服产品</a>
+  <a href="23-engineering-copilot.html">23 · 研发知识助手</a>
+  <a href="24-legal-compliance.html">24 · 法务与合规产品</a>
+  <a href="25-personal-wiki.html">25 · 个人知识与团队 Wiki</a>
+  <a href="26-analytics-decision.html">26 · 数据分析与决策产品</a>
+  <a href="27-product-architecture.html">27 · 知识产品架构</a>
+  <a href="28-governance-operations.html">28 · 知识治理运营</a>
+  <a href="29-quality-lineage.html">29 · 知识质量与血缘</a>
+</aside>
+
+<article class="lesson">
+<div class="lesson-overline">CHAPTER 17 <span>BUSINESS EXTENSION / 约 40 分钟</span></div>
+
+<h1>上层业务拓展：知识如何成为生产力</h1>
+<p class="lead">一个知识平台的商业价值不止是“能回答问题”。知识应该进入工作流、决策、服务、协作与运营；不同业务的容错、实时性和审计要求差异很大。</p>
+
+<h2>1. 从知识问答升级为工作单元</h2>
+<table class="metric-table">
+<tr><th>场景</th><th>知识能力</th><th>可拓展业务</th><th>关键控制</th></tr>
+<tr><td>客服</td><td>政策检索、产品文档、工单历史</td><td>辅助答复、自动分类、工单摘要</td><td>引用、客户隔离、人工确认。</td></tr>
+<tr><td>研发</td><td>代码、架构、ADR、Issue、Runbook</td><td>故障排查、代码导航、变更影响分析</td><td>仓库权限、版本、工具沙箱。</td></tr>
+<tr><td>法务</td><td>合同、法规、模板、案例</td><td>条款比对、风险标记、审查工作流</td><td>版本、页码、人工签核。</td></tr>
+<tr><td>销售</td><td>产品资料、CRM、客户历史</td><td>售前助手、方案生成、竞品知识</td><td>客户权限、数据新鲜度、审批。</td></tr>
+<tr><td>运营</td><td>SOP、活动方案、复盘</td><td>运营问答、任务编排、自动报表</td><td>流程权限、执行日志。</td></tr>
+<tr><td>管理层</td><td>经营数据、指标口径、文档</td><td>决策简报、根因分析、问数</td><td>权威数据源、口径和时间。</td></tr></table>
+
+<h2>2. RAG + Tools + Workflow</h2>
+<p>知识检索回答“依据是什么”；业务 API 回答“当前状态是什么”；Workflow 定义“下一步该做什么”；Agent 在受控范围内规划和调用这些能力。把四者组合时必须把读操作和有副作用的写操作分开授权。</p>
+
+<h2>3. 常见上层能力</h2>
+<div class="concept-grid">
+<div><b>Knowledge Copilot</b>
+<p>检索与生成嵌入现有工作台。</p></div>
+
+<div><b>Knowledge API</b>
+<p>将检索、引用与答案能力开放给其他业务。</p></div>
+
+<div><b>Auto Wiki</b>
+<p>持续从资料抽取概念、实体和关联，供团队维护。</p></div>
+
+<div><b>Decision Support</b>
+<p>把证据、指标和规则整合为决策材料。</p></div>
+
+<div><b>Workflow Automation</b>
+<p>基于知识触发任务、审批、通知和回写。</p></div>
+
+<div><b>Knowledge Analytics</b>
+<p>发现知识缺口、重复内容、过期资料和热门需求。</p></div>
+</div>
+
+<h2>4. 知识运营闭环</h2>
+<div class="diagram-card">
+<div class="diagram-title">LEARN & IMPROVE LOOP</div>
+
+<div class="flowline">
+<div><b>Question</b><small>真实查询</small></div>
+<i>→</i>
+<div><b>Feedback</b><small>评价/失败</small></div>
+<i>→</i>
+<div><b>Diagnosis</b><small>缺文档/召回差</small></div>
+<i>→</i>
+<div><b>Curate</b><small>补充/修订</small></div>
+<i>→</i>
+<div><b>Evaluate</b><small>回归测试</small></div>
+</div>
+</div>
+
+<h2>5. 业务方案必须包含的验收指标</h2>
+<p>不能只验收“能聊天”。至少定义任务完成率、人工接管率、节省时间、错误造成的返工/损失、每次成功任务成本、引用覆盖率、权限违规率和用户留存。避免把调用量或问答量当成业务价值。</p>
+
+<h2>设计练习</h2>
+<div class="checkpoint">
+<p>为研发团队设计故障助手。它能查询 Runbook、GitHub Issue、代码仓库和监控告警。哪些数据走 RAG，哪些走工具 API？</p>
+<details>
+<summary>参考答案</summary>
+<p>Runbook/ADR/历史复盘适合索引检索；Issue/PR/代码可用专用连接器或代码索引，保留版本与路径；实时告警、服务状态、部署版本应调用监控/发布 API。Agent 先收集证据再提出诊断，执行重启/回滚等动作必须有显式权限和审批。</p></details>
+</div>
+
+<!-- KB_DEEP_17-business.html -->
+<h2>知识驱动业务的四象限价值与风险决策图</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>KNOWLEDGE USE-CASE VALUE &amp; RISK MATRIX</span><span>按“容错率 × 行动深度”决定产品形态与人工兜底边界</span></div>
+  <div class="arch-grid two">
+    <div class="arch-box"><strong>内部员工效率助手（高容错 · 只读问答）</strong><span>如研发文档速查、入职指南：优先追求低延迟与原文跳转链接，允许给出Top候选由员工自行判断。</span></div>
+    <div class="arch-box"><strong>对客客服与售后（低容错 · 含业务动作）</strong><span>必须强绑定订单/库存实时 API + 严格政策拒答阈值；涉及退款改签等写操作一律走确定性规则或人工确认。</span></div>
+    <div class="arch-box"><strong>受监管专业辅助（极低容错 · 强血缘要求）</strong><span>如法务合同审查、医疗/金融合规：强制逐句证据高亮、有效期限核验与双人复核留痕，严禁无出处自由发挥。</span></div>
+    <div class="arch-box"><strong>经营分析与决策支持（混合结构化数据）</strong><span>文档非结构化背景 + 语义层（Semantic Layer）受控 SQL 查询结合，严禁用向量检索直接估算财务数字。</span></div>
+  </div>
+</div>
+<div class="lesson-footer"><a href="16-weknora.html">← 16 · WeKnora 源码</a><a class="next" href="18-production.html">下一章：18 · 生产部署 →</a></div>
+</article>
+</main>
+<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body>
+</html>

@@ -1,19 +1,140 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="theme-color" content="#f8f7f4"><meta name="viewport" content="width=device-width,initial-scale=1"><title>07 · 检索基础与向量数据库选型</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head><body><header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav></header><main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← 知识系统总览</a><div class="nav-group-label">架构、接入与检索</div><a href="00-landscape.html">00 · 知识系统全景</a><a href="01-requirements.html">01 · 需求建模</a><a href="02-architecture.html">02 · 总体架构</a><a href="03-ingestion.html">03 · 数据接入</a><a href="04-parsing.html">04 · 文档解析</a><a href="05-chunking.html">05 · 切分与表示</a><a href="06-embedding-index.html">06 · Embedding 与索引</a><a class="selected" href="07-vector-db.html">07 · 向量数据库</a><a href="08-advanced-retrieval.html">08 · 高级检索</a><a href="09-graph-rag.html">09 · GraphRAG</a><a href="10-generation.html">10 · 生成与引用</a><div class="nav-group-label">评估、治理与开源生态</div><a href="11-evaluation.html">11 · 评估体系</a><a href="12-observability.html">12 · 可观测性</a><a href="13-governance.html">13 · 安全与权限</a><a href="14-lifecycle.html">14 · 数据生命周期</a><a href="15-ecosystem.html">15 · 开源生态选型</a><a href="16-weknora.html">16 · WeKnora 源码</a><a href="17-business.html">17 · 业务场景总览</a><a href="18-production.html">18 · 生产部署</a><a href="19-capstone.html">19 · 综合实战</a><div class="nav-group-label">产品落地与治理运营</div><a href="20-product-map.html">20 · 知识产品地图</a><a href="21-enterprise-search.html">21 · 企业搜索产品</a><a href="22-customer-support.html">22 · 智能客服产品</a><a href="23-engineering-copilot.html">23 · 研发知识助手</a><a href="24-legal-compliance.html">24 · 法务与合规产品</a><a href="25-personal-wiki.html">25 · 个人知识与团队 Wiki</a><a href="26-analytics-decision.html">26 · 数据分析与决策产品</a><a href="27-product-architecture.html">27 · 知识产品架构</a><a href="28-governance-operations.html">28 · 知识治理运营</a><a href="29-quality-lineage.html">29 · 知识质量与血缘</a></aside><article class="lesson"><div class="lesson-overline">CHAPTER 07 <span>SEARCH INFRA / 约 45 分钟</span></div><h1>检索基础与向量数据库选型</h1><p class="lead">向量数据库解决相似性搜索、过滤与索引管理等基础设施问题。真正的选型应把数据规模、更新模式、过滤复杂度、运维模型和现有数据库能力一起考虑。</p>
-<details class="concept-note"><summary>基础概念：KNN、ANN 与算法复杂度</summary><p>KNN 精确搜索计算查询与候选向量的距离；ANN 通过图、聚类或量化索引减少搜索工作，以一定召回损失换取速度。选型必须同时测召回、延迟、过滤和内存成本。</p><a href="../../../foundations/math-and-ml.html#algorithms" target="_blank" rel="noreferrer">深入学习：数据结构、复杂度与近似算法 ↗</a></details>
-<h2>1. 检索的基本抽象</h2><p>给定 query vector，找出 top-k 近邻。精确 KNN 计算开销随向量数增长；ANN 用索引结构以可控召回损失换速度。RAG 还需要 payload/filter、批量写入、删除、快照、分区与多租户。</p>
-<h2>2. 常见向量/搜索底座</h2><table class="metric-table"><tr><th>产品</th><th>定位与优势</th><th>需要验证</th></tr><tr><td>pgvector</td><td>PostgreSQL 扩展，事务与关系数据靠近，适合已有 PG、规模适中场景。</td><td>ANN/过滤计划、索引维护、并发与大规模容量。</td></tr><tr><td>Qdrant</td><td>向量检索专用，payload filter、dense/sparse 与混合查询接口清晰。</td><td>分布式部署、备份恢复、租户和过滤基数。</td></tr><tr><td>Milvus</td><td>面向大规模和分布式向量搜索，索引选择较丰富。</td><td>服务组件数量、资源需求、升级与运维复杂度。</td></tr><tr><td>Weaviate</td><td>向量数据库并带对象/模块化检索生态。</td><td>模块与版本组合、资源和 schema 管理。</td></tr><tr><td>Elasticsearch / OpenSearch</td><td>全文搜索、过滤、聚合与向量检索可融合。</td><td>向量规模、查询成本、mapping 和集群调优。</td></tr></table>
-<h2>3. 选型决策树</h2><div class="stage-list"><div><section><b>已有 PostgreSQL？数据规模与 QPS 不高？</b><p>先用 pgvector 做基线，降低系统复杂度。</p></section></div><div><section><b>语义检索为核心、需要专用向量能力？</b><p>评估 Qdrant / Weaviate 等专用引擎。</p></section></div><div><section><b>海量向量、高写入吞吐、分布式容量？</b><p>重点压测 Milvus 与目标部署形态。</p></section></div><div><section><b>全文搜索和向量混合是主要负载？</b><p>评估 Elasticsearch/OpenSearch 的统一搜索架构。</p></section></div></div>
-<h2>4. 不要只看 benchmark 的 QPS</h2><p>用自己的语料、过滤条件和 query 分布测 Recall@K、P95/P99 延迟、吞吐、写入可见延迟、索引构建时间、节点故障恢复、磁盘/内存占用和单位成本。压测高选择性 ACL filter 与低选择性 filter 的差异。</p>
-<div class="source-links"><a href="https://qdrant.tech/documentation/">Qdrant 官方文档 ↗</a><a href="https://milvus.io/docs">Milvus 官方文档 ↗</a><a href="https://github.com/pgvector/pgvector">pgvector 源码 ↗</a><a href="https://docs.opensearch.org/latest/">OpenSearch 文档 ↗</a></div>
-<h2>检查点</h2><div class="checkpoint"><p>为什么一个向量库在无过滤 benchmark 上非常快，不代表它适合企业多租户知识库？</p><details><summary>参考答案</summary><p>ACL/tenant filter 会改变候选空间、索引访问与查询计划。高基数过滤、过滤选择性、分区方式、payload 索引和隔离策略都可能显著影响延迟与召回，必须使用真实查询验证。</p></details></div>
-<!-- KB07-BP -->
-<h2>5. 现代向量数据库内部存储与分片架构蓝图</h2>
-<div class="arch-blueprint">
-  <div class="arch-title"><span>VECTOR DATABASE INTERNAL SEGMENT ARCHITECTURE</span><span>Growing 段实时可查 + Sealed 段构建 HNSW/量化索引</span></div>
-  <div class="arch-grid three">
-    <div class="arch-box"><strong>1. WAL + Growing Segment</strong><span>新写入向量先进 WAL 与内存可变段，采用 SIMD 暴力扫描，实现<strong>写入即毫秒级可搜（Near Real-time）</strong>。</span></div>
-    <div class="arch-box"><strong>2. Sealed Immutable Segment</strong><span>段满阈值（如 50 万条）后封存，后台异步构建 <strong>HNSW / IVF-SQ8 索引 + 标量倒排位图</strong>。</span></div>
-    <div class="arch-box"><strong>3. Query Coordinator</strong><span>并行扇出查询所有相关分片的 Growing 与 Sealed 段，合并 Top-K 并剔除已打墓碑（Bitset Tombstone）的软删记录。</span></div>
-  </div>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#f8f7f4">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>07 · 检索基础与向量数据库选型</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="stylesheet" href="../course.css">
+<link rel="stylesheet" href="../lesson.css"></head>
+
+<body>
+<header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
+</header>
+
+<main class="lesson-layout">
+<aside class="lesson-nav">
+  <a href="../index.html" class="back">← 知识系统总览</a>
+<div class="nav-group-label">架构、接入与检索</div>
+
+  <a href="00-landscape.html">00 · 知识系统全景</a>
+  <a href="01-requirements.html">01 · 需求建模</a>
+  <a href="02-architecture.html">02 · 总体架构</a>
+  <a href="03-ingestion.html">03 · 数据接入</a>
+  <a href="04-parsing.html">04 · 文档解析</a>
+  <a href="05-chunking.html">05 · 切分与表示</a>
+  <a href="06-embedding-index.html">06 · Embedding 与索引</a>
+  <a class="selected" href="07-vector-db.html">07 · 向量数据库</a>
+  <a href="08-advanced-retrieval.html">08 · 高级检索</a>
+  <a href="09-graph-rag.html">09 · GraphRAG</a>
+  <a href="10-generation.html">10 · 生成与引用</a>
+<div class="nav-group-label">评估、治理与开源生态</div>
+
+  <a href="11-evaluation.html">11 · 评估体系</a>
+  <a href="12-observability.html">12 · 可观测性</a>
+  <a href="13-governance.html">13 · 安全与权限</a>
+  <a href="14-lifecycle.html">14 · 数据生命周期</a>
+  <a href="15-ecosystem.html">15 · 开源生态选型</a>
+  <a href="16-weknora.html">16 · WeKnora 源码</a>
+  <a href="17-business.html">17 · 业务场景总览</a>
+  <a href="18-production.html">18 · 生产部署</a>
+  <a href="19-capstone.html">19 · 综合实战</a>
+<div class="nav-group-label">产品落地与治理运营</div>
+
+  <a href="20-product-map.html">20 · 知识产品地图</a>
+  <a href="21-enterprise-search.html">21 · 企业搜索产品</a>
+  <a href="22-customer-support.html">22 · 智能客服产品</a>
+  <a href="23-engineering-copilot.html">23 · 研发知识助手</a>
+  <a href="24-legal-compliance.html">24 · 法务与合规产品</a>
+  <a href="25-personal-wiki.html">25 · 个人知识与团队 Wiki</a>
+  <a href="26-analytics-decision.html">26 · 数据分析与决策产品</a>
+  <a href="27-product-architecture.html">27 · 知识产品架构</a>
+  <a href="28-governance-operations.html">28 · 知识治理运营</a>
+  <a href="29-quality-lineage.html">29 · 知识质量与血缘</a>
+</aside>
+
+<article class="lesson">
+<div class="lesson-overline">CHAPTER 07 <span>SEARCH INFRA / 约 45 分钟</span></div>
+
+<h1>检索基础与向量数据库选型</h1>
+<p class="lead">向量数据库解决相似性搜索、过滤与索引管理等基础设施问题。真正的选型应把数据规模、更新模式、过滤复杂度、运维模型和现有数据库能力一起考虑。</p>
+
+<details class="concept-note">
+<summary>基础概念：KNN、ANN 与算法复杂度</summary>
+<p>KNN 精确搜索计算查询与候选向量的距离；ANN 通过图、聚类或量化索引减少搜索工作，以一定召回损失换取速度。选型必须同时测召回、延迟、过滤和内存成本。</p><a href="../../../foundations/math-and-ml.html#algorithms" target="_blank" rel="noreferrer">深入学习：数据结构、复杂度与近似算法 ↗</a></details>
+
+<h2>1. 检索的基本抽象</h2>
+<p>给定 query vector，找出 top-k 近邻。精确 KNN 计算开销随向量数增长；ANN 用索引结构以可控召回损失换速度。RAG 还需要 payload/filter、批量写入、删除、快照、分区与多租户。</p>
+
+<h2>2. 常见向量/搜索底座</h2>
+<table class="metric-table">
+<tr><th>产品</th><th>定位与优势</th><th>需要验证</th></tr>
+<tr><td>pgvector</td><td>PostgreSQL 扩展，事务与关系数据靠近，适合已有 PG、规模适中场景。</td><td>ANN/过滤计划、索引维护、并发与大规模容量。</td></tr>
+<tr><td>Qdrant</td><td>向量检索专用，payload filter、dense/sparse 与混合查询接口清晰。</td><td>分布式部署、备份恢复、租户和过滤基数。</td></tr>
+<tr><td>Milvus</td><td>面向大规模和分布式向量搜索，索引选择较丰富。</td><td>服务组件数量、资源需求、升级与运维复杂度。</td></tr>
+<tr><td>Weaviate</td><td>向量数据库并带对象/模块化检索生态。</td><td>模块与版本组合、资源和 schema 管理。</td></tr>
+<tr><td>Elasticsearch / OpenSearch</td><td>全文搜索、过滤、聚合与向量检索可融合。</td><td>向量规模、查询成本、mapping 和集群调优。</td></tr></table>
+
+<h2>3. 选型决策树</h2>
+<div class="stage-list">
+<div>
+<section><b>已有 PostgreSQL？数据规模与 QPS 不高？</b>
+<p>先用 pgvector 做基线，降低系统复杂度。</p></section>
 </div>
-<div class="lesson-footer"><a href="06-embedding-index.html">← 06 · Embedding 与索引</a><a class="next" href="08-advanced-retrieval.html">下一章：08 · 高级检索 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+
+<div>
+<section><b>语义检索为核心、需要专用向量能力？</b>
+<p>评估 Qdrant / Weaviate 等专用引擎。</p></section>
+</div>
+
+<div>
+<section><b>海量向量、高写入吞吐、分布式容量？</b>
+<p>重点压测 Milvus 与目标部署形态。</p></section>
+</div>
+
+<div>
+<section><b>全文搜索和向量混合是主要负载？</b>
+<p>评估 Elasticsearch/OpenSearch 的统一搜索架构。</p></section>
+</div>
+</div>
+
+<h2>4. 不要只看 benchmark 的 QPS</h2>
+<p>用自己的语料、过滤条件和 query 分布测 Recall@K、P95/P99 延迟、吞吐、写入可见延迟、索引构建时间、节点故障恢复、磁盘/内存占用和单位成本。压测高选择性 ACL filter 与低选择性 filter 的差异。</p>
+
+<div class="source-links"><a href="https://qdrant.tech/documentation/">Qdrant 官方文档 ↗</a><a href="https://milvus.io/docs">Milvus 官方文档 ↗</a><a href="https://github.com/pgvector/pgvector">pgvector 源码 ↗</a><a href="https://docs.opensearch.org/latest/">OpenSearch 文档 ↗</a></div>
+
+<h2>检查点</h2>
+<div class="checkpoint">
+<p>为什么一个向量库在无过滤 benchmark 上非常快，不代表它适合企业多租户知识库？</p>
+<details>
+<summary>参考答案</summary>
+<p>ACL/tenant filter 会改变候选空间、索引访问与查询计划。高基数过滤、过滤选择性、分区方式、payload 索引和隔离策略都可能显著影响延迟与召回，必须使用真实查询验证。</p></details>
+</div>
+
+<!-- KB07-BP -->
+
+<h2>5. 现代向量数据库内部存储与分片架构蓝图</h2>
+
+<div class="arch-blueprint">
+
+<div class="arch-title"><span>VECTOR DATABASE INTERNAL SEGMENT ARCHITECTURE</span><span>Growing 段实时可查 + Sealed 段构建 HNSW/量化索引</span></div>
+
+<div class="arch-grid three">
+
+<div class="arch-box"><strong>1. WAL + Growing Segment</strong><span>新写入向量先进 WAL 与内存可变段，采用 SIMD 暴力扫描，实现<strong>写入即毫秒级可搜（Near Real-time）</strong>。</span></div>
+
+<div class="arch-box"><strong>2. Sealed Immutable Segment</strong><span>段满阈值（如 50 万条）后封存，后台异步构建 <strong>HNSW / IVF-SQ8 索引 + 标量倒排位图</strong>。</span></div>
+
+<div class="arch-box"><strong>3. Query Coordinator</strong><span>并行扇出查询所有相关分片的 Growing 与 Sealed 段，合并 Top-K 并剔除已打墓碑（Bitset Tombstone）的软删记录。</span></div>
+
+  </div>
+
+</div>
+
+<div class="lesson-footer"><a href="06-embedding-index.html">← 06 · Embedding 与索引</a><a class="next" href="08-advanced-retrieval.html">下一章：08 · 高级检索 →</a></div>
+</article>
+</main>
+<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body>
+</html>

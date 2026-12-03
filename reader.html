@@ -89,6 +89,14 @@
           const resolved = resolvePath(baseDir, href);
           return `<a href="${resolved}">${label}</a>`;
         });
+        // Auto-link bare https:// URLs outside existing <a> or <code> placeholders
+        const anchors = [];
+        out = out.replace(/<a\b[^>]*>[\s\S]*?<\/a>/g, m => {
+          anchors.push(m);
+          return `\x00LINK${anchors.length - 1}\x00`;
+        });
+        out = out.replace(/(https?:\/\/[^\s<)"']+)/g, '<a href="$1" target="_blank" rel="noreferrer">$1 ↗</a>');
+        out = out.replace(/\x00LINK(\d+)\x00/g, (_, i) => anchors[+i]);
         // Bold & italic
         out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
         out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
@@ -181,25 +189,38 @@
             continue;
           }
 
-          // Unordered list
-          if (/^\s*[-*]\s+/.test(line)) {
-            const items = [];
-            while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
-              items.push(lines[i].replace(/^\s*[-*]\s+/, ''));
+          // Nested unordered or ordered lists
+          if (/^\s*(?:[-*]|\d+\.)\s+/.test(line)) {
+            const listLines = [];
+            while (i < lines.length && /^\s*(?:[-*]|\d+\.)\s+/.test(lines[i])) {
+              listLines.push(lines[i]);
               i++;
             }
-            html.push('<ul>' + items.map(it => `<li>${renderInline(it, baseDir)}</li>`).join('') + '</ul>');
-            continue;
-          }
-
-          // Ordered list
-          if (/^\s*\d+\.\s+/.test(line)) {
-            const items = [];
-            while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
-              items.push(lines[i].replace(/^\s*\d+\.\s+/, ''));
-              i++;
-            }
-            html.push('<ol>' + items.map(it => `<li>${renderInline(it, baseDir)}</li>`).join('') + '</ol>');
+            const buildList = (startIdx, minIndent) => {
+              const firstOrdered = /^\s*\d+\.\s+/.test(listLines[startIdx]);
+              const tag = firstOrdered ? 'ol' : 'ul';
+              let out = `<${tag}>`;
+              let idx = startIdx;
+              while (idx < listLines.length) {
+                const cur = listLines[idx];
+                const indent = cur.match(/^\s*/)[0].length;
+                if (indent < minIndent) break;
+                if (indent > minIndent) {
+                  const sub = buildList(idx, indent);
+                  out = out.replace(/<\/li>$/, sub.html + '</li>');
+                  idx = sub.nextIdx;
+                  continue;
+                }
+                const isOrd = /^\s*\d+\.\s+/.test(cur);
+                if (isOrd !== firstOrdered) break;
+                const text = cur.replace(/^\s*(?:[-*]|\d+\.)\s+/, '');
+                out += `<li>${renderInline(text, baseDir)}</li>`;
+                idx++;
+              }
+              out += `</${tag}>`;
+              return { html: out, nextIdx: idx };
+            };
+            html.push(buildList(0, listLines[0].match(/^\s*/)[0].length).html);
             continue;
           }
 

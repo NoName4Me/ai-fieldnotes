@@ -1,15 +1,141 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="theme-color" content="#f8f7f4"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="个人知识管理与团队 Wiki：知识系统工程学习专题。"><title>25 · 个人知识管理与团队 Wiki</title><link rel="stylesheet" href="../../../assets/style.css"><link rel="stylesheet" href="../course.css"><link rel="stylesheet" href="../lesson.css"></head><body><header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav></header><main class="lesson-layout"><aside class="lesson-nav"><a href="../index.html" class="back">← 知识系统总览</a><div class="nav-group-label">架构、接入与检索</div><a href="00-landscape.html">00 · 知识系统全景</a><a href="01-requirements.html">01 · 需求建模</a><a href="02-architecture.html">02 · 总体架构</a><a href="03-ingestion.html">03 · 数据接入</a><a href="04-parsing.html">04 · 文档解析</a><a href="05-chunking.html">05 · 切分与表示</a><a href="06-embedding-index.html">06 · Embedding 与索引</a><a href="07-vector-db.html">07 · 向量数据库</a><a href="08-advanced-retrieval.html">08 · 高级检索</a><a href="09-graph-rag.html">09 · GraphRAG</a><a href="10-generation.html">10 · 生成与引用</a><div class="nav-group-label">评估、治理与开源生态</div><a href="11-evaluation.html">11 · 评估体系</a><a href="12-observability.html">12 · 可观测性</a><a href="13-governance.html">13 · 安全与权限</a><a href="14-lifecycle.html">14 · 数据生命周期</a><a href="15-ecosystem.html">15 · 开源生态选型</a><a href="16-weknora.html">16 · WeKnora 源码</a><a href="17-business.html">17 · 业务场景总览</a><a href="18-production.html">18 · 生产部署</a><a href="19-capstone.html">19 · 综合实战</a><div class="nav-group-label">产品落地与治理运营</div><a href="20-product-map.html">20 · 知识产品地图</a><a href="21-enterprise-search.html">21 · 企业搜索产品</a><a href="22-customer-support.html">22 · 智能客服产品</a><a href="23-engineering-copilot.html">23 · 研发知识助手</a><a href="24-legal-compliance.html">24 · 法务与合规产品</a><a class="selected" href="25-personal-wiki.html">25 · 个人知识与团队 Wiki</a><a href="26-analytics-decision.html">26 · 数据分析与决策产品</a><a href="27-product-architecture.html">27 · 知识产品架构</a><a href="28-governance-operations.html">28 · 知识治理运营</a><a href="29-quality-lineage.html">29 · 知识质量与血缘</a></aside><article class="lesson"><div class="lesson-overline">CHAPTER 25 <span>PERSONAL KNOWLEDGE / 35 MIN</span></div><h1>个人知识管理与团队 Wiki</h1><p class="lead">个人知识库强调捕获、组织、回顾与个人上下文；团队 Wiki 强调协作、责任、权限和长期维护。</p><h2>1. 个人知识管理闭环</h2><p>Capture → Organize → Retrieve → Apply → Review。只把所有资料扔进向量库，通常会得到难以维护的资料堆。</p><h2>2. 个人知识产品能力</h2><ul><li>多入口捕获：网页、PDF、邮件、语音、截图、剪藏和手工笔记。</li><li>保留来源：原 URL、作者、日期、摘录范围、附件与版权信息。</li><li>组织：标签、双向链接、主题、项目、时间线和知识图谱。</li><li>回顾：重复知识发现、未处理收件箱、过期内容提示。</li><li>应用：写作引用、研究综述、任务和个人问答。</li></ul><h2>3. 个人 PKM 与团队 Wiki</h2><table class="metric-table"><tr><th>维度</th><th>个人 PKM</th><th>团队 Wiki</th></tr><tr><td>Owner</td><td>个人</td><td>明确维护者/团队</td></tr><tr><td>结构</td><td>灵活、演化式</td><td>约定、模板、导航</td></tr><tr><td>权限</td><td>个人私有/分享</td><td>角色、组、页面 ACL</td></tr><tr><td>质量</td><td>个人可信与有用</td><td>审核、时效、权威来源</td></tr><tr><td>生命周期</td><td>归档、重组、导出</td><td>版本、审批、保留与删除</td></tr></table><h2>4. Wiki 不应只是 AI 自动生成页面</h2><p>自动抽取页面要有来源引用、置信度、最后核验时间、Owner 和编辑历史。自动生成适合提出草稿和关系候选；正式知识需要人类确认。</p><div class="source-links"><a href="https://www.notion.so/product/ai">Notion AI ↗</a><a href="https://obsidian.md/">Obsidian ↗</a><a href="https://github.com/Tencent/WeKnora">WeKnora Wiki ↗</a><a href="https://github.com/outline/outline">Outline ↗</a></div><h2>5. 真实产品拆解：Notion AI 与 Obsidian</h2><p>Notion AI 正从工作区写作工具扩展到 Enterprise Search、连接器和 Agent；它适合研究团队知识、数据库属性与跨应用搜索如何融合。Obsidian 则更适合研究本地 Markdown、双向链接、插件和个人知识网络。两者目标不同：一个偏协作工作空间，一个偏个人知识组织，不能只用“是否支持 RAG”比较。</p><div class="source-links"><a href="https://www.notion.com/help/notion-ai-faqs">Notion AI 官方能力说明 ↗</a><a href="https://www.notion.com/help/enterprise-search">Notion Enterprise Search ↗</a><a href="https://obsidian.md/">Obsidian 官方网站 ↗</a></div>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="theme-color" content="#f8f7f4">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="个人知识管理与团队 Wiki：知识系统工程学习专题。">
+<title>25 · 个人知识管理与团队 Wiki</title>
+<link rel="stylesheet" href="../../../assets/style.css">
+<link rel="stylesheet" href="../course.css">
+<link rel="stylesheet" href="../lesson.css"></head>
+
+<body>
+<header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
+</header>
+
+<main class="lesson-layout">
+<aside class="lesson-nav">
+  <a href="../index.html" class="back">← 知识系统总览</a>
+<div class="nav-group-label">架构、接入与检索</div>
+
+  <a href="00-landscape.html">00 · 知识系统全景</a>
+  <a href="01-requirements.html">01 · 需求建模</a>
+  <a href="02-architecture.html">02 · 总体架构</a>
+  <a href="03-ingestion.html">03 · 数据接入</a>
+  <a href="04-parsing.html">04 · 文档解析</a>
+  <a href="05-chunking.html">05 · 切分与表示</a>
+  <a href="06-embedding-index.html">06 · Embedding 与索引</a>
+  <a href="07-vector-db.html">07 · 向量数据库</a>
+  <a href="08-advanced-retrieval.html">08 · 高级检索</a>
+  <a href="09-graph-rag.html">09 · GraphRAG</a>
+  <a href="10-generation.html">10 · 生成与引用</a>
+<div class="nav-group-label">评估、治理与开源生态</div>
+
+  <a href="11-evaluation.html">11 · 评估体系</a>
+  <a href="12-observability.html">12 · 可观测性</a>
+  <a href="13-governance.html">13 · 安全与权限</a>
+  <a href="14-lifecycle.html">14 · 数据生命周期</a>
+  <a href="15-ecosystem.html">15 · 开源生态选型</a>
+  <a href="16-weknora.html">16 · WeKnora 源码</a>
+  <a href="17-business.html">17 · 业务场景总览</a>
+  <a href="18-production.html">18 · 生产部署</a>
+  <a href="19-capstone.html">19 · 综合实战</a>
+<div class="nav-group-label">产品落地与治理运营</div>
+
+  <a href="20-product-map.html">20 · 知识产品地图</a>
+  <a href="21-enterprise-search.html">21 · 企业搜索产品</a>
+  <a href="22-customer-support.html">22 · 智能客服产品</a>
+  <a href="23-engineering-copilot.html">23 · 研发知识助手</a>
+  <a href="24-legal-compliance.html">24 · 法务与合规产品</a>
+  <a class="selected" href="25-personal-wiki.html">25 · 个人知识与团队 Wiki</a>
+  <a href="26-analytics-decision.html">26 · 数据分析与决策产品</a>
+  <a href="27-product-architecture.html">27 · 知识产品架构</a>
+  <a href="28-governance-operations.html">28 · 知识治理运营</a>
+  <a href="29-quality-lineage.html">29 · 知识质量与血缘</a>
+</aside>
+
+<article class="lesson">
+<div class="lesson-overline">CHAPTER 25 <span>PERSONAL KNOWLEDGE / 35 MIN</span></div>
+
+<h1>个人知识管理与团队 Wiki</h1>
+<p class="lead">个人知识库强调捕获、组织、回顾与个人上下文；团队 Wiki 强调协作、责任、权限和长期维护。</p>
+<h2>1. 个人知识管理闭环</h2>
+<p>Capture → Organize → Retrieve → Apply → Review。只把所有资料扔进向量库，通常会得到难以维护的资料堆。</p>
+<h2>2. 个人知识产品能力</h2>
+<ul>
+<li>多入口捕获：网页、PDF、邮件、语音、截图、剪藏和手工笔记。</li>
+<li>保留来源：原 URL、作者、日期、摘录范围、附件与版权信息。</li>
+<li>组织：标签、双向链接、主题、项目、时间线和知识图谱。</li>
+<li>回顾：重复知识发现、未处理收件箱、过期内容提示。</li>
+<li>应用：写作引用、研究综述、任务和个人问答。</li></ul>
+
+<h2>3. 个人 PKM 与团队 Wiki</h2>
+<table class="metric-table">
+<tr><th>维度</th><th>个人 PKM</th><th>团队 Wiki</th></tr>
+<tr><td>Owner</td><td>个人</td><td>明确维护者/团队</td></tr>
+<tr><td>结构</td><td>灵活、演化式</td><td>约定、模板、导航</td></tr>
+<tr><td>权限</td><td>个人私有/分享</td><td>角色、组、页面 ACL</td></tr>
+<tr><td>质量</td><td>个人可信与有用</td><td>审核、时效、权威来源</td></tr>
+<tr><td>生命周期</td><td>归档、重组、导出</td><td>版本、审批、保留与删除</td></tr></table>
+
+<h2>4. Wiki 不应只是 AI 自动生成页面</h2>
+<p>自动抽取页面要有来源引用、置信度、最后核验时间、Owner 和编辑历史。自动生成适合提出草稿和关系候选；正式知识需要人类确认。</p>
+<div class="source-links"><a href="https://www.notion.so/product/ai">Notion AI ↗</a><a href="https://obsidian.md/">Obsidian ↗</a><a href="https://github.com/Tencent/WeKnora">WeKnora Wiki ↗</a><a href="https://github.com/outline/outline">Outline ↗</a></div>
+
+<h2>5. 真实产品拆解：Notion AI 与 Obsidian</h2>
+<p>Notion AI 正从工作区写作工具扩展到 Enterprise Search、连接器和 Agent；它适合研究团队知识、数据库属性与跨应用搜索如何融合。Obsidian 则更适合研究本地 Markdown、双向链接、插件和个人知识网络。两者目标不同：一个偏协作工作空间，一个偏个人知识组织，不能只用“是否支持 RAG”比较。</p>
+<div class="source-links"><a href="https://www.notion.com/help/notion-ai-faqs">Notion AI 官方能力说明 ↗</a><a href="https://www.notion.com/help/enterprise-search">Notion Enterprise Search ↗</a><a href="https://obsidian.md/">Obsidian 官方网站 ↗</a></div>
+
 <h2 id="kb25-deep">6. PKM / 团队 Wiki 的工程数据模型与防腐烂机制</h2>
-<div class="code-card"><div class="code-head"><span>WIKI PAGE FRONTMATTER &amp; MAINTENANCE METADATA / YAML</span><button data-copy="kb25-code">复制</button></div><pre><code id="kb25-code" class="language-yaml">doc_id: wiki-rag-eval-guide
+
+<div class="code-card">
+<div class="code-head"><span>WIKI PAGE FRONTMATTER &amp; MAINTENANCE METADATA / YAML</span><button data-copy="kb25-code">复制</button></div>
+<pre><code id="kb25-code" class="language-yaml">doc_id: wiki-rag-eval-guide
 owner: "@hongmei"
 status: verified          # draft | verified | needs_review | archived
 review_cycle_days: 90
 last_verified_at: 2026-11-20
 source_truth: ["repo://learn-ai-notebook/courses/knowledge-base"]
 ai_generated_sections: ["summary"]   # 显式区分人工验证事实与 AI 草稿摘要</code></pre></div>
-<table class="metric-table"><thead><tr><th>维度</th><th>个人知识工作台（如本项目）</th><th>企业团队 Wiki</th></tr></thead><tbody>
+
+<table class="metric-table">
+<thead>
+<tr><th>维度</th><th>个人知识工作台（如本项目）</th><th>企业团队 Wiki</th></tr></thead>
+
+<tbody>
+
 <tr><td>核心瓶颈</td><td>输入过载、只收藏不内化、找不到旧笔记</td><td>多作者冲突、页面过时没人认领、权限与外部源割裂</td></tr>
+
 <tr><td>AI 最优切入点</td><td>快速检索（⌘K）、概念关联、按源码/实验构建心智模型</td><td>草稿起草、变更自动提醒 Owner 复核、问答带精确原文跳转</td></tr>
-</tbody></table>
-<div class="checkpoint"><p>设计检查点：为什么“让 AI 自动把所有聊天记录和文档重写成 Wiki 页面”往往会在半年后把团队 Wiki 变成垃圾场？</p><details><summary>展开参考答案</summary><p>没有 Owner 核验和来源绑定时，AI 会把临时讨论、过时方案和低质量推测全部固化成“看起来很正式”的文档，且上游变更后自动生成的页面不会同步失效，迅速稀释真正权威文档的检索权重。AI 产出必须默认处于 <code>draft</code> 态并附原文血缘。</p></details></div>
-<div class="lesson-footer"><a href="24-legal-compliance.html">← 24 · 法务与合规产品</a><a class="next" href="26-analytics-decision.html">下一章：26 · 数据分析与决策产品 →</a></div></article></main><script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body></html>
+</tbody>
+</table>
+
+<div class="checkpoint">
+<p>设计检查点：为什么“让 AI 自动把所有聊天记录和文档重写成 Wiki 页面”往往会在半年后把团队 Wiki 变成垃圾场？</p>
+<details>
+<summary>展开参考答案</summary>
+<p>没有 Owner 核验和来源绑定时，AI 会把临时讨论、过时方案和低质量推测全部固化成“看起来很正式”的文档，且上游变更后自动生成的页面不会同步失效，迅速稀释真正权威文档的检索权重。AI 产出必须默认处于 <code>draft</code> 态并附原文血缘。</p></details>
+</div>
+
+<!-- KB_DEEP_25-personal-wiki.html -->
+<h2>从碎片笔记到自维护团队 Wiki（WeKnora / Notion AI 模式）双环架构</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>SELF-MAINTAINING WIKI DUAL LOOP</span><span>写入时增量提炼结构化主题页 + 阅读时反向溯源原始会议与文档</span></div>
+  <div class="arch-grid two">
+    <div class="arch-zone info">
+      <div class="arch-zone-label"><span>后台知识整编环（Curation Loop）</span><small>原始纪要 / IM 讨论 / 文档上传 → 主题页</small></div>
+      <div class="arch-box"><strong>实体对齐 + 增量变更提案（Diff Proposal）</strong><span>不直接静默覆盖人类写的 Wiki，而是自动抽取新决议、过时段落与待办，生成带原始出处的“更新建议 PR”交由页面 Owner 一键合入。</span></div>
+    </div>
+    <div class="arch-zone highlight">
+      <div class="arch-zone-label"><span>前台问答与双向链接环（Consumption Loop）</span><small>阅读 · 反向引用 · 陈旧度预警</small></div>
+      <div class="arch-box"><strong>双向图谱链接 + 鲜活度徽章</strong><span>每段综合结论均保留指向原始会议录音纪要或设计文档的反向链接；当底层原件更新而综合页未同步时自动标记“待复核”。</span></div>
+    </div>
+  </div>
+</div>
+<div class="lesson-footer"><a href="24-legal-compliance.html">← 24 · 法务与合规产品</a><a class="next" href="26-analytics-decision.html">下一章：26 · 数据分析与决策产品 →</a></div>
+</article>
+</main>
+<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body>
+</html>
