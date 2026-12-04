@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="剖析 OpenHands Condenser 家族的三明治窗口算法（Head Pinning + Amortized Summary + Tail Window）及其对缓存命中率的优化。">
+  <title>05 · s05 · 对抗百步上下文退化：可插拔 Condenser 滑动窗口与摘要压缩流水线 · OpenHands · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/OpenHands/OpenHands" target="_blank" rel="noreferrer">OpenHands 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← OpenHands · 事件流总线与重容器沙箱 总览</a><div class="nav-group-label">架构代际演进与人机/机机界面设计</div><a href="00-v0-eventstream-to-v1-sdk.html">00 · V0 到 V1 SDK 架构演进</a><a href="01-action-observation-loop.html">01 · s01 · Action/Observation 契约</a><a href="02-codeact-and-aci.html">02 · s02 · CodeAct 与 SWE-agent ACI</a><div class="nav-group-label">轨迹回放、重容器沙箱与百步压缩</div><a href="03-eventstore-replay-trajectory.html">03 · s03 · EventStore 与训练轨迹导出</a><a href="04-docker-runtime-and-security.html">04 · s04 · 容器远程沙箱与安全分析器</a><a class="selected" href="05-condenser-pipeline.html">05 · s05 · Condenser 轨迹压缩流水线</a><div class="nav-group-label">专家委派与七大开源流派终极总表</div><a href="06-agent-delegation-and-scale.html">06 · s06 · 专家子智能体委派与集群</a><a href="07-nano-openhands-capstone.html">07 · 07 · 七大流派终极对照与合体</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 05 <span>01-G OpenHands · 轨迹回放、重容器沙箱与百步压缩 · 约 35 分钟 · 含首尾锚定压缩模拟</span></div>
+      <h1>s05 · 对抗百步上下文退化：可插拔 Condenser 滑动窗口与摘要压缩流水线</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s05 · EVENT VIEW CONDENSER</span><span>OpenHands/OpenHands</span></div>
+        <div class="motto-quote">“Keep the EventStore immutable; condense only the view projected to the LLM.”</div>
+        <div class="motto-sub">第五层剥洋葱：云端自治任务经常连续跑 80 到 150 步。看看 OpenHands 的 <strong><code>Condenser</code></strong> 如何在不改动底层 <code>EventStore</code> 一条记录的前提下，用“<strong>首部任务锚点 + 中段滚动摘要 + 尾部近期原文</strong>”三明治结构稳住百步长跑。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-s05" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_openhands.py 源码 ↗</a></span>
+    <strong>当前点亮：s05 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-action-observation-loop.html"><small>s01</small><b>s01 · Action/Observation 契约</b></a><a class="onion-node is-past" href="02-codeact-and-aci.html"><small>s02</small><b>s02 · CodeAct 与 SWE-agent ACI</b></a><a class="onion-node is-past" href="03-eventstore-replay-trajectory.html"><small>s03</small><b>s03 · EventStore 与训练轨迹导出</b></a><a class="onion-node is-past" href="04-docker-runtime-and-security.html"><small>s04</small><b>s04 · 容器远程沙箱与安全分析器</b></a><a class="onion-node is-current" href="05-condenser-pipeline.html"><small>s05</small><b>s05 · Condenser 轨迹压缩流水线</b></a><a class="onion-node" href="06-agent-delegation-and-scale.html"><small>s06</small><b>s06 · 专家子智能体委派与集群</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>长跑超过 50 步后，最早的原始需求描述被挤出滑动窗口（忘掉初心），或者中间几十屏网页快照撑爆上下文。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>引入可插拔的 <code>AmortizedForgetting / LLMSummarizingCondenser</code>：锁死头部初始目标事件 + 批量摊销摘要中段旧事件 + 完整保留尾部活跃窗口。</p>
+  </div>
+</div>
+
+      
+<p class="lead">注意一个非常考究的性能细节：如果每多走 1 步就重新把中段摘要改写一次，那么摘要后面的所有近期消息每一轮都会缓存失效（Cache Miss）！因此 OpenHands 采用<strong>分批摊销触发（Amortized Condensing）</strong>：只有当未压缩事件积累到上限 <code>max_size</code> 时，才一次性把中段压掉一半，接下来十几步内前缀再次保持 100% 静态命中缓存！</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：自回归解码、KV Prefix Cache 与注意力信噪比</summary>
+  <p>Transformer 推理引擎按前缀 Token 块严格匹配复用 KV Cache；任何头部动态抖动或冗长无效工具输出都会放大 Prefill 延迟并稀释有效注意力权重。</p>
+  <a href="../../../foundations/llm-and-inference.html" target="_blank" rel="noreferrer">向下钻取：04 · 大模型与推理系统基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-s05">在站内源码阅读器打开 <code>nano_openhands.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 三明治记忆视图（Head + Condensed Summary + Tail）</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>THREE-ZONE CONDENSER PROJECTION</span><span>锁住初心 · 折叠弯路 · 保真当下</span></div>
+  <div class="arch-grid three">
+    <div class="arch-box"><strong>Zone 1 · Pinned Head（头部钉死区）</strong><span>永久保留最初的 <code>keep_first</code> 条事件（用户原始需求、验收标准与仓库环境概览），跑 200 步也绝不忘掉最初目标！</span></div>
+    <div class="arch-box"><strong>Zone 2 · Amortized Summary（中段摊销摘要区）</strong><span>当总事件数达到上限（如 80 条）时，一次性将中段最老的 40 条事件折叠为一条 <code>CondensationSummary</code>，避免每步抖动破坏缓存。</span></div>
+    <div class="arch-box"><strong>Zone 3 · Active Tail（尾部高清工作区）</strong><span>完整保留最近 30~40 条精确的 <code>Action / Observation</code>，确保当前正在改的代码行与报错栈毫发无损。</span></div>
+  </div>
+</div>
+
+<h2>2. 对应 <code>nano-openhands</code> (s05) 三明治摊销 Condenser 实现</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/openhands/labs/nano-openhands/nano_openhands.py · Stage s05 Head-Pinned 摊销压缩器</span><button type="button" data-copy>复制</button></div>
+  <pre><code>class AmortizedCondenser:
+    def __init__(self, keep_first: int = 2, max_events: int = 12, target_tail: int = 5):
+        self.keep_first = keep_first
+        self.max_events = max_events
+        self.target_tail = target_tail
+
+    def condense(self, events: list[dict], summarizer) -> list[dict]:
+        if len(events) <= self.max_events:
+            return list(events)
+        head = events[: self.keep_first]
+        middle = events[self.keep_first : -self.target_tail]
+        tail = events[-self.target_tail :]
+        summary_evt = {"kind": "condensation_summary", "content": summarizer(middle), "folded": len(middle)}
+        return head + [summary_evt] + tail</code></pre>
+</div>
+
+<h2>3. 交互模拟器：对比“每步滑动压缩”与“OpenHands 批量摊销压缩”的缓存命中率</h2>
+<div class="lab" id="oh-ch05-lab">
+  <div class="lab-head"><span>INTERACTIVE CONDENSER SIMULATOR</span><b>拖动总步数，观察为什么批量摊销（Amortized）能保住高 Prefix Cache 命中率</b></div>
+  <div class="lab-grid-inputs">
+    <label>长程自治任务总步数<input type="range" id="oh05-steps" min="30" max="150" step="10" value="90"></label>
+    <label>压缩触发策略
+      <select id="oh05-pol">
+        <option value="amortized">OpenHands 摊销批量压缩（满 40 条压回 20 条，中间 20 步前缀恒定）</option>
+        <option value="sliding">反例：每走 1 步就丢弃最老 1 条（每一步前缀都在平移失效！）</option>
+      </select>
+    </label>
+  </div>
+  <pre id="oh05-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>keep_first</code> 头部锚点</td><td>防止长程循环中最初的边界约束被滚动挤出窗口</td><td>跑到第 70 步时模型彻底忘了第 1 步要求的接口返回格式</td></tr><tr><td>摊销触发（<code>max_size → target_tail</code>）</td><td>压缩后留出充足增长缓冲带，缓冲期内每步均为纯尾部追加</td><td>每走 1 步都滑动删改 1 条头部消息，导致后续每一步 Prefix Cache 100% 穿透重算</td></tr><tr><td>不可变输入契约</td><td><code>condense_view(events)</code> 返回全新投影列表，绝不污染原事件库</td><td>压缩器原地修改事件对象导致前端时间轴回放画面跟着丢失历史细节</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：使用逐轮左移 1 格的朴素滑动窗口（Sliding Window by 1）管理长上下文</b>
+  <p>在支持 Prefix Cache 的现代推理引擎上，逐轮左移 1 格会让所有存量 Token 的绝对下标每轮集体变化，缓存命中率瞬间从 90%+ 跌到 0%，推理成本与首字延迟同时恶化数倍！务必采用高水位触发、低水位回落的锯齿形摊销压缩。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-s05">站内高亮阅读 <code>courses/openhands/labs/nano-openhands/nano_openhands.py</code>（定位至 <code>stage-s05</code>）</a>，或在终端执行 <code>python3 courses/openhands/labs/nano-openhands/nano_openhands.py --stage s05</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么简单滑动窗口（每满 N 条就每步剔除下标 0 的元素）对现代大模型推理引擎是灾难性的？</p><details><summary>展开参考答案</summary><p>每剔除头部或中段 1 条元素，后面所有存量消息在序列中的绝对位置全部前移，导致整段 KV Cache 前缀在每一步都发生 100% 缓存穿透（Cache Miss）重算！而达到水位后一次性压掉一大块、随后连续几十步只做尾部追加，则能让这几十步全部吃满 Prefix Cache。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="04-docker-runtime-and-security.html">← 04 · s04 · 容器远程沙箱与安全分析器</a><a class="next" href="06-agent-delegation-and-scale.html">下一章：06 · s06 · 专家子智能体委派与集群 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function calc() {
+    const steps = parseInt($('oh05-steps').value, 10);
+    const isAmort = $('oh05-pol').value === 'amortized';
+    const compactCount = Math.floor(steps / 20);
+    $('oh05-out').textContent = isAmort
+      ? `[OpenHands 三明治摊销压缩 · ${steps} 步任务]
+• Pinned Head 永久保留原始 Issue 验收条件；
+• 全程仅触发 ${compactCount} 次批量压缩重算，其余 ${steps - compactCount} 步均为纯尾部追加，Prefix Cache 命中率高达 ${Math.round(((steps - compactCount) / steps) * 100)}% ✅`
+      : `[逐帧平移滑动窗口反例 · ${steps} 步任务]
+• 从第 21 步起每一步数组下标整体左移，导致连续 ${steps - 20} 步 Prefix Cache 0% 命中，延迟与算力账单暴增 ❌`;
+  }
+  ['oh05-steps', 'oh05-pol'].forEach(id => $(id).addEventListener('input', calc));
+  calc();
+})();
+</script>
+</body>
+</html>

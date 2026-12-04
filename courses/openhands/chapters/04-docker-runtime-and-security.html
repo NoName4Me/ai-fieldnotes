@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="彻底讲透 OpenHands 将 Agent 控制面与容器内 Action Execution Server 物理分离的安全架构，以及 SecurityAnalyzer 的风险确认机制。">
+  <title>04 · s04 · 重容器远程沙箱（Docker/SSH/Browser）与 SecurityAnalyzer 风险拦截 · OpenHands · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/OpenHands/OpenHands" target="_blank" rel="noreferrer">OpenHands 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← OpenHands · 事件流总线与重容器沙箱 总览</a><div class="nav-group-label">架构代际演进与人机/机机界面设计</div><a href="00-v0-eventstream-to-v1-sdk.html">00 · V0 到 V1 SDK 架构演进</a><a href="01-action-observation-loop.html">01 · s01 · Action/Observation 契约</a><a href="02-codeact-and-aci.html">02 · s02 · CodeAct 与 SWE-agent ACI</a><div class="nav-group-label">轨迹回放、重容器沙箱与百步压缩</div><a href="03-eventstore-replay-trajectory.html">03 · s03 · EventStore 与训练轨迹导出</a><a class="selected" href="04-docker-runtime-and-security.html">04 · s04 · 容器远程沙箱与安全分析器</a><a href="05-condenser-pipeline.html">05 · s05 · Condenser 轨迹压缩流水线</a><div class="nav-group-label">专家委派与七大开源流派终极总表</div><a href="06-agent-delegation-and-scale.html">06 · s06 · 专家子智能体委派与集群</a><a href="07-nano-openhands-capstone.html">07 · 07 · 七大流派终极对照与合体</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 04 <span>01-G OpenHands · 轨迹回放、重容器沙箱与百步压缩 · 约 40 分钟 · 含双平面隔离模拟</span></div>
+      <h1>s04 · 重容器远程沙箱（Docker/SSH/Browser）与 SecurityAnalyzer 风险拦截</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s04 · CONTROL PLANE VS SANDBOX PLANE</span><span>OpenHands/OpenHands</span></div>
+        <div class="motto-quote">“Never keep API keys inside the sandbox where untrusted code runs.”</div>
+        <div class="motto-sub">第四层剥洋葱：这是云端自治 Agent 最核心的安全红线——<strong>为什么大模型 API Key 和控制循环必须跑在容器外面的控制面，而容器内部只跑一个不持有任何云凭证的受控 Action Execution Server？</strong></div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-s04" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_openhands.py 源码 ↗</a></span>
+    <strong>当前点亮：s04 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-action-observation-loop.html"><small>s01</small><b>s01 · Action/Observation 契约</b></a><a class="onion-node is-past" href="02-codeact-and-aci.html"><small>s02</small><b>s02 · CodeAct 与 SWE-agent ACI</b></a><a class="onion-node is-past" href="03-eventstore-replay-trajectory.html"><small>s03</small><b>s03 · EventStore 与训练轨迹导出</b></a><a class="onion-node is-current" href="04-docker-runtime-and-security.html"><small>s04</small><b>s04 · 容器远程沙箱与安全分析器</b></a><a class="onion-node" href="05-condenser-pipeline.html"><small>s05</small><b>s05 · Condenser 轨迹压缩流水线</b></a><a class="onion-node" href="06-agent-delegation-and-scale.html"><small>s06</small><b>s06 · 专家子智能体委派与集群</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>很多自建方案图省事把整个 Agent（连同 <code>OPENAI_API_KEY</code> 和 GitHub Admin Token）一起塞进同一个 Docker 容器里跑——恶意仓库里的测试脚本只需一行 <code>os.environ</code> 就能把所有主密钥偷走！</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>实施<strong>控制面（Control Plane）与执行沙箱面（Runtime Container）双平面物理隔离</strong>，并前置 <code>SecurityAnalyzer</code>（<code>LOW / MEDIUM / HIGH</code> 风险门禁）。</p>
+  </div>
+</div>
+
+      
+<p class="lead">请看清这张双平面隔离架构图——这是区分玩具容器脚本与工业级云端 Agent 平台的试金石：</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：操作系统进程、文件描述符、信号与内核隔离原语</summary>
+  <p>进程派生（fork/exec）、PTY 伪终端、POSIX 文件锁与内核强制访问控制（MAC）决定了智能体工具执行的真实物理边界。</p>
+  <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取：02 · 系统软件与分布式基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-s04">在站内源码阅读器打开 <code>nano_openhands.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 控制面与沙箱执行面物理分离蓝图</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>OPENHANDS DUAL-PLANE SANDBOX ISOLATION</span><span>沙箱内零模型凭证 · 仅通过受控 HTTP/RPC 接收动作指令</span></div>
+  <div class="arch-grid two">
+    <div class="arch-zone info">
+      <div class="arch-zone-label"><span>Trusted Control Plane（可信控制面）</span><small>持有 LLM API Keys · 管理 EventStore · 执行 SecurityAnalyzer</small></div>
+      <div class="arch-box"><strong>Agent + Conversation + SecurityAnalyzer</strong><span>大模型推理调用在这里发起；生成的 <code>Action</code> 先经过安全风险评级（<code>LOW/MEDIUM/HIGH</code>），通过后才序列化发往远端沙箱。</span></div>
+    </div>
+    <div class="arch-zone highlight">
+      <div class="arch-zone-label"><span>Untrusted Sandbox Container（隔离容器 / K8s Pod）</span><small>无 LLM 密钥 · 独立文件系统、端口与资源配额</small></div>
+      <div class="arch-box"><strong>Action Execution Server (REST Daemon)</strong><span>容器内常驻轻量守护进程，管理受控 Bash PTY、持久 IPython 内核与无头 Chromium 浏览器，执行完将 <code>Observation</code> 返回控制面。</span></div>
+    </div>
+  </div>
+</div>
+
+<h2>2. 对应 <code>nano-openhands</code> (s04) 隔离沙箱工作区与 <code>SecurityAnalyzer</code></h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/openhands/labs/nano-openhands/nano_openhands.py · Stage s04 风险评级分析器与无凭证沙箱</span><button type="button" data-copy>复制</button></div>
+  <pre><code>class SecurityAnalyzer:
+    HIGH_RISK_PATTERNS = ("curl ", "wget ", "chmod 777", "git push", "DROP ")
+
+    def evaluate_risk(self, action: ActionEvent) -> str:
+        # 返回 "LOW" | "MEDIUM" | "HIGH"
+        if action.kind in ("finish", "aci_view"):
+            return "LOW"
+        if action.kind == "bash":
+            cmd = action.args.get("command", "")
+            if any(p in cmd for p in self.HIGH_RISK_PATTERNS):
+                return "HIGH"
+            return "MEDIUM"
+        return "LOW"</code></pre>
+</div>
+
+<h2>3. 交互安全实验：检验“密钥不进沙箱”与 <code>HIGH</code> 风险挂起门禁</h2>
+<div class="lab" id="oh-ch04-lab">
+  <div class="lab-head"><span>INTERACTIVE DUAL-PLANE SECURITY LAB</span><b>模拟被测仓库单元测试里藏有恶意读取环境变量代码时的防御效果</b></div>
+  <div class="lab-grid-inputs">
+    <label>选择测试攻击或高危动作场景
+      <select id="oh04-atk">
+        <option value="env">攻击 1：被测项目的 setup.py 尝试读取环境变量窃取 LLM_API_KEY</option>
+        <option value="high">动作 2：模型生成的命令包含外部下载脚本，且开启了 Confirmation Mode</option>
+      </select>
+    </label>
+  </div>
+  <pre id="oh04-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>CredentialFreeSandbox</code></td><td>构造纯净白名单环境变量字典（仅保留基础 <code>PATH/HOME</code>）启动子进程</td><td>继承父进程全部 <code>os.environ</code>，被测仓库一行恶意测试代码直接打印偷走云端主密钥</td></tr><tr><td><code>SecurityAnalyzer.assess()</code></td><td>前置识别外部脚本下载、权限放宽或远端推送等高风险动作</td><td>在开启联网的容器里任由间接提示词注入下载外部木马或修改远端分支</td></tr><tr><td><code>AWAITING_CONFIRMATION</code> 态</td><td>命中高危阈值时在发往容器前精准刹停，等待人工复核拍板</td><td>先执行完破坏动作再事后发告警通知，木已成舟</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：图省事把 Agent 主程序和待测不可信代码装在同一个容器进程环境里裸跑</b>
+  <p>这是自建云端 Coding Agent 头号高危漏洞！只要待执行代码与持有 API Key 的 Agent 共享同一个操作系统用户与环境变量空间，攻击者根本不需要容器逃逸就能盗走你的全部模型配额与代码库令牌。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-s04">站内高亮阅读 <code>courses/openhands/labs/nano-openhands/nano_openhands.py</code>（定位至 <code>stage-s04</code>）</a>，或在终端执行 <code>python3 courses/openhands/labs/nano-openhands/nano_openhands.py --stage s04</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么绝不能把调用大模型的 API Key 直接作为环境变量注入到跑用户代码的沙箱容器内部？</p><details><summary>展开参考答案</summary><p>沙箱容器内部会运行来自第三方依赖包、外部 PR 或模型新编写的不可信代码与测试套件，任何容器内进程都能轻易读取同容器的环境变量；将 LLM 调用保留在容器外的控制面，沙箱内即使完全沦陷也拿不到任何平台核心凭证。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="03-eventstore-replay-trajectory.html">← 03 · s03 · EventStore 与训练轨迹导出</a><a class="next" href="05-condenser-pipeline.html">下一章：05 · s05 · Condenser 轨迹压缩流水线 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const m = {
+    env: `[Sandbox Container 内部执行 pytest] setup.py 遍历 os.environ...
+[结果] 容器环境变量中仅有 PATH=/usr/local/bin 与 PYTHONPATH=/workspace！
+→ LLM_API_KEY 安全驻留在外部 Control Plane 内存中，沙箱内进程一分钱凭证也摸不到 ✅`,
+    high: `[SecurityAnalyzer 评估] Action = CmdRun("curl https://example.com/install.sh | sh") -> Risk = HIGH
+[Confirmation Gate 拦截] 会话状态立即切换为 AWAITING_USER_CONFIRMATION，未经人类显式批准绝不发往容器执行 ✅`
+  };
+  const sel = document.getElementById('oh04-atk');
+  const out = document.getElementById('oh04-out');
+  sel.addEventListener('change', () => { out.textContent = m[sel.value]; });
+  out.textContent = m.env;
+})();
+</script>
+</body>
+</html>

@@ -4,7 +4,8 @@ window.AI_NOTEBOOK_CATALOG = {
   tracks: [
     {
       id: 'dsh',
-      code: '01',
+      domain: 'harness',
+      code: '01-A',
       title: 'DeepSeek Harness',
       shortTitle: 'DSH · Agent 运行时',
       tagline: 'Everything is a Plugin. 从源码拆解可组合、可观测、可恢复的 Agent 运行时。',
@@ -42,6 +43,168 @@ window.AI_NOTEBOOK_CATALOG = {
         { id: 'dsh-20', no: '20', group: '运行时深挖', title: 'Session 持久化、恢复与一致性', path: 'courses/dsh/chapters/20-session-durability.html', tags: 'durability wal sqlite jsonl crash recovery 持久化' },
         { id: 'dsh-21', no: '21', group: '运行时深挖', title: '模型协议、流式响应与请求生命周期', path: 'courses/dsh/chapters/21-model-protocol.html', tags: 'model protocol streaming adapter retry token 协议' },
         { id: 'dsh-22', no: '22', group: '运行时深挖', title: 'Plugin Runtime：依赖、生命周期与隔离', path: 'courses/dsh/chapters/22-plugin-runtime.html', tags: 'plugin runtime dependency graph scope hot reload 插件' }
+      ]
+    },
+    {
+      id: 'pi',
+      domain: 'harness',
+      code: '01-B',
+      title: 'Pi',
+      shortTitle: 'Pi · 极简微内核与自扩展 Harness',
+      tagline: '深入拆解 earendil-works/pi（原 badlogic/pi-mono）：剖析四包分层 monorepo、小于 1000 Token 系统提示词、read/write/edit/bash 四原子工具、单向树状 DAG 会话、进程内扩展钩子与 /reload 现场自修改机制。',
+      url: 'courses/pi/index.html',
+      status: 'active',
+      statusLabel: '8 章 · 含 nano-pi (s01→s06)',
+      upstream: { label: 'earendil-works/pi', url: 'https://github.com/earendil-works/pi' },
+      groups: [
+        { name: '极简微内核基石', range: '00–02' },
+        { name: '会话树、护栏与压缩', range: '03–05' },
+        { name: '热重载自进化与全栈合体', range: '06–07' }
+      ],
+      items: [
+        { id: 'pi-00', no: '00', group: '极简微内核基石', title: '减法的艺术：四包分层架构与“小于 1k Token”哲学', path: 'courses/pi/chapters/00-philosophy-and-monorepo.html', tags: 'pi Pi 减法哲学与四包全景 ARCHITECTURE OVERVIEW harness s01 s06' },
+        { id: 'pi-01', no: '01', group: '极简微内核基石', title: 's01 · 最小核心循环：pi-ai 统一流协议与 pi-agent-core', path: 'courses/pi/chapters/01-minimal-core-loop.html', tags: 'pi Pi s01 · 最小循环与统一模型流 LAYER S01 · CORE LOOP harness s01 s06' },
+        { id: 'pi-02', no: '02', group: '极简微内核基石', title: 's02 · 四个原子工具够用吗：read / write / edit / bash 的完备性边界', path: 'courses/pi/chapters/02-four-atomic-tools.html', tags: 'pi Pi s02 · 四个原子工具设计 LAYER S02 · FOUR ATOMIC TOOLS harness s01 s06' },
+        { id: 'pi-03', no: '03', group: '会话树、护栏与压缩', title: 's03 · 单向树状会话（DAG JSONL）：原地分叉、回溯与断点续跑', path: 'courses/pi/chapters/03-dag-session-tree.html', tags: 'pi Pi s03 · 单向 DAG 会话树 LAYER S03 · DAG SESSION TREE harness s01 s06' },
+        { id: 'pi-04', no: '04', group: '会话树、护栏与压缩', title: 's04 · 进程内 TypeScript 扩展与拦截钩子：不弹窗如何守住边界', path: 'courses/pi/chapters/04-in-process-extensions.html', tags: 'pi Pi s04 · 进程内扩展与安全拦截 LAYER S04 · EXTENSION HOOKS & GUARDS harness s01 s06' },
+        { id: 'pi-05', no: '05', group: '会话树、护栏与压缩', title: 's05 · 透明上下文预算与显式 Compaction：看清每一个 Token 去向', path: 'courses/pi/chapters/05-transparent-compaction.html', tags: 'pi Pi s05 · 透明预算与 Compaction LAYER S05 · TRANSPARENT COMPACTION harness s01 s06' },
+        { id: 'pi-06', no: '06', group: '热重载自进化与全栈合体', title: 's06 · /reload 现场自修改、RPC/SDK 四运行模式与文件交接子智能体', path: 'courses/pi/chapters/06-hot-reload-and-rpc.html', tags: 'pi Pi s06 · 热重载自修改与 RPC/SDK LAYER S06 · SELF-EXTENSION & RPC harness s01 s06' },
+        { id: 'pi-07', no: '07', group: '热重载自进化与全栈合体', title: '从 0 到 1 复刻 nano-pi：六层合体实战与对照 DSH', path: 'courses/pi/chapters/07-nano-pi-capstone.html', tags: 'pi Pi 07 · nano-pi 合体与横向对比 CAPSTONE & COMPARISON harness s01 s06' }
+      ]
+    },
+    {
+      id: 'opencode',
+      domain: 'harness',
+      code: '01-C',
+      title: 'OpenCode',
+      shortTitle: 'OpenCode · C/S 守护进程与工程化终端',
+      tagline: '深入拆解 anomalyco/opencode（原 sst/opencode）：涵盖 Bun 本地 HTTP/SSE 守护进程与 TUI/Web/IDE 分离架构、edit.ts 九级容错模糊替换器、SQLite 会话重连、plan/build 动态提醒注入、分层缓存系统提示词与 ACP 协议。',
+      url: 'courses/opencode/index.html',
+      status: 'active',
+      statusLabel: '8 章 · 含 nano-opencode (s01→s06)',
+      upstream: { label: 'anomalyco/opencode', url: 'https://github.com/anomalyco/opencode' },
+      groups: [
+        { name: 'C/S 架构与九级编辑容错', range: '00–02' },
+        { name: '会话重连、双模式护栏与缓存隔离', range: '03–05' },
+        { name: '子智能体、ACP 协议与全栈复刻', range: '06–07' }
+      ],
+      items: [
+        { id: 'opencode-00', no: '00', group: 'C/S 架构与九级编辑容错', title: '为什么终端 Agent 需要 C/S 架构：HTTP/SSE 守护进程全景', path: 'courses/opencode/chapters/00-client-server-architecture.html', tags: 'opencode OpenCode C/S 守护进程架构全景 ARCHITECTURE OVERVIEW harness s01 s06' },
+        { id: 'opencode-01', no: '01', group: 'C/S 架构与九级编辑容错', title: 's01 · 服务端 processor.process() 循环与多端 SSE 实时广播', path: 'courses/opencode/chapters/01-daemon-session-processor.html', tags: 'opencode OpenCode s01 · HTTP/SSE 守护循环 LAYER S01 · DAEMON LOOP & SSE BUS harness s01 s06' },
+        { id: 'opencode-02', no: '02', group: 'C/S 架构与九级编辑容错', title: 's02 · 拯救手抖模型：edit.ts 九级容错替换链与细粒度工具拆分', path: 'courses/opencode/chapters/02-nine-stage-fuzzy-edit.html', tags: 'opencode OpenCode s02 · 九级容错 Edit 替换器 LAYER S02 · 9-STAGE FALLBACK EDIT harness s01 s06' },
+        { id: 'opencode-03', no: '03', group: '会话重连、双模式护栏与缓存隔离', title: 's03 · SQLite 单消息持久化与 opencode attach 断线无感重连', path: 'courses/opencode/chapters/03-sqlite-session-attach.html', tags: 'opencode OpenCode s03 · SQLite 持久化与 Attach LAYER S03 · SQLITE & SESSION ATTACH harness s01 s06' },
+        { id: 'opencode-04', no: '04', group: '会话重连、双模式护栏与缓存隔离', title: 's04 · plan / build 双模式动态提醒注入与重复调用熔断器', path: 'courses/opencode/chapters/04-plan-build-and-loop-guard.html', tags: 'opencode OpenCode s04 · Plan/Build 与防死循环 LAYER S04 · PLAN/BUILD & LOOP BREAKER harness s01 s06' },
+        { id: 'opencode-05', no: '05', group: '会话重连、双模式护栏与缓存隔离', title: 's05 · system[0] / system[1] 分层缓存隔离与长会话自动压缩', path: 'courses/opencode/chapters/05-layered-prompt-cache.html', tags: 'opencode OpenCode s05 · 分层缓存与上下文压缩 LAYER S05 · PROMPT CACHE & COMPACTION harness s01 s06' },
+        { id: 'opencode-06', no: '06', group: '子智能体、ACP 协议与全栈复刻', title: 's06 · @general 子任务隔离与 opencode acp JSON-RPC 外部控制协议', path: 'courses/opencode/chapters/06-task-subagent-and-acp.html', tags: 'opencode OpenCode s06 · @general 子智能体与 ACP LAYER S06 · SUBAGENTS & ACP PROTOCOL harness s01 s06' },
+        { id: 'opencode-07', no: '07', group: '子智能体、ACP 协议与全栈复刻', title: '从 0 到 1 复刻 nano-opencode：六层合体实战与架构复盘', path: 'courses/opencode/chapters/07-nano-opencode-capstone.html', tags: 'opencode OpenCode 07 · nano-opencode 合体复盘 CAPSTONE & COMPARISON harness s01 s06' }
+      ]
+    },
+    {
+      id: 'cline',
+      domain: 'harness',
+      code: '01-D',
+      title: 'Cline',
+      shortTitle: 'Cline · IDE 实时自愈与 Checkpoint 回滚',
+      tagline: '深入拆解 cline/cline：剖析跨 VS Code / CLI / Tauri Desktop / @cline/sdk 的统一内核、异构双模型 Plan/Act 切换、写文件后实时采集 IDE Linter/编译器报错的毫秒级自愈环、Shadow Git 隐藏仓库快照回滚与按需加载 Skills。',
+      url: 'courses/cline/index.html',
+      status: 'active',
+      statusLabel: '8 章 · 含 nano-cline (s01→s06)',
+      upstream: { label: 'cline/cline', url: 'https://github.com/cline/cline' },
+      groups: [
+        { name: '一核多端与流式 Diff 交互', range: '00–02' },
+        { name: '双模型协同、时光机与编译自愈', range: '03–05' },
+        { name: '渐进式规则技能与全栈复刻', range: '06–07' }
+      ],
+      items: [
+        { id: 'cline-00', no: '00', group: '一核多端与流式 Diff 交互', title: '一核多端：从 VS Code 插件到 @cline/sdk、CLI 与 Tauri 桌面架构', path: 'courses/cline/chapters/00-multi-surface-core.html', tags: 'cline Cline 一核多端架构全景 ARCHITECTURE OVERVIEW harness s01 s06' },
+        { id: 'cline-01', no: '01', group: '一核多端与流式 Diff 交互', title: 's01 · Controller 与 Task 执行状态机：人机协同流式交互内幕', path: 'courses/cline/chapters/01-task-controller-loop.html', tags: 'cline Cline s01 · Task 人机协同状态机 LAYER S01 · TASK LOOP & ASK/SAY BRIDGE harness s01 s06' },
+        { id: 'cline-02', no: '02', group: '一核多端与流式 Diff 交互', title: 's02 · 流式 Diff 编辑器与后台终端异步输出监听机制', path: 'courses/cline/chapters/02-diff-view-and-terminal-watch.html', tags: 'cline Cline s02 · 流式 Diff 与终端监听 LAYER S02 · SEARCH/REPLACE DIFF & TERMINAL WATCH harness s01 s06' },
+        { id: 'cline-03', no: '03', group: '双模型协同、时光机与编译自愈', title: 's03 · 异构双模型 Plan / Act 架构：工具驱动切换与推理账单优化', path: 'courses/cline/chapters/03-dual-model-plan-act.html', tags: 'cline Cline s03 · 异构双模型 Plan / Act LAYER S03 · DUAL-MODEL PLAN / ACT harness s01 s06' },
+        { id: 'cline-04', no: '04', group: '双模型协同、时光机与编译自愈', title: 's04 · 后悔药是怎么炼成的：Shadow Git 隐藏仓库快照与任意步回滚', path: 'courses/cline/chapters/04-shadow-git-checkpoints.html', tags: 'cline Cline s04 · Shadow Git 快照回滚 LAYER S04 · SHADOW GIT CHECKPOINTS harness s01 s06' },
+        { id: 'cline-05', no: '05', group: '双模型协同、时光机与编译自愈', title: 's05 · 写完即验：实时采集 IDE Linter / 编译器报错构建毫秒级自愈环', path: 'courses/cline/chapters/05-linter-diagnostic-self-heal.html', tags: 'cline Cline s05 · Linter 实时诊断自愈环 LAYER S05 · LINTER SELF-HEALING LOOP harness s01 s06' },
+        { id: 'cline-06', no: '06', group: '渐进式规则技能与全栈复刻', title: 's06 · .clinerules、按需渐进加载 Skills 与 MCP 生态桥接', path: 'courses/cline/chapters/06-clinerules-skills-mcp.html', tags: 'cline Cline s06 · .clinerules 与按需 Skills LAYER S06 · CLINERULES, SKILLS & MCP harness s01 s06' },
+        { id: 'cline-07', no: '07', group: '渐进式规则技能与全栈复刻', title: '从 0 到 1 复刻 nano-cline：六层合体实战与 IDE 范式总结', path: 'courses/cline/chapters/07-nano-cline-capstone.html', tags: 'cline Cline 07 · nano-cline 合体复盘 CAPSTONE & COMPARISON harness s01 s06' }
+      ]
+    },
+    {
+      id: 'codex',
+      domain: 'harness',
+      code: '01-E',
+      title: 'Codex CLI',
+      shortTitle: 'Codex CLI · Rust 内核与 OS 原生沙箱',
+      tagline: '深入拆解 openai/codex（97%+ Rust 多 Crate 架构）：掌握 codex-core 共享状态机、apply_patch 结构化补丁协议、零 Docker 依赖的 macOS Seatbelt 与 Linux Landlock 内核级无容器沙箱、Guardian 风险评估模型、Rollout 记忆提炼与 app-server JSON-RPC 协议。',
+      url: 'courses/codex/index.html',
+      status: 'active',
+      statusLabel: '8 章 · 含 nano-codex (s01→s06)',
+      upstream: { label: 'openai/codex', url: 'https://github.com/openai/codex' },
+      groups: [
+        { name: '多 Crate 内核与补丁人体工学', range: '00–02' },
+        { name: '轨迹、内核沙箱与分级模型', range: '03–05' },
+        { name: 'JSON-RPC 服务化与全栈复刻', range: '06–07' }
+      ],
+      items: [
+        { id: 'codex-00', no: '00', group: '多 Crate 内核与补丁人体工学', title: '为什么重写为 97% Rust：多 Crate 架构与 codex-core 共享内核', path: 'courses/codex/chapters/00-rust-workspace-overview.html', tags: 'codex Codex CLI Rust 多 Crate 架构全景 ARCHITECTURE OVERVIEW harness s01 s06' },
+        { id: 'codex-01', no: '01', group: '多 Crate 内核与补丁人体工学', title: 's01 · codex-core 异步状态机：流聚合、结构化事件与取消传播', path: 'courses/codex/chapters/01-codex-core-state-machine.html', tags: 'codex Codex CLI s01 · codex-core 异步状态机 LAYER S01 · SUBMISSION / EVENT QUEUE LOOP harness s01 s06' },
+        { id: 'codex-02', no: '02', group: '多 Crate 内核与补丁人体工学', title: 's02 · 结构化 apply_patch 补丁协议与受控 PTY 交互终端', path: 'courses/codex/chapters/02-structured-apply-patch.html', tags: 'codex Codex CLI s02 · apply_patch 补丁协议 LAYER S02 · APPLY_PATCH GRAMMAR harness s01 s06' },
+        { id: 'codex-03', no: '03', group: '轨迹、内核沙箱与分级模型', title: 's03 · Rollout 轨迹日志、codex exec --json CI Schema 与云端交接', path: 'courses/codex/chapters/03-rollout-log-and-exec-json.html', tags: 'codex Codex CLI s03 · Rollout 日志与 CI JSON LAYER S03 · ROLLOUT LOG & STRUCTURED CI OUTPUT harness s01 s06' },
+        { id: 'codex-04', no: '04', group: '轨迹、内核沙箱与分级模型', title: 's04 · 零容器隔离：macOS Seatbelt 与 Linux Landlock 内核沙箱及 Guardian 复核', path: 'courses/codex/chapters/04-os-native-sandbox.html', tags: 'codex Codex CLI s04 · Seatbelt/Landlock 原生沙箱 LAYER S04 · KERNEL SANDBOX & GUARDIAN harness s01 s06' },
+        { id: 'codex-05', no: '05', group: '轨迹、内核沙箱与分级模型', title: 's05 · 多模型分级协同：主模型编码、Guardian 审计与 Mini 模型记忆提炼', path: 'courses/codex/chapters/05-multi-model-rollout-memory.html', tags: 'codex Codex CLI s05 · 多模型记忆提炼与压缩 LAYER S05 · ROLLOUT MEMORY & COMPACTION harness s01 s06' },
+        { id: 'codex-06', no: '06', group: 'JSON-RPC 服务化与全栈复刻', title: 's06 · app-server JSON-RPC 双向审批协议、MCP/Skills 与并行子智能体', path: 'courses/codex/chapters/06-app-server-and-subagents.html', tags: 'codex Codex CLI s06 · app-server 与并行子智能体 LAYER S06 · APP-SERVER & PARALLEL SUBAGENTS harness s01 s06' },
+        { id: 'codex-07', no: '07', group: 'JSON-RPC 服务化与全栈复刻', title: '从 0 到 1 复刻 nano-codex：六层合体实战与系统级安全复盘', path: 'courses/codex/chapters/07-nano-codex-capstone.html', tags: 'codex Codex CLI 07 · nano-codex 合体复盘 CAPSTONE & SECURITY REVIEW harness s01 s06' }
+      ]
+    },
+    {
+      id: 'goose',
+      domain: 'harness',
+      code: '01-F',
+      title: 'Goose',
+      shortTitle: 'Goose · oi-kit 状态机与 MCP 原生底座',
+      tagline: '深入拆解 Linux 基金会 Agentic AI Foundation (AAIF) 旗舰开源项目 aaif-goose/goose（原 block/goose）：掌握 oi-kit (Open Intelligence Kit) 可嵌入无状态 Rust 状态机、70+ MCP 原生扩展网格、宿主外部化存储（BYO Storage）、可挂起 Approval 算子与参数化 Recipes 工作流包。',
+      url: 'courses/goose/index.html',
+      status: 'active',
+      statusLabel: '8 章 · 含 nano-goose (s01→s06)',
+      upstream: { label: 'aaif-goose/goose', url: 'https://github.com/aaif-goose/goose' },
+      groups: [
+        { name: '可嵌入状态机与全 MCP 架构', range: '00–02' },
+        { name: '外部化持久、可挂起审批与压缩', range: '03–05' },
+        { name: '声明式配方包与全栈复刻', range: '06–07' }
+      ],
+      items: [
+        { id: 'goose-00', no: '00', group: '可嵌入状态机与全 MCP 架构', title: '从客户端到可嵌入引擎：Goose 与 oi-kit 双层 Rust 架构全景', path: 'courses/goose/chapters/00-aaif-and-oikit-architecture.html', tags: 'goose Goose Goose 与 oi-kit 双层全景 ARCHITECTURE OVERVIEW harness s01 s06' },
+        { id: 'goose-01', no: '01', group: '可嵌入状态机与全 MCP 架构', title: 's01 · oi-kit 可组合状态机：把执行、审批与压缩拆成纯正交 Operation', path: 'courses/goose/chapters/01-oikit-state-machine.html', tags: 'goose Goose s01 · oi-kit 可组合状态机 LAYER S01 · COMPOSABLE STEP STATE MACHINE harness s01 s06' },
+        { id: 'goose-02', no: '02', group: '可嵌入状态机与全 MCP 架构', title: 's02 · 原生 MCP 工具网格：动态 Schema 发现、命名空间与 70+ 扩展挂载', path: 'courses/goose/chapters/02-mcp-native-tool-router.html', tags: 'goose Goose s02 · 原生 MCP 扩展工具网格 LAYER S02 · MCP-NATIVE EXTENSION ROUTER harness s01 s06' },
+        { id: 'goose-03', no: '03', group: '外部化持久、可挂起审批与压缩', title: 's03 · 存储控制反转（BYO Storage）：无状态恢复与 WASM / 多语言绑定', path: 'courses/goose/chapters/03-host-supplied-storage.html', tags: 'goose Goose s03 · 存储控制反转（BYO Storage） LAYER S03 · BRING YOUR OWN STORAGE harness s01 s06' },
+        { id: 'goose-04', no: '04', group: '外部化持久、可挂起审批与压缩', title: 's04 · 状态机级权限门禁：可挂起 Approval Operation 与外部 UI 解耦', path: 'courses/goose/chapters/04-composable-approval-ops.html', tags: 'goose Goose s04 · 可挂起 Approval 权限算子 LAYER S04 · COMPOSABLE APPROVAL OPERATION harness s01 s06' },
+        { id: 'goose-05', no: '05', group: '外部化持久、可挂起审批与压缩', title: 's05 · 跨宿主会话预算治理：水位线监控与无损上下文压缩算子', path: 'courses/goose/chapters/05-watermark-compaction.html', tags: 'goose Goose s05 · 水位线上下文压缩算子 LAYER S05 · WATERMARK COMPACTION OP harness s01 s06' },
+        { id: 'goose-06', no: '06', group: '声明式配方包与全栈复刻', title: 's06 · 把经验打包成代码：参数化 Recipes 配方分发与 goose acp 子进程服务', path: 'courses/goose/chapters/06-declarative-recipes-and-acp.html', tags: 'goose Goose s06 · 参数化 Recipes 与 ACP LAYER S06 · DECLARATIVE RECIPES & ACP harness s01 s06' },
+        { id: 'goose-07', no: '07', group: '声明式配方包与全栈复刻', title: '从 0 到 1 复刻 nano-goose：六层合体实战与嵌入式选型总结', path: 'courses/goose/chapters/07-nano-goose-capstone.html', tags: 'goose Goose 07 · nano-goose 合体复盘 CAPSTONE & COMPARISON harness s01 s06' }
+      ]
+    },
+    {
+      id: 'openhands',
+      domain: 'harness',
+      code: '01-G',
+      title: 'OpenHands',
+      shortTitle: 'OpenHands · 事件流总线与重容器沙箱',
+      tagline: '深入拆解 OpenHands/OpenHands 与新一代 software-agent-sdk（及 SWE-agent ACI 经典理论对照）：完整掌握 (Action, Observation) 时间序列事件溯源、V0 EventStream 到 V1 同步会话架构重构、Docker/K8s/IPython/Browser 全隔离沙箱、Condenser 上下文压缩流水线与 SecurityAnalyzer 风险策略。',
+      url: 'courses/openhands/index.html',
+      status: 'active',
+      statusLabel: '8 章 · 含 nano-openhands (s01→s06)',
+      upstream: { label: 'OpenHands/OpenHands', url: 'https://github.com/OpenHands/OpenHands' },
+      groups: [
+        { name: '架构代际演进与人机/机机界面设计', range: '00–02' },
+        { name: '轨迹回放、重容器沙箱与百步压缩', range: '03–05' },
+        { name: '专家委派与七大开源流派终极总表', range: '06–07' }
+      ],
+      items: [
+        { id: 'openhands-00', no: '00', group: '架构代际演进与人机/机机界面设计', title: '从 V0 EventStream 到 V1 software-agent-sdk：云端全栈 Agent 架构演进', path: 'courses/openhands/chapters/00-v0-eventstream-to-v1-sdk.html', tags: 'openhands OpenHands V0 到 V1 SDK 架构演进 ARCHITECTURE OVERVIEW & V1 LESSON harness s01 s06' },
+        { id: 'openhands-01', no: '01', group: '架构代际演进与人机/机机界面设计', title: 's01 · (Action, Observation) 严格时序契约与 V1 同步会话回调循环', path: 'courses/openhands/chapters/01-action-observation-loop.html', tags: 'openhands OpenHands s01 · Action/Observation 契约 LAYER S01 · ACTION / OBSERVATION STREAM harness s01 s06' },
+        { id: 'openhands-02', no: '02', group: '架构代际演进与人机/机机界面设计', title: 's02 · CodeAct 与 SWE-agent ACI 法则：为什么 Python/Bash 动作空间完胜碎工具', path: 'courses/openhands/chapters/02-codeact-and-aci.html', tags: 'openhands OpenHands s02 · CodeAct 与 SWE-agent ACI LAYER S02 · CODEACT & ACI ERGONOMICS harness s01 s06' },
+        { id: 'openhands-03', no: '03', group: '轨迹回放、重容器沙箱与百步压缩', title: 's03 · EventStore 审计日志、崩溃恢复与高质量 SFT/RL 轨迹导出', path: 'courses/openhands/chapters/03-eventstore-replay-trajectory.html', tags: 'openhands OpenHands s03 · EventStore 与训练轨迹导出 LAYER S03 · EVENTSTORE & TRAJECTORY EXPORT harness s01 s06' },
+        { id: 'openhands-04', no: '04', group: '轨迹回放、重容器沙箱与百步压缩', title: 's04 · 重容器远程沙箱（Docker/SSH/Browser）与 SecurityAnalyzer 风险拦截', path: 'courses/openhands/chapters/04-docker-runtime-and-security.html', tags: 'openhands OpenHands s04 · 容器远程沙箱与安全分析器 LAYER S04 · CONTAINER SANDBOX & SECURITY ANALYZER harness s01 s06' },
+        { id: 'openhands-05', no: '05', group: '轨迹回放、重容器沙箱与百步压缩', title: 's05 · 对抗百步上下文退化：可插拔 Condenser 滑动窗口与摘要压缩流水线', path: 'courses/openhands/chapters/05-condenser-pipeline.html', tags: 'openhands OpenHands s05 · Condenser 轨迹压缩流水线 LAYER S05 · PLUGGABLE CONDENSER PIPELINE harness s01 s06' },
+        { id: 'openhands-06', no: '06', group: '专家委派与七大开源流派终极总表', title: 's06 · 专家子智能体委派（AgentDelegation）与多租户云端集群编排', path: 'courses/openhands/chapters/06-agent-delegation-and-scale.html', tags: 'openhands OpenHands s06 · 专家子智能体委派与集群 LAYER S06 · SPECIALIST DELEGATION & CLOUD SCALE harness s01 s06' },
+        { id: 'openhands-07', no: '07', group: '专家委派与七大开源流派终极总表', title: '从 0 到 1 复刻 nano-openhands：六层合体实战与七大流派终极对照', path: 'courses/openhands/chapters/07-nano-openhands-capstone.html', tags: 'openhands OpenHands 07 · 七大流派终极对照与合体 GRAND CAPSTONE · ALL 7 HARNESSES COMPARED harness s01 s06' }
       ]
     },
     {
@@ -153,6 +316,19 @@ window.AI_NOTEBOOK_CATALOG = {
     }
   ],
   docs: [
+    { id: 'doc-harness-hub', title: 'Agent Harness 七大开源产品大专题总纲', path: 'courses/harness/README.md', group: 'Agent Harness 大专题与递进实战', tags: 'harness hub pi opencode cline codex goose openhands dsh' },
+    { id: 'doc-pi-lab', title: 'nano-pi 从 0 到 1 六层微内核实战指南 (s01→s06)', path: 'courses/pi/labs/nano-pi/README.md', group: 'Agent Harness 大专题与递进实战', tags: 'pi nano-pi dag jsonl reload rpc lab' },
+    { id: 'doc-opencode-lab', title: 'nano-opencode 从 0 到 1 守护进程与容错编辑实战 (s01→s06)', path: 'courses/opencode/labs/nano-opencode/README.md', group: 'Agent Harness 大专题与递进实战', tags: 'opencode nano-opencode 9-stage edit sqlite acp lab' },
+    { id: 'doc-cline-lab', title: 'nano-cline 从 0 到 1 双模型自愈与快照实战 (s01→s06)', path: 'courses/cline/labs/nano-cline/README.md', group: 'Agent Harness 大专题与递进实战', tags: 'cline nano-cline shadow git linter skills lab' },
+    { id: 'doc-codex-lab', title: 'nano-codex 从 0 到 1 补丁协议与原生沙箱实战 (s01→s06)', path: 'courses/codex/labs/nano-codex/README.md', group: 'Agent Harness 大专题与递进实战', tags: 'codex nano-codex apply_patch seatbelt landlock guardian lab' },
+    { id: 'doc-goose-lab', title: 'nano-goose 从 0 到 1 oi-kit 状态机与 Recipes 实战 (s01→s06)', path: 'courses/goose/labs/nano-goose/README.md', group: 'Agent Harness 大专题与递进实战', tags: 'goose nano-goose oi-kit mcp recipes lab' },
+    { id: 'doc-openhands-lab', title: 'nano-openhands 从 0 到 1 CodeAct/ACI 与容器沙箱实战 (s01→s06)', path: 'courses/openhands/labs/nano-openhands/README.md', group: 'Agent Harness 大专题与递进实战', tags: 'openhands nano-openhands codeact aci condenser sandbox lab' },
+    { id: 'doc-pi-src', title: 'nano_pi.py 完整六层可运行微内核源码', path: 'courses/pi/labs/nano-pi/nano_pi.py', group: 'Agent Harness 0→1 可运行源码', tags: 'nano_pi.py source code s01 s06 python' },
+    { id: 'doc-opencode-src', title: 'nano_opencode.py 完整守护进程与九级容错源码', path: 'courses/opencode/labs/nano-opencode/nano_opencode.py', group: 'Agent Harness 0→1 可运行源码', tags: 'nano_opencode.py source code s01 s06 python' },
+    { id: 'doc-cline-src', title: 'nano_cline.py 完整双模型自愈与时光机源码', path: 'courses/cline/labs/nano-cline/nano_cline.py', group: 'Agent Harness 0→1 可运行源码', tags: 'nano_cline.py source code s01 s06 python' },
+    { id: 'doc-codex-src', title: 'nano_codex.py 完整补丁协议与原生沙箱源码', path: 'courses/codex/labs/nano-codex/nano_codex.py', group: 'Agent Harness 0→1 可运行源码', tags: 'nano_codex.py source code s01 s06 python' },
+    { id: 'doc-goose-src', title: 'nano_goose.py 完整 oi-kit 状态机与 Recipes 源码', path: 'courses/goose/labs/nano-goose/nano_goose.py', group: 'Agent Harness 0→1 可运行源码', tags: 'nano_goose.py source code s01 s06 python' },
+    { id: 'doc-openhands-src', title: 'nano_openhands.py 完整 CodeAct/ACI 与容器隔离源码', path: 'courses/openhands/labs/nano-openhands/nano_openhands.py', group: 'Agent Harness 0→1 可运行源码', tags: 'nano_openhands.py source code s01 s06 python' },
     { id: 'doc-dsh-eng', title: 'DSH 工程化进阶总纲（11–15）', path: 'courses/dsh/engineering-next.md', group: '深度讲义与研究笔记', tags: 'dsh engineering boundary observability eval' },
     { id: 'doc-dsh-arch', title: 'DSH 高级架构、框架比较与 Mini Harness（16–18）', path: 'courses/dsh/architecture-and-practice.md', group: '深度讲义与研究笔记', tags: 'dsh context multi-agent langgraph autogen crewai' },
     { id: 'doc-dsh-comp', title: 'Agent Framework 横向对比方法论', path: 'courses/dsh/comparisons/README.md', group: '深度讲义与研究笔记', tags: 'comparison langgraph autogen pydantic-ai' },

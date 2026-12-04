@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="description" content="Agent Harness 工程体系大专题：统合 DeepSeek Harness、Pi、OpenCode、Cline、Codex CLI、Goose 与 OpenHands 七大开源代表产品的源码深挖与从 0 到 1 递进式实战。">
+  <title>01 · Agent Harness 工程体系大专题 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../assets/style.css">
+  <link rel="stylesheet" href="../../assets/course.css">
+  <link rel="stylesheet" href="../../assets/lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../index.html">
+      <span class="brand-mark">AI</span>
+      <span>AI Fieldnotes<small>个人 AI 工程工作台</small></span>
+    </a>
+    <nav>
+      <a href="../../index.html">工作台</a>
+      <a href="index.html" class="active">Agent Harness</a>
+      <a href="../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../foundations/index.html" class="hide-mobile">基础知识</a>
+    </nav>
+  </header>
+
+  <main class="wb-main">
+    <section class="wb-hero">
+      <div>
+        <div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;">
+          <span class="badge accent">TRACK 01 · DOMAIN HUB</span>
+          <span class="badge info">7 门独立源码子课程 · 7 套从 0 到 1 递进实战</span>
+        </div>
+        <h1>模型是引擎，<br><em>Harness 才是整车</em>。</h1>
+        <p class="wb-hero-sub">
+          智能（感知与推理能力）来自模型训练，但一个真正能改代码、跑测试、抗中断、守边界的 Agent 产品，取决于围绕模型构建的 <strong>Harness（执行壳与运行时）</strong>。本大专题精选 <strong>7 个流派截然不同的头部开源产品</strong>，每门均独立成课：既全面覆盖真实产品核心机制，又借鉴渐进式剥洋葱法（<code>s01 → s06</code>）带你亲手写出对应的五脏俱全微缩实现。
+        </p>
+        <div class="wb-progress-wrap" data-domain-progress="harness" style="max-width:480px;margin-bottom:18px;">
+          <div class="wb-progress-meta">
+            <span data-progress-count>已掌握 0 / 71 篇（覆盖 7 个独立产品子专题）</span>
+            <span data-progress-pct>0%</span>
+          </div>
+          <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+        </div>
+        <div class="wb-hero-actions">
+          <a class="btn-primary" href="#subcourses">选择一门产品子专题 →</a>
+          <a class="btn-secondary" href="#onion-explorer">先看 6 层通用剥洋葱地图</a>
+        </div>
+      </div>
+
+      <div class="wb-map-panel" aria-label="Harness 光谱定位图">
+        <div class="wb-map-head">
+          <span>七大开源 Harness 架构光谱</span>
+          <span>点击直达独立子课程</span>
+        </div>
+        <div class="wb-map-tier">
+          <div class="wb-tier-label">TypeScript 微内核与终端 / IDE 协同流派</div>
+          <div class="wb-tier-grid">
+            <a class="wb-map-node" href="../pi/index.html">
+              <strong>01-B · Pi（极简微内核派）</strong>
+              <small>4 原子工具 + &lt;1k Prompt + DAG 会话树 + 进程内热重载自扩展</small>
+            </a>
+            <a class="wb-map-node" href="../opencode/index.html">
+              <strong>01-C · OpenCode（C/S 守护进程派）</strong>
+              <small>HTTP Server 与 TUI 分离、9 级容错 Edit、Plan/Build 提醒注入</small>
+            </a>
+            <a class="wb-map-node" href="../cline/index.html">
+              <strong>01-D · Cline（IDE 自愈与回滚派）</strong>
+              <small>双模型 Plan/Act、Linter 实时诊断闭环、Shadow Git 快照回滚</small>
+            </a>
+            <a class="wb-map-node" href="../dsh/index.html">
+              <strong>01-A · DeepSeek Harness（插件底座派）</strong>
+              <small>Cordis DI 插件树、Session 事件溯源、准入边界（23 章精讲）</small>
+            </a>
+          </div>
+        </div>
+        <div class="wb-map-tier">
+          <div class="wb-tier-label">Rust 系统级沙箱 / 状态机 与 云端重容器流派</div>
+          <div class="wb-tier-grid">
+            <a class="wb-map-node" href="../codex/index.html">
+              <strong>01-E · Codex CLI（Rust 原生沙箱派）</strong>
+              <small>codex-core、Seatbelt/Landlock 无容器沙箱、Guardian 风险评估</small>
+            </a>
+            <a class="wb-map-node" href="../goose/index.html">
+              <strong>01-F · Goose（oi-kit 状态机 + MCP 派）</strong>
+              <small>宿主可嵌入 Rust 状态机、70+ MCP 原生扩展、声明式 Recipes</small>
+            </a>
+          </div>
+          <a class="wb-map-node base" href="../openhands/index.html">
+            <strong>01-G · OpenHands（容器重隔离 + 全栈 Computer-Use 派）</strong>
+            <small>Action/Observation 事件流与 V1 SDK、Docker/SSH/IPython 沙箱、Condenser 压缩与 ACI 对照</small>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Progressive 6-Layer Cross-Harness Explorer -->
+    <section id="onion-explorer" class="wb-section">
+      <div class="wb-section-head">
+        <div>
+          <h2>剥洋葱视角：同一个问题，七种 Harness 怎么解？</h2>
+          <p>所有编程与通用 Agent 的最内层都只是一个 30 行的 <code>while</code> 循环；真正的功力差距，藏在外围叠加的 6 层工程机制里。点击下方任意层对比七大产品的解法：</p>
+        </div>
+      </div>
+
+      <div class="lab" id="hub-layer-explorer">
+        <div class="lab-head">
+          <span>INTERACTIVE HARNESS ANATOMY · s01 → s06</span>
+          <b>逐层点亮对比七大开源 Harness 的源码取舍</b>
+        </div>
+        <div class="step-tabs" id="hub-layer-tabs">
+          <button type="button" class="step-tab active" data-layer="0">s01 · 核心循环与模型协议</button>
+          <button type="button" class="step-tab" data-layer="1">s02 · 工具集与编辑人体工学 (ACI)</button>
+          <button type="button" class="step-tab" data-layer="2">s03 · 会话状态、分支与恢复</button>
+          <button type="button" class="step-tab" data-layer="3">s04 · 权限护栏与沙箱边界</button>
+          <button type="button" class="step-tab" data-layer="4">s05 · 上下文预算、压缩与自愈</button>
+          <button type="button" class="step-tab" data-layer="5">s06 · 扩展协议与多智能体协同</button>
+        </div>
+        <div id="hub-layer-motto" class="motto-banner" style="margin-top:8px;">
+          <div class="motto-meta"><span id="hl-stage">LAYER s01</span><span id="hl-focus">CORE LOOP &amp; MODEL PROTOCOL</span></div>
+          <div class="motto-quote" id="hl-quote">“The loop belongs to the agent; the mechanisms around it belong to the harness.”</div>
+          <div class="motto-sub" id="hl-desc"></div>
+        </div>
+        <pre id="hl-matrix"></pre>
+      </div>
+    </section>
+
+    <!-- 7 Sub-courses Grid -->
+    <section id="subcourses" class="wb-section">
+      <div class="wb-section-head">
+        <div>
+          <h2>七门独立源码与实战子课程（建议按卡片顺序进阶）</h2>
+          <p>每门新课均采用「理论全景拆解 + 真实目录映射 + 页内模拟器 + 配套 <code>labs/nano-*</code> 从 0 到 1 五脏俱全可运行代码」双轨编排。</p>
+        </div>
+      </div>
+
+      <div class="wb-tracks-grid">
+        <!-- 01-B Pi -->
+        <article class="wb-track-card">
+          <div class="wb-track-top">
+            <span class="wb-track-code">01-B · 首推第一站</span>
+            <span class="badge accent">8 章 · 含 nano-pi (s01→s06)</span>
+          </div>
+          <div>
+            <h3><a href="../pi/index.html">Pi · 极简微内核与自扩展 Harness</a></h3>
+            <p class="wb-track-desc">
+              围绕 <code>earendil-works/pi</code>（原 <code>badlogic/pi-mono</code>），深入拆解“不到 1000 Token 提示词 + 4 个原子工具”为何能在真实基准反超重型工具，以及单向 DAG 会话树、透明压缩与进程内 <code>/reload</code> 自修改扩展。
+            </p>
+          </div>
+          <div class="wb-track-modules">
+            <span><strong>00–02</strong>四包分层与 4 原子工具</span>
+            <span><strong>03–05</strong>DAG 会话树、Guard 扩展与压缩</span>
+            <span><strong>06–07</strong>RPC/SDK 与 nano-pi 完整合体</span>
+          </div>
+          <div class="wb-progress-wrap" data-track-progress="pi">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+          <div class="wb-track-foot">
+            <a class="btn-primary" href="../pi/index.html">进入 Pi 课程 →</a>
+            <div class="wb-quick-links">
+              <a href="../pi/chapters/01-minimal-core-loop.html">s01 最小循环</a>
+              <a href="../../reader.html?doc=courses/pi/labs/nano-pi/README.md">nano-pi 实战</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- 01-C OpenCode -->
+        <article class="wb-track-card">
+          <div class="wb-track-top">
+            <span class="wb-track-code">01-C · C/S 终端标杆</span>
+            <span class="badge info">8 章 · 含 nano-opencode (s01→s06)</span>
+          </div>
+          <div>
+            <h3><a href="../opencode/index.html">OpenCode · C/S 守护进程与工程化终端</a></h3>
+            <p class="wb-track-desc">
+              沿着 <code>anomalyco/opencode</code> 源码，掌握本地 HTTP Server 与 TUI/Web/IDE 解耦架构、<code>plan / build</code> 动态提醒注入、<code>edit.ts</code> 9 级容错模糊替换器、分层缓存 Prompt 与 <code>opencode acp</code> 外部控制协议。
+            </p>
+          </div>
+          <div class="wb-track-modules">
+            <span><strong>00–02</strong>HTTP 守护进程与 9 级 Edit</span>
+            <span><strong>03–05</strong>Plan/Build 切换、防死循环与缓存</span>
+            <span><strong>06–07</strong>ACP 协议与 nano-opencode 实战</span>
+          </div>
+          <div class="wb-progress-wrap" data-track-progress="opencode">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+          <div class="wb-track-foot">
+            <a class="btn-primary" href="../opencode/index.html">进入 OpenCode 课程 →</a>
+            <div class="wb-quick-links">
+              <a href="../opencode/chapters/02-nine-stage-fuzzy-edit.html">9 级容错 Edit</a>
+              <a href="../../reader.html?doc=courses/opencode/labs/nano-opencode/README.md">nano-opencode 实战</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- 01-D Cline -->
+        <article class="wb-track-card">
+          <div class="wb-track-top">
+            <span class="wb-track-code">01-D · IDE 人机协同</span>
+            <span class="badge accent">8 章 · 含 nano-cline (s01→s06)</span>
+          </div>
+          <div>
+            <h3><a href="../cline/index.html">Cline · IDE 实时自愈与 Checkpoint 回滚</a></h3>
+            <p class="wb-track-desc">
+              拆解 <code>cline/cline</code> 如何用一套核心同时驱动 VS Code、CLI、Tauri 桌面端与 <code>@cline/sdk</code>，重点掌握双模型异构 <code>Plan / Act</code> 切换、Linter/编译器报错实时监听自愈环与 Shadow Git 工作区一键回滚。
+            </p>
+          </div>
+          <div class="wb-track-modules">
+            <span><strong>00–02</strong>多端共享 Task 内核与 Diff 审批</span>
+            <span><strong>03–05</strong>双模型 Plan/Act、Linter 自愈与快照</span>
+            <span><strong>06–07</strong>.clinerules 技能与 nano-cline 实战</span>
+          </div>
+          <div class="wb-progress-wrap" data-track-progress="cline">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+          <div class="wb-track-foot">
+            <a class="btn-primary" href="../cline/index.html">进入 Cline 课程 →</a>
+            <div class="wb-quick-links">
+              <a href="../cline/chapters/04-shadow-git-checkpoints.html">Shadow Git 快照</a>
+              <a href="../../reader.html?doc=courses/cline/labs/nano-cline/README.md">nano-cline 实战</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- 01-E Codex CLI -->
+        <article class="wb-track-card">
+          <div class="wb-track-top">
+            <span class="wb-track-code">01-E · Rust 原生沙箱</span>
+            <span class="badge warn">8 章 · 含 nano-codex (s01→s06)</span>
+          </div>
+          <div>
+            <h3><a href="../codex/index.html">Codex CLI · Rust 内核与 OS 原生沙箱</a></h3>
+            <p class="wb-track-desc">
+              深入 <code>openai/codex</code> 的多 Crate Rust 架构（<code>codex-core</code>），学习如何不依赖 Docker 直接通过 macOS Seatbelt 与 Linux Landlock 实施 Writable Roots 物理边界、Guardian 安全评估、<code>app-server</code> JSON-RPC 与并行子 Agent。
+            </p>
+          </div>
+          <div class="wb-track-modules">
+            <span><strong>00–02</strong>codex-core 状态机与 Patch 协议</span>
+            <span><strong>03–05</strong>Seatbelt/Landlock 沙箱与审批策略</span>
+            <span><strong>06–07</strong>app-server / 并行委派与 nano-codex</span>
+          </div>
+          <div class="wb-progress-wrap" data-track-progress="codex">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+          <div class="wb-track-foot">
+            <a class="btn-primary" href="../codex/index.html">进入 Codex 课程 →</a>
+            <div class="wb-quick-links">
+              <a href="../codex/chapters/04-os-native-sandbox.html">Seatbelt/Landlock</a>
+              <a href="../../reader.html?doc=courses/codex/labs/nano-codex/README.md">nano-codex 实战</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- 01-F Goose -->
+        <article class="wb-track-card">
+          <div class="wb-track-top">
+            <span class="wb-track-code">01-F · 可嵌入状态机</span>
+            <span class="badge info">8 章 · 含 nano-goose (s01→s06)</span>
+          </div>
+          <div>
+            <h3><a href="../goose/index.html">Goose · oi-kit 状态机与 MCP 原生底座</a></h3>
+            <p class="wb-track-desc">
+              研究 Linux 基金会 AAIF 创始项目 <code>aaif-goose/goose</code>，掌握如何用 <code>oi-kit</code> 将状态机与宿主存储/UI/策略彻底分离（支持原生、Server 与 WASM 嵌入），以及 MCP 工具动态发现与可参数化 <code>Recipes</code> 工作流包。
+            </p>
+          </div>
+          <div class="wb-track-modules">
+            <span><strong>00–02</strong>oi-kit 可组合状态机与 MCP 路由</span>
+            <span><strong>03–05</strong>外部化持久化、审批拦截与压缩</span>
+            <span><strong>06–07</strong>Recipes 配方包、ACP 与 nano-goose</span>
+          </div>
+          <div class="wb-progress-wrap" data-track-progress="goose">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+          <div class="wb-track-foot">
+            <a class="btn-primary" href="../goose/index.html">进入 Goose 课程 →</a>
+            <div class="wb-quick-links">
+              <a href="../goose/chapters/01-oikit-state-machine.html">oi-kit 状态机</a>
+              <a href="../../reader.html?doc=courses/goose/labs/nano-goose/README.md">nano-goose 实战</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- 01-G OpenHands -->
+        <article class="wb-track-card">
+          <div class="wb-track-top">
+            <span class="wb-track-code">01-G · 云端重容器自治</span>
+            <span class="badge accent">8 章 · 含 nano-openhands (s01→s06)</span>
+          </div>
+          <div>
+            <h3><a href="../openhands/index.html">OpenHands · 事件流总线与重容器沙箱</a></h3>
+            <p class="wb-track-desc">
+              剖析 <code>OpenHands/OpenHands</code> 及其 V1 <code>software-agent-sdk</code> 演进：对比 V0 异步 <code>EventStream</code> 与 V1 同步会话回调，深入 Docker/SSH/IPython/Browser 全栈沙箱、SWE-agent ACI 工具防呆设计、Condenser 轨迹压缩与安全分析器。
+            </p>
+          </div>
+          <div class="wb-track-modules">
+            <span><strong>00–02</strong>Action/Observation 与 ACI 工具设计</span>
+            <span><strong>03–05</strong>Docker 远程沙箱、安全分析与 Condenser</span>
+            <span><strong>06–07</strong>多 Agent 委派、V1 SDK 与 nano-openhands</span>
+          </div>
+          <div class="wb-progress-wrap" data-track-progress="openhands">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+          <div class="wb-track-foot">
+            <a class="btn-primary" href="../openhands/index.html">进入 OpenHands 课程 →</a>
+            <div class="wb-quick-links">
+              <a href="../openhands/chapters/02-codeact-and-aci.html">CodeAct 与 ACI</a>
+              <a href="../../reader.html?doc=courses/openhands/labs/nano-openhands/README.md">nano-openhands 实战</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- 01-A DSH (Full width highlight) -->
+        <article class="wb-track-card" style="grid-column: 1 / -1;">
+          <div class="wb-track-top">
+            <span class="wb-track-code">01-A · 插件内核基石（既有 23 章全量深挖）</span>
+            <span class="badge accent">23 章 · 含 TypeScript Mini Harness + 故障注入基准</span>
+          </div>
+          <div>
+            <h3><a href="../dsh/index.html">DeepSeek Harness (DSH) · Cordis 插件运行时与事件溯源</a></h3>
+            <p class="wb-track-desc">
+              本仓库的起点核心课：以“Everything is a Plugin”为主线，逐文件拆解 Cordis 依赖注入与生命周期清理、Turn/Step 提交边界、ToolStep 动态准入、Session Event Sourcing 投影恢复与高并发生产运行时。
+            </p>
+          </div>
+          <div class="wb-progress-wrap" data-track-progress="dsh" style="max-width:480px;">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 23</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+          <div class="wb-track-foot">
+            <a class="btn-primary" href="../dsh/index.html">进入 DSH 23 章课程 →</a>
+            <div class="wb-quick-links">
+              <a href="../dsh/chapters/01-cordis.html">Cordis 插件内核</a>
+              <a href="../dsh/chapters/10-prompt-context-admission.html">Context 准入</a>
+              <a href="../../reader.html?doc=courses/dsh/comparisons/README.md">多范式故障注入实测</a>
+              <a href="../../reader.html?doc=courses/dsh/labs/README.md">TypeScript Mini Harness</a>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Interactive Architecture Recommender -->
+    <section class="wb-section">
+      <div class="wb-section-head">
+        <div>
+          <h2>交互式选型台：你想造什么样的 Agent Harness？</h2>
+          <p>调整你的团队栈、隔离要求与宿主形态，直接定位最值得对标借鉴的开源蓝本。</p>
+        </div>
+      </div>
+      <div class="lab" id="hub-picker-lab">
+        <div class="lab-head"><span>INTERACTIVE SELECTOR · REFERENCE ARCHITECTURE PICKER</span><b>按核心工程诉求匹配最佳参考源码</b></div>
+        <div class="lab-grid-inputs">
+          <label>首要架构诉求
+            <select id="hp-goal">
+              <option value="minimal">极致轻量、100% 掌控每个 Token、方便自己魔改扩展</option>
+              <option value="daemon">终端/远程/桌面多端连接同一会话，断网不中断任务</option>
+              <option value="ide">深度嵌入 IDE，每次改代码自动盯编译器报错并可一键回滚</option>
+              <option value="native-sbx">零 Docker 依赖，在用户本机做毫秒级 OS 系统调用沙箱隔离</option>
+              <option value="embed">作为状态机引擎嵌入自有业务后端/桌面端并挂载大量 MCP</option>
+              <option value="cloud">云端多租户全隔离容器，让 Agent 自主跑终端、写代码和点浏览器</option>
+            </select>
+          </label>
+          <label>主力实现语言偏好
+            <select id="hp-lang">
+              <option value="any">不限（看架构设计本身）</option>
+              <option value="ts">TypeScript / Node / Bun</option>
+              <option value="rust">Rust</option>
+              <option value="py">Python</option>
+            </select>
+          </label>
+        </div>
+        <pre id="hp-out"></pre>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>AI Fieldnotes <b>·</b> Agent Harness 工程体系总览</span>
+    <span><a href="../../index.html">返回工作台首页 ↑</a></span>
+  </footer>
+
+  <script src="../../assets/catalog.js"></script>
+  <script src="../../assets/workbench.js"></script>
+  <script>
+  (() => {
+    const layers = [
+      {
+        stage: 'LAYER s01', focus: 'CORE LOOP & MODEL PROTOCOL',
+        quote: '“One loop is all you need — strip away the UI, every agent is a while-loop trading messages and tool calls.”',
+        desc: '第一层只解决一件事：接收目标 → 请求模型流 → 若有工具调用则执行并回填结果 → 循环直到模型给出最终答复。',
+        matrix:
+`• Pi         : pi-ai 统一 15+ 厂商流式协议 + pi-agent-core 极简单循环，支持会话中途无损切换底层模型
+• OpenCode   : Bun HTTP Server 内部运行 processor.process()，通过 SSE 向任意已连接客户端广播流事件
+• Cline      : Task 类独立封装单次任务循环，Plan 与 Act 阶段可分别绑定不同推理成本的模型
+• Codex CLI  : Rust codex-core 异步状态机统一驱动 CLI、IDE、Desktop 与 codex exec --json CI 模式
+• Goose      : oi-kit 状态机将一步推进拆成可组合 Operation，宿主程序完全掌控何时恢复与暂停
+• OpenHands  : V0 采用异步 EventStream 发布/订阅解耦，V1 SDK 演进为同步 ToolCall + Conversation 事件回调
+• DSH        : Turn Driver 严格划分准备边界、Session 准入边界与工具副作用边界`
+      },
+      {
+        stage: 'LAYER s02', focus: 'TOOLS & AGENT-COMPUTER INTERFACE (ACI)',
+        quote: '“Adding a tool means registering one handler — and good tool ergonomics prevent 80% of model edit failures.”',
+        desc: '第二层给模型装上“手和眼”：为什么同样改文件，粗糙的字符串替换频频报错，而工程化 Harness 成功率极高？',
+        matrix:
+`• Pi         : 极简只留 read / write / edit / bash 四个原子工具，把组合自由度完全还给模型与 Bash
+• OpenCode   : edit.ts 内置 9 级容错匹配链（精确匹配 → 行尾去空白 → 缩进归一化 → 块上下文锚定）兜底模型手抖
+• Cline      : 每次写文件后自动监听 IDE Linter / TypeScript 编译器诊断，把新增语法错误直接塞回工具结果自愈
+• Codex CLI  : 专用 apply_patch 结构化补丁语法 + 受控 PTY 交互式终端会话
+• Goose      : 原生围绕 MCP（Model Context Protocol）构建工具路由表，70+ 外部能力统一按标准 Schema 挂载
+• OpenHands  : 继承 SWE-agent 的 ACI 思想，提供 CodeAct（Bash + IPython 持久内核 + 带语法检查的文件编辑器）
+• DSH        : Root / Scoped Tool Registry 动态遮蔽 + ToolStep 准入快照`
+      },
+      {
+        stage: 'LAYER s03', focus: 'SESSION STATE, BRANCHING & DURABILITY',
+        quote: '“Never mutate history in place — append facts, then project the view the model needs.”',
+        desc: '第三层让状态可持久化、可分叉、可断线重连：SSH 断网、进程重启或探索走弯路时，如何不丢进度？',
+        matrix:
+`• Pi         : 单向树状 DAG 会话（JSONL），支持从任意历史节点原地分叉（Branch）探索不同改法而不覆盖主线
+• OpenCode   : SQLite 持久化（1 消息 = 1 记录）+ 独立本地 Server 进程，关掉终端窗口再 opencode attach 依然在线
+• Cline      : 任务级消息历史 + Shadow Git 隐藏仓库在每次工具执行前自动打快照，支持 UI 一键对比与时光倒流回滚
+• Codex CLI  : 本地 Rollout 会话日志与云端任务无缝交接（本地起草 → 推云端异步跑 → 拉回本地审阅）
+• Goose      : 存储契约外置（Bring Your Own Storage），oi-kit 状态机直接从宿主传入的持久化对话恢复下一步动作
+• OpenHands  : FileStore 完整记录 (Action, Observation) 时间序列，支持会话回放、审计与轨迹导出微调
+• DSH        : 严格 Event Sourcing（区分瞬态状态事件与可投影进模型历史的结算事实）`
+      },
+      {
+        stage: 'LAYER s04', focus: 'PERMISSIONS, GUARDRAILS & SANDBOXING',
+        quote: '“Set boundaries before granting autonomy — prompt instructions are never a security boundary.”',
+        desc: '第四层建立信任防线：如何防止模型误删宿主机目录、执行高危命令或被网页间接 Prompt Injection 劫持？',
+        matrix:
+`• Pi         : 核心默认零弹窗全权限，通过进程内 TypeScript Guard Extension 拦截高危命令或放入外层微虚拟机运行
+• OpenCode   : 将 grep/glob 与 bash 拆开独立授权；进入 plan 模式时自动注入只读系统提醒并禁用文件修改工具
+• Cline      : 细粒度人工审批门禁（逐次 Diff 确认 vs 白名单 Auto-approve），读写范围受工作区边界约束
+• Codex CLI  : 杀手级无容器原生沙箱（macOS Seatbelt + Linux Landlock），内核态强制锁定 Writable Roots 与禁网策略 + Guardian 模型复核
+• Goose      : 状态机内置 Approval Operation 拦截器，可通过 ACP 将权限请求转发给任意自定义桌面/Web UI 弹窗
+• OpenHands  : 最重隔离：每个会话跑在独立 Docker/K8s/SSH 沙箱容器内，内置 Security Analyzer 对每步 Action 评估风险等级
+• DSH        : Pre-execute 策略决策器（Allow / Deny / Require-Approval）+ 规范化 isError 返回`
+      },
+      {
+        stage: 'LAYER s05', focus: 'CONTEXT COMPACTION & CACHE DISCIPLINE',
+        quote: '“ Guard the prefix for cache hits; compact old trajectories before the context window rots.”',
+        desc: '第五层对抗长任务腐化与账单爆炸：连续跑 80 步工具调用后，怎样既保住 KV 前缀缓存命中，又不忘掉最初目标？',
+        matrix:
+`• Pi         : <1000 Token 极短静态系统提示词 + 显式可控的手动/扩展式 Compaction，开发者看清每一个 Token 去向
+• OpenCode   : 多层 System Prompt 隔离（静态底座与 AGENTS.md 放 system[0] 吃满缓存，插件动态内容隔离在 system[1]）+ 自动压缩循环
+• Cline      : .clinerules 与按需加载 Skills（Progressive Disclosure），只在触发相关领域时才展开详细规范
+• Codex CLI  : 分级模型协同（主模型写代码 + 轻量 mini 模型做轨迹记忆提炼与长会话摘要衔接）
+• Goose      : 跨语言绑定的内置 Conversation Compaction 组件 + Token 预算水位线自动触发摘要替换
+• OpenHands  : 可插拔 Condenser 管道（支持近期窗口保留 + 远期事件 LLM 摘要折叠），保持长程 SWE 任务稳定
+• DSH        : Context Admission 增量准入，严禁每轮变动静态前缀破坏推理引擎 Prefix Cache`
+      },
+      {
+        stage: 'LAYER s06', focus: 'PROTOCOLS, EXTENSIONS & SUBAGENTS',
+        quote: '“Isolate noisy exploration in a subagent with fresh context; return only the distilled conclusion.”',
+        desc: '第六层走向生态互联与多智能体分工：如何让外部程序驱动 Agent，以及如何派生子任务而不污染主上下文？',
+        matrix:
+`• Pi         : 支持让 Pi 现场编写 TypeScript 插件并 /reload 原地热更新自己；通过 subagent 扩展 + 文件工作区交接实现多 Agent 团队
+• OpenCode   : 内置 @general 子任务委派（TaskTool 独立消息流）+ JSON-RPC over stdio 的 opencode acp 外部进程控制协议
+• Cline      : @cline/sdk 编程式工具/生命周期 Hook 扩展 + CLI 无头模式嵌入 CI 流水线
+• Codex CLI  : 四种接入面（TUI / SDK / codex exec --json / app-server JSON-RPC）+ 多子 Agent 并行拆分独立开发任务
+• Goose      : 声明式 Recipes（把提示词、MCP 依赖与参数打包成可分享配方）+ goose acp 充当任意应用的后端引擎
+• OpenHands  : Agent Delegation 委派动作 + REST/WebSocket 生命周期服务，可无缝横向扩展为云端软件研发集群
+• DSH        : Cordis 插件树作用域隔离 + Subagent 最小上下文契约与父子取消传播`
+      }
+    ];
+
+    const $ = id => document.getElementById(id);
+    function selectLayer(idx) {
+      const item = layers[idx];
+      document.querySelectorAll('#hub-layer-tabs .step-tab').forEach((b, i) => b.classList.toggle('active', i === idx));
+      $('hl-stage').textContent = item.stage;
+      $('hl-focus').textContent = item.focus;
+      $('hl-quote').textContent = item.quote;
+      $('hl-desc').textContent = item.desc;
+      $('hl-matrix').textContent = item.matrix;
+    }
+    document.querySelectorAll('#hub-layer-tabs .step-tab').forEach(btn => {
+      btn.addEventListener('click', () => selectLayer(parseInt(btn.dataset.layer, 10) || 0));
+    });
+    selectLayer(0);
+
+    const picks = {
+      minimal: {
+        title: '首选对标：01-B · Pi（搭配 01-A · DSH 对照插件边界）',
+        detail: 'Pi 的四包拆分（pi-ai / pi-agent-core / pi-tui / pi-coding-agent）与 4 原子工具设计是全网最干净的微内核范本；想进一步加严权限治理时再对照 DSH 的 ToolStep 准入。'
+      },
+      daemon: {
+        title: '首选对标：01-C · OpenCode',
+        detail: '直接参考 OpenCode 把 Agent 运行时做成独立本地 HTTP/SSE Server + SQLite 持久化的设计，以及 edit.ts 的 9 级容错替换链与分层缓存 System Prompt。'
+      },
+      ide: {
+        title: '首选对标：01-D · Cline',
+        detail: '重点研读 Cline 的双模型 Plan/Act 切换机制、写文件后自动采集 IDE Linter/Compiler 诊断的自愈闭环，以及基于 Shadow Git 的无感 Checkpoint 回滚。'
+      },
+      'native-sbx': {
+        title: '首选对标：01-E · Codex CLI',
+        detail: 'Codex CLI 展示了如何用纯 Rust（codex-core）调用 macOS Seatbelt 与 Linux Landlock 实现零容器开销的目录只读/可写边界与禁网沙箱。'
+      },
+      embed: {
+        title: '首选对标：01-F · Goose（oi-kit + ACP）',
+        detail: 'Goose 的 oi-kit 将状态机与存储/UI 解耦，且原生支持 goose acp 子进程协议与 70+ MCP 扩展，最适合作为自有桌面/服务端产品的内嵌 Agent 引擎。'
+      },
+      cloud: {
+        title: '首选对标：01-G · OpenHands',
+        detail: 'OpenHands 提供了成熟的 Docker/K8s 远程沙箱运行时、Action/Observation 审计流、Condenser 长轨迹压缩与浏览器+终端全栈自治能力。'
+      }
+    };
+    function updatePicker() {
+      const g = $('hp-goal').value;
+      const l = $('hp-lang').value;
+      const p = picks[g];
+      const langNote = l === 'rust'
+        ? '\n语言加权提示：你偏好 Rust，建议优先深挖 01-E Codex CLI（codex-core）与 01-F Goose（oi-kit）的强类型状态机与无 GC 进程管理。'
+        : l === 'ts'
+        ? '\n语言加权提示：你偏好 TypeScript，01-B Pi、01-C OpenCode、01-D Cline 与 01-A DSH 全部是工业级 TS 一手源码，可直接对照复用。'
+        : l === 'py'
+        ? '\n语言加权提示：你偏好 Python，建议重点研读 01-G OpenHands（及 software-agent-sdk），并结合本大专题全部 6 套 Python 从 0 到 1 nano-* 实战代码动手复刻。'
+        : '';
+      $('hp-out').textContent = `${p.title}\n• 核心借鉴点：${p.detail}${langNote}`;
+    }
+    ['hp-goal', 'hp-lang'].forEach(id => $(id).addEventListener('change', updatePicker));
+    updatePicker();
+  })();
+  </script>
+</body>
+</html>

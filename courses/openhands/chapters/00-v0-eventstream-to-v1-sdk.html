@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="深度复盘 OpenHands 从 V0 (AgentController + 中心异步 EventStream + Docker 强绑定) 演进到 V1 software-agent-sdk 的工程教训。">
+  <title>00 · 从 V0 EventStream 到 V1 software-agent-sdk：云端全栈 Agent 架构演进 · OpenHands · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/OpenHands/OpenHands" target="_blank" rel="noreferrer">OpenHands 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← OpenHands · 事件流总线与重容器沙箱 总览</a><div class="nav-group-label">架构代际演进与人机/机机界面设计</div><a class="selected" href="00-v0-eventstream-to-v1-sdk.html">00 · V0 到 V1 SDK 架构演进</a><a href="01-action-observation-loop.html">01 · s01 · Action/Observation 契约</a><a href="02-codeact-and-aci.html">02 · s02 · CodeAct 与 SWE-agent ACI</a><div class="nav-group-label">轨迹回放、重容器沙箱与百步压缩</div><a href="03-eventstore-replay-trajectory.html">03 · s03 · EventStore 与训练轨迹导出</a><a href="04-docker-runtime-and-security.html">04 · s04 · 容器远程沙箱与安全分析器</a><a href="05-condenser-pipeline.html">05 · s05 · Condenser 轨迹压缩流水线</a><div class="nav-group-label">专家委派与七大开源流派终极总表</div><a href="06-agent-delegation-and-scale.html">06 · s06 · 专家子智能体委派与集群</a><a href="07-nano-openhands-capstone.html">07 · 07 · 七大流派终极对照与合体</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 00 <span>01-G OpenHands · 架构代际演进与人机/机机界面设计 · 约 35 分钟 · 含代际重构复盘</span></div>
+      <h1>从 V0 EventStream 到 V1 software-agent-sdk：云端全栈 Agent 架构演进</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>OVERVIEW · WHY OPENHANDS REWROTE ITS CORE IN V1</span><span>OpenHands/OpenHands</span></div>
+        <div class="motto-quote">“An over-coupled pub/sub bus turns simple loops into spaghetti — keep local execution local, scale via remote workspaces.”</div>
+        <div class="motto-sub">这是全网最宝贵的一手架构演进教材！研读 <a href="https://github.com/OpenHands/OpenHands" target="_blank" rel="noreferrer">OpenHands</a> 官方重构议题（<a href="https://github.com/OpenHands/OpenHands/issues/10577" target="_blank" rel="noreferrer">Issue #10577 V1 Architecture</a> 与 <a href="https://www.emergentmind.com/topics/openhands-framework" target="_blank" rel="noreferrer">OpenHands 框架综述</a>）：看懂 9 万星团队为什么亲手重构了早期引以为傲的 V0 异步中心事件总线。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-top" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_openhands.py 源码 ↗</a></span>
+    <strong>全局鸟瞰 · 准备进入 s01</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node" href="01-action-observation-loop.html"><small>s01</small><b>s01 · Action/Observation 契约</b></a><a class="onion-node" href="02-codeact-and-aci.html"><small>s02</small><b>s02 · CodeAct 与 SWE-agent ACI</b></a><a class="onion-node" href="03-eventstore-replay-trajectory.html"><small>s03</small><b>s03 · EventStore 与训练轨迹导出</b></a><a class="onion-node" href="04-docker-runtime-and-security.html"><small>s04</small><b>s04 · 容器远程沙箱与安全分析器</b></a><a class="onion-node" href="05-condenser-pipeline.html"><small>s05</small><b>s05 · Condenser 轨迹压缩流水线</b></a><a class="onion-node" href="06-agent-delegation-and-scale.html"><small>s06</small><b>s06 · 专家子智能体委派与集群</b></a>
+  </div>
+</div>
+
+      
+      
+<p class="lead">很少有顶级开源项目敢公开剖析自己第一代架构的痛点并完成脱胎换骨的升级。阅读 <a href="https://github.com/OpenHands/OpenHands/issues/10577" target="_blank" rel="noreferrer">OpenHands V1 重构设计说明</a> 以及 <a href="https://zenn.dev/gorori/scraps/be3bdaa30bc391" target="_blank" rel="noreferrer">V0 vs V1 SDK 源码对比</a>，能让你少走整整两年的弯路！</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：操作系统进程、文件描述符、信号与内核隔离原语</summary>
+  <p>进程派生（fork/exec）、PTY 伪终端、POSIX 文件锁与内核强制访问控制（MAC）决定了智能体工具执行的真实物理边界。</p>
+  <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取：02 · 系统软件与分布式基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-top">在站内源码阅读器打开 <code>nano_openhands.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. V0 踩了什么坑？V1 <code>software-agent-sdk</code> 是怎么解开的？</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>OPENHANDS V0 → V1 ARCHITECTURAL EVOLUTION</span><span>告别过度异步事件面条代码 · 拥抱单向清晰边界</span></div>
+  <div class="arch-grid two">
+    <div class="arch-zone warn">
+      <div class="arch-zone-label"><span>V0 架构痛点（中心 Pub/Sub 强耦合）</span><small>所有组件双向订阅同一个可变 EventStream</small></div>
+      <div class="arch-box"><strong>1. 控制流跳跃极难调试</strong><span><code>AgentController</code> 发 Action 到总线 → <code>Runtime</code> 异步监听跑完再发 Observation 回总线 → 回调层层嵌套，极易出现竞态与状态死锁。</span></div>
+      <div class="arch-box"><strong>2. 本地跑个简单脚本也强绑 Docker</strong><span>开发调试门槛高，无法作为轻量 Python SDK 直接嵌入单机脚本。</span></div>
+    </div>
+    <div class="arch-zone highlight">
+      <div class="arch-zone-label"><span>V1 <code>software-agent-sdk</code> 解法</span><small>同步清晰主链 + 不可变配置 + Local/Remote 统一抽象</small></div>
+      <div class="arch-box"><strong>1. <code>Conversation</code> + <code>EventStore</code> 取代混乱总线</strong><span>工具调用回归直观的 <code>ToolCall → ToolResult</code> 闭合步进，仅通过单向 <code>register_event_callback</code> 向外推送只读观测事件。</span></div>
+      <div class="arch-box"><strong>2. <code>LocalConversation</code> 与 <code>RemoteConversation</code> 同构</strong><span>开发期零容器本机秒跑；生产期切换一行配置即刻把整個会话与工具跑进远程 Docker/K8s HTTP Action Server 容器内！</span></div>
+    </div>
+  </div>
+</div>
+
+<h2>2. 核心组件对照表（兼顾经典论文术语与 V1 最新实现）</h2>
+<table class="data-table">
+  <thead><tr><th>核心职责</th><th>V0 经典模块名（论文与存量博客常见）</th><th>V1 <code>software-agent-sdk</code> 模块名</th></tr></thead>
+  <tbody>
+    <tr><td><strong>事件与轨迹账本</strong></td><td><code>EventStream</code> + <code>FileStore</code></td><td>追加只读 <code>EventStore</code> + <code>ConversationState</code></td></tr>
+    <tr><td><strong>执行沙箱边界</strong></td><td><code>DockerRuntime</code>（内置 Action Execution Server）</td><td><code>Workspace</code>（统一封装本地进程或远程 Docker/K8s 容器服务）</td></tr>
+    <tr><td><strong>长窗口记忆瘦身</strong></td><td><code>Condenser</code>（<code>RecentEvents / LLMSummarizing</code>）</td><td>可组合 <code>Condenser</code> 压缩器（在构造 LLM 请求视图时无损折叠）</td></tr>
+    <tr><td><strong>高危动作拦截</strong></td><td><code>SecurityAnalyzer</code> + <code>CONFIRMATION</code> 态</td><td><code>SecurityAnalyzer</code> 风险评估 + 会话级确认策略门禁</td></tr>
+  </tbody>
+</table>
+
+<h2>3. 交互诊断台：体会“双向可变 Pub/Sub”与“单向追加 EventStore”的可维护性差距</h2>
+<div class="lab" id="oh-ch00-lab">
+  <div class="lab-head"><span>ARCHITECTURE EVOLUTION LAB · V0 VS V1</span><b>追踪一次“工具执行报错重试”在两代架构中的调用栈清晰度</b></div>
+  <div class="step-tabs" id="oh00-tabs">
+    <button type="button" class="step-tab active" data-v="v1">V1 SDK：显式会话循环 + 单向回调</button>
+    <button type="button" class="step-tab" data-v="v0">V0 早期：全组件双向监听 EventStream</button>
+  </div>
+  <pre id="oh00-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>Conversation</code> + <code>EventStore</code></td><td>取代 V0 双向耦合的中心可变总线，调用栈扁平直观且易测</td><td>多个异步订阅者相互触发连锁事件，出现超时取消时极易卡在半死不活状态</td></tr><tr><td><code>Local</code> vs <code>RemoteWorkspace</code></td><td>通过统一执行契约抹平本机进程与远程容器 HTTP Action Server 差异</td><td>写个 10 行小实验也必须先拉取几 GB 容器镜像等待半分钟</td></tr><tr><td>MCP 兼容 <code>ToolResult</code></td><td>V1 工具层原生对齐标准 Schema 与元数据格式</td><td>私有工具封装与外部标准 MCP 工具生态割裂</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 工程启示：不要在单会话顺序因果链里滥用分布式消息总线模式</b>
+  <p>OpenHands 团队从 V0 到 V1 的亲身重构告诉我们：跨服务解耦适合用异步流，但单智能体内部的每一步思考与观察是强顺序因果依赖的——保持主干同步清晰、观测单向旁路，系统复杂度立降一半。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-top">站内高亮阅读 <code>courses/openhands/labs/nano-openhands/nano_openhands.py</code>（定位至 <code>stage-top</code>）</a>，或在终端执行 <code>python3 courses/openhands/labs/nano-openhands/nano_openhands.py --stage all</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么说“用追加式 EventStore 做持久化审计与单向 UI 通知”很好，但“拿异步 Pub/Sub 事件总线来代替同一个会话内部的函数返回值控制流”往往是反模式？</p><details><summary>展开参考答案</summary><p>单个 Agent 会话内部的 <code>Model → Tool → Model</code> 本质上是严格顺序因果依赖的！强行拆成多订阅者异步事件回跳，不仅打断了调用栈追踪（Stack Trace），还会引入消息乱序、重复消费与取消竞态。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="../index.html">← 返回课程总览</a><a class="next" href="01-action-observation-loop.html">下一章：01 · s01 · Action/Observation 契约 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const m = {
+    v1: `[V1 Conversation.run() 同步因果链]
+  1) action = agent.step(condensed_view)
+  2) risk = security_analyzer.assess(action)  // 顺序确定性门禁
+  3) obs = workspace.execute(action)          // 本地或远程容器统一接口返回 MCP 格式 ToolResult
+  4) event_store.append(action, obs) -> 触发只读 UI WebSocket 广播 ✅（堆栈一目了然！）`,
+    v0: `[V0 双向异步 EventStream]
+  Controller.on_event() -> stream.add_event(Action) -> 异步队列 -> Runtime.on_event() -> stream.add_event(Observation) -> Security.on_event() ...
+  ⚠️ 多个监听器同时响应同一条事件，一旦超时取消极易发生状态不一致。`
+  };
+  document.querySelectorAll('#oh00-tabs .step-tab').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('#oh00-tabs .step-tab').forEach(x => x.classList.toggle('active', x === b));
+      document.getElementById('oh00-out').textContent = m[b.dataset.v];
+    });
+  });
+  document.getElementById('oh00-out').textContent = m.v1;
+})();
+</script>
+</body>
+</html>

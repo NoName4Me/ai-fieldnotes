@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="解剖 Goose 以 MCP 为唯一扩展契约的架构设计、双下划线命名空间防冲突路由与大响应资源引用机制。">
+  <title>02 · s02 · 原生 MCP 工具网格：动态 Schema 发现、命名空间与 70+ 扩展挂载 · Goose · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/aaif-goose/goose" target="_blank" rel="noreferrer">Goose 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Goose · oi-kit 状态机与 MCP 原生底座 总览</a><div class="nav-group-label">可嵌入状态机与全 MCP 架构</div><a href="00-aaif-and-oikit-architecture.html">00 · Goose 与 oi-kit 双层全景</a><a href="01-oikit-state-machine.html">01 · s01 · oi-kit 可组合状态机</a><a class="selected" href="02-mcp-native-tool-router.html">02 · s02 · 原生 MCP 扩展工具网格</a><div class="nav-group-label">外部化持久、可挂起审批与压缩</div><a href="03-host-supplied-storage.html">03 · s03 · 存储控制反转（BYO Storage）</a><a href="04-composable-approval-ops.html">04 · s04 · 可挂起 Approval 权限算子</a><a href="05-watermark-compaction.html">05 · s05 · 水位线上下文压缩算子</a><div class="nav-group-label">声明式配方包与全栈复刻</div><a href="06-declarative-recipes-and-acp.html">06 · s06 · 参数化 Recipes 与 ACP</a><a href="07-nano-goose-capstone.html">07 · 07 · nano-goose 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 02 <span>01-F Goose · 可嵌入状态机与全 MCP 架构 · 约 35 分钟 · 含命名空间路由实验</span></div>
+      <h1>s02 · 原生 MCP 工具网格：动态 Schema 发现、命名空间与 70+ 扩展挂载</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s02 · EVERYTHING IS AN MCP EXTENSION</span><span>aaif-goose/goose</span></div>
+        <div class="motto-quote">“Don&#x27;t invent a proprietary plugin format — make even built-in tools speak standard MCP.”</div>
+        <div class="motto-sub">第二层剥洋葱：别的框架把 MCP 当“外等公民补丁”，而 <a href="https://github.com/aaif-goose/goose" target="_blank" rel="noreferrer">Goose</a> 连自家的核心文件读写与 Shell 工具（<code>developer</code> 扩展）都是按标准 MCP 接口暴露的！</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-s02" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_goose.py 源码 ↗</a></span>
+    <strong>当前点亮：s02 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-oikit-state-machine.html"><small>s01</small><b>s01 · oi-kit 可组合状态机</b></a><a class="onion-node is-current" href="02-mcp-native-tool-router.html"><small>s02</small><b>s02 · 原生 MCP 扩展工具网格</b></a><a class="onion-node" href="03-host-supplied-storage.html"><small>s03</small><b>s03 · 存储控制反转（BYO Storage）</b></a><a class="onion-node" href="04-composable-approval-ops.html"><small>s04</small><b>s04 · 可挂起 Approval 权限算子</b></a><a class="onion-node" href="05-watermark-compaction.html"><small>s05</small><b>s05 · 水位线上下文压缩算子</b></a><a class="onion-node" href="06-declarative-recipes-and-acp.html"><small>s06</small><b>s06 · 参数化 Recipes 与 ACP</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>内置工具一套私有接口、外部插件另一套接口，多个扩展出现同名工具 <code>search</code> 时直接互相覆盖冲突。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>构建统一命名空间前缀的 <code>McpExtensionRouter</code>（<code>extension__tool_name</code>），统一处理动态工具发现、Schema 校验与错误封装。</p>
+  </div>
+</div>
+
+      
+<p class="lead">在 <a href="https://github.com/aaif-goose/goose" target="_blank" rel="noreferrer">Goose</a> 的世界里，无论是读写本地代码（<code>developer</code>）、操控浏览器、查询 GitHub PR、读 Figma 设计稿还是查 Postgres，全都是对等的 <strong>MCP Extension</strong>（参见 <a href="https://www.morphllm.com/comparisons/opencode-vs-goose" target="_blank" rel="noreferrer">Goose 70+ MCP 生态对比</a>）。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：操作系统进程、文件描述符、信号与内核隔离原语</summary>
+  <p>进程派生（fork/exec）、PTY 伪终端、POSIX 文件锁与内核强制访问控制（MAC）决定了智能体工具执行的真实物理边界。</p>
+  <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取：02 · 系统软件与分布式基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-s02">在站内源码阅读器打开 <code>nano_goose.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 命名空间防冲突路由（<code>server__tool</code>）与传输抽象</h2>
+<ul>
+  <li><strong>自动命名空间隔离</strong>：同时挂载 GitHub MCP 和 Jira MCP 时，两者往往都有一个叫 <code>search_issues</code> 的工具。Goose 自动将其编排为 <code>github__search_issues</code> 与 <code>jira__search_issues</code>，模型调用到达路由器后再拆解前缀精准派发到对应 MCP 连接。</li>
+  <li><strong>进程内 Built-in 与跨进程 Stdio / Streamable HTTP 无缝同构</strong>：高频核心扩展可编译在进程内零序列化调用，第三方生态扩展走标准子进程或远端 HTTP，对状态机而言完全透明。</li>
+</ul>
+
+<h2>2. 对应 <code>nano-goose</code> (s02) MCP 命名空间路由器实现</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/goose/labs/nano-goose/nano_goose.py · Stage s02 多扩展命名空间 MCP 路由表</span><button type="button" data-copy>复制</button></div>
+  <pre><code>class McpExtensionRouter:
+    def __init__(self):
+        self.servers: dict[str, dict[str, dict]] = {}
+
+    def mount_server(self, server_name: str, tools: dict[str, dict]):
+        self.servers[server_name] = tools
+
+    def list_namespaced_schemas(self) -> list[dict]:
+        out = []
+        for srv, tools in sorted(self.servers.items()):
+            for tname, meta in sorted(tools.items()):
+                out.append({"name": f"{srv}__{tname}", "description": meta["description"]})
+        return out
+
+    def call_tool(self, full_name: str, args: dict) -> str:
+        if "__" not in full_name:
+            raise ValueError(f"Invalid namespaced MCP tool name: {full_name}")
+        srv, tname = full_name.split("__", 1)
+        return self.servers[srv][tname]["handler"](args)</code></pre>
+</div>
+
+<h2>3. 交互路由台：同时挂载 3 个存在同名工具的 MCP Server</h2>
+<div class="lab" id="gs-ch02-lab">
+  <div class="lab-head"><span>INTERACTIVE MCP ROUTER</span><b>观察命名空间编排如何消除多扩展冲突并精准路由调用</b></div>
+  <div class="lab-grid-inputs">
+    <label>选择模型发起的工具调用
+      <select id="gs02-call">
+        <option value="dev">developer__text_editor({"path": "src/main.rs", "cmd": "view"})</option>
+        <option value="gh">github__search({"query": "label:bug state:open"})</option>
+        <option value="docs">internal_wiki__search({"query": "release checklist"})</option>
+      </select>
+    </label>
+  </div>
+  <pre id="gs02-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>UNIFIED MCP EXTENSION MESH &amp; NAMESPACING</span><span>内置与第三方同构 · 双下划线命名空间彻底根除同名工具覆盖</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Builtin &amp; External MCPs</strong><span>连核心文件编辑与 Shell（<code>developer</code>）也严格实现标准 MCP 接口</span></div><div class="arch-box"><strong>Namespace Prefixing</strong><span>自动组装 <code>{server}__{tool}</code> 唯一全称暴露给大模型</span></div><div class="arch-box"><strong>Deterministic Dispatch</strong><span>调用到达时按前缀精准路由至对应进程内模块、Stdio 子进程或远端 HTTP</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>McpMeshRouter.mount()</code></td><td>按扩展名隔离工具字典，杜绝多个数据源扩展同名 <code>search / query</code> 互踩</td><td>后加载的 Jira 插件静默覆盖掉先加载的 GitHub 插件同名 <code>get_issue</code> 工具</td></tr><tr><td>MCP <code>readOnlyHint</code> 元数据</td><td>随工具 Schema 一并向上暴露风险特征，直接赋能下游智能分级审批</td><td>权限层看不懂每个扩展工具的读写属性，只能一刀切全部弹窗或全部放行</td></tr><tr><td>统一错误边界封装</td><td>单个外部 MCP 子进程超时崩溃时捕获转化为错误结果，不拖垮主状态机</td><td>某个第三方社区 MCP 插件异常退出直接导致整个宿主应用闪退</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：一次性挂载 15 个巨型 MCP Server 把百余个工具全塞给模型</b>
+  <p>哪怕路由层解决了命名冲突，同时向模型暴露超过 60–80 个工具也会显著拉低工具选择准确率并吃光窗口！在 Goose 中应当结合具体任务或通过 <code>Recipes</code> 只挂载当前工作流真正需要的那 2–4 个扩展。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-s02">站内高亮阅读 <code>courses/goose/labs/nano-goose/nano_goose.py</code>（定位至 <code>stage-s02</code>）</a>，或在终端执行 <code>python3 courses/goose/labs/nano-goose/nano_goose.py --stage s02</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：把内置核心工具也统一实现为内部 MCP Server，除了架构整洁之外还有什么生态复用红利？</p><details><summary>展开参考答案</summary><p>所有权限分级、调用日志追踪、Schema 转换、输出截断与模拟测试桩只需针对 MCP 这一种接口写一遍，就能自动惠及内置工具与外部 70+ 社区扩展。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="01-oikit-state-machine.html">← 01 · s01 · oi-kit 可组合状态机</a><a class="next" href="03-host-supplied-storage.html">下一章：03 · s03 · 存储控制反转（BYO Storage） →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const map = {
+    dev: `[Router 解析前缀] server="developer" (In-Process Builtin MCP) · tool="text_editor"
+→ 零跨进程开销直接读取工作区 src/main.rs ✅`,
+    gh: `[Router 解析前缀] server="github" (Remote Streamable HTTP MCP) · tool="search"
+→ 与 internal_wiki 的同名 search 工具完全隔离，精准路由至 GitHub API ✅`,
+    docs: `[Router 解析前缀] server="internal_wiki" (Local Stdio Subprocess MCP) · tool="search"
+→ 通过 JSON-RPC stdio 拉取内部发布检查单 ✅`
+  };
+  const sel = document.getElementById('gs02-call');
+  const out = document.getElementById('gs02-out');
+  sel.addEventListener('change', () => { out.textContent = map[sel.value]; });
+  out.textContent = map.dev;
+})();
+</script>
+</body>
+</html>

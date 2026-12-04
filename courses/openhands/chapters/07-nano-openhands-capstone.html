@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="跑通 nano-openhands 完整测试闭环，全景横评 DSH、Pi、OpenCode、Cline、Codex CLI、Goose 与 OpenHands 七大开源架构。">
+  <title>07 · 从 0 到 1 复刻 nano-openhands：六层合体实战与七大流派终极对照 · OpenHands · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/OpenHands/OpenHands" target="_blank" rel="noreferrer">OpenHands 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← OpenHands · 事件流总线与重容器沙箱 总览</a><div class="nav-group-label">架构代际演进与人机/机机界面设计</div><a href="00-v0-eventstream-to-v1-sdk.html">00 · V0 到 V1 SDK 架构演进</a><a href="01-action-observation-loop.html">01 · s01 · Action/Observation 契约</a><a href="02-codeact-and-aci.html">02 · s02 · CodeAct 与 SWE-agent ACI</a><div class="nav-group-label">轨迹回放、重容器沙箱与百步压缩</div><a href="03-eventstore-replay-trajectory.html">03 · s03 · EventStore 与训练轨迹导出</a><a href="04-docker-runtime-and-security.html">04 · s04 · 容器远程沙箱与安全分析器</a><a href="05-condenser-pipeline.html">05 · s05 · Condenser 轨迹压缩流水线</a><div class="nav-group-label">专家委派与七大开源流派终极总表</div><a href="06-agent-delegation-and-scale.html">06 · s06 · 专家子智能体委派与集群</a><a class="selected" href="07-nano-openhands-capstone.html">07 · 07 · 七大流派终极对照与合体</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 07 <span>01-G OpenHands · 专家委派与七大开源流派终极总表 · 约 50 分钟 · 大专题毕业总复盘</span></div>
+      <h1>从 0 到 1 复刻 nano-openhands：六层合体实战与七大流派终极对照</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>GRAND CAPSTONE · NANO-OPENHANDS &amp; 7-HARNESS SYNTHESIS</span><span>OpenHands/OpenHands</span></div>
+        <div class="motto-quote">“Now you see through the hype: different products are just different trade-offs across the same six onion layers.”</div>
+        <div class="motto-sub">这不仅是 <code>OpenHands</code> 子课的收官，更是整个 <strong>Agent Harness 七大开源代表作大专题</strong> 的毕业礼！跑通 <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/README.md"><code>nano-openhands</code></a>，并收好这张凝聚 71 章精华的终极架构决策总表。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-top" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_openhands.py 源码 ↗</a></span>
+    <strong>s01 → s06 全层已点亮合体</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-action-observation-loop.html"><small>s01</small><b>s01 · Action/Observation 契约</b></a><a class="onion-node is-past" href="02-codeact-and-aci.html"><small>s02</small><b>s02 · CodeAct 与 SWE-agent ACI</b></a><a class="onion-node is-past" href="03-eventstore-replay-trajectory.html"><small>s03</small><b>s03 · EventStore 与训练轨迹导出</b></a><a class="onion-node is-past" href="04-docker-runtime-and-security.html"><small>s04</small><b>s04 · 容器远程沙箱与安全分析器</b></a><a class="onion-node is-past" href="05-condenser-pipeline.html"><small>s05</small><b>s05 · Condenser 轨迹压缩流水线</b></a><a class="onion-node is-past" href="06-agent-delegation-and-scale.html"><small>s06</small><b>s06 · 专家子智能体委派与集群</b></a>
+  </div>
+</div>
+
+      
+      
+<p class="lead">站在第 7 门独立子课程的终点往回看，你会发现市面上再眼花缭乱的 AI Agent 产品也不再神秘——无论是 20 万星的终端霸主、大厂的 Rust 安全客户端，还是云端全自动软件工程师，它们的骨骼全都由我们亲手写过的 <strong><code>s01 → s06</code> 六层正交工程机制</strong>拼装而成。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：算力带宽比（Roofline）与异构模型分级调度账本</summary>
+  <p>长上下文 Agent 90% 以上的成本花在历史输入扫描（Prefill 与 KV 访存），合理组合旗舰慢思考模型与高吞吐编码模型能带来数量级的成本收益。</p>
+  <a href="../../../foundations/hardware-computing.html" target="_blank" rel="noreferrer">向下钻取：01 · 计算机硬件与体系结构 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-top">在站内源码阅读器打开 <code>nano_openhands.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 本地运行 <code>nano-openhands</code> 自动化测试与端到端演示</h2>
+<div class="code-card">
+  <div class="code-head"><span>终端运行命令（验证 CodeAct + ACI 语法拒写门禁 + EventStore + SecurityAnalyzer + 摊销 Condenser）</span><button type="button" data-copy>复制</button></div>
+  <pre><code>python3 -m unittest discover -s courses/openhands/labs/nano-openhands -v
+python3 courses/openhands/labs/nano-openhands/nano_openhands.py</code></pre>
+</div>
+
+<h2>2. 七大开源 Agent Harness 终极全景对照表（收藏速查）</h2>
+<div class="event-table-wrap">
+<table class="data-table">
+  <thead><tr><th>开源代表作</th><th>核心流派定位</th><th>语言栈</th><th>标志性看家绝活（最值得你抄走的设计）</th><th>配套微缩实战</th></tr></thead>
+  <tbody>
+    <tr><td><strong><a href="../../dsh/index.html">01-A · DSH</a></strong></td><td>插件化运行时底座</td><td>TypeScript</td><td>Cordis DI 插件生命周期（<code>Effect</code> 自动回收）+ 严格事件溯源准入</td><td><code>labs/mini-harness</code></td></tr>
+    <tr><td><strong><a href="../../pi/index.html">01-B · Pi</a></strong></td><td>极简微内核自进化</td><td>TypeScript</td><td>小于 1k Prompt + 4 原子工具 + 单向 DAG 会话树 + <code>/reload</code> 热更新自己</td><td><code>labs/nano-pi</code></td></tr>
+    <tr><td><strong><a href="../../opencode/index.html">01-C · OpenCode</a></strong></td><td>C/S 守护进程终端</td><td>TS + Bun</td><td>HTTP/SSE 多端同连 + <strong>9 级容错 Edit</strong> + <code>system[0/1]</code> 缓存隔离 + ACP</td><td><code>labs/nano-opencode</code></td></tr>
+    <tr><td><strong><a href="../../cline/index.html">01-D · Cline</a></strong></td><td>IDE 自愈与时光机</td><td>TypeScript</td><td>双模型 <code>Plan/Act</code> + <strong>写后增量 Linter 自愈环</strong> + Shadow Git 快照回滚</td><td><code>labs/nano-cline</code></td></tr>
+    <tr><td><strong><a href="../../codex/index.html">01-E · Codex CLI</a></strong></td><td>系统级原生沙箱</td><td>Rust (97%)</td><td>无行号事务型 <code>apply_patch</code> + <strong>Seatbelt/Landlock 无容器沙箱</strong>（锁 <code>.git</code>）</td><td><code>labs/nano-codex</code></td></tr>
+    <tr><td><strong><a href="../../goose/index.html">01-F · Goose</a></strong></td><td>可嵌入状态机 + MCP</td><td>Rust</td><td><code>oi-kit</code> 宿主供存储步进状态机（支持 WASM）+ 全 MCP 路由 + <strong>Recipes</strong></td><td><code>labs/nano-goose</code></td></tr>
+    <tr><td><strong><a href="../index.html">01-G · OpenHands</a></strong></td><td>云端重容器全自治</td><td>Python</td><td><strong>CodeAct + ACI 语法拒写门禁</strong> + 控制面/容器隔离 + 摊销三明治 Condenser</td><td><code>labs/nano-openhands</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2>3. 毕业综合演练：为你的下一个真实项目开具架构处方签</h2>
+<div class="lab" id="oh-ch07-lab">
+  <div class="lab-head"><span>GRAND CAPSTONE ARCHITECT WORKBENCH</span><b>选择你要交付的产品形态，自动生成跨流派最佳机制组合清单</b></div>
+  <div class="lab-grid-inputs">
+    <label>你要构建的目标系统类型
+      <select id="oh07-target">
+        <option value="cli">目标 1：团队内部高信噪比研发命令行工具（跑在工程师各自 Mac/Linux 上）</option>
+        <option value="ide">目标 2：嵌入公司自研 Web IDE / 桌面客户端的智能结对助手</option>
+        <option value="bot">目标 3：收到线上告警或 GitHub Issue 自动拉分支提 PR 的无人值守后台机器人</option>
+      </select>
+    </label>
+  </div>
+  <pre id="oh07-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>ALL SEVEN HARNESS ARCHETYPES MASTER MATRIX</span><span>一套 30 行内层循环 · 六道正交工程外壳 · 七大开源流派融会贯通</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Local Lightweight &amp; Daemon</strong><span>Pi（极简微内核自扩展）· OpenCode（C/S 守护与九级容错）· DSH（Cordis 插件树）</span></div><div class="arch-box"><strong>IDE &amp; OS Kernel Native</strong><span>Cline（双模型 + Linter 自愈 + 时光机）· Codex CLI（无行号补丁 + 内核沙箱）</span></div><div class="arch-box"><strong>Embeddable &amp; Cloud Autonomous</strong><span>Goose（<code>oi-kit</code> 步进机 + 全 MCP 配方）· OpenHands（ACI 拒写门禁 + 双平面容器）</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>nano_openhands.py</code> (s01–s02)</td><td><code>ActionEvent/ObservationEvent</code> + <code>aci_edit_with_ast_gate</code> + <code>StatefulPythonKernel</code></td><td>验证多语句持久内核跨步共享变量，以及语法错误修改被当场拒写零落盘</td></tr><tr><td><code>nano_openhands.py</code> (s03–s04)</td><td><code>EventStore</code> + <code>CredentialFreeSandbox</code> + <code>SecurityAnalyzer</code></td><td>验证宿主机控制面密钥零泄漏进沙箱环境变量，以及高风险命令自动刹停</td></tr><tr><td><code>nano_openhands.py</code> (s05–s06)</td><td><code>AmortizedCondenser</code> + <code>register_specialist</code></td><td>验证头部初心锁死、中段批量折叠与共享工作区专家委派</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 终极复盘：如何不陷入“追新框架焦虑”？</b>
+  <p>今后无论社区再冒出什么新星 Agent 项目，你只需拿这把六层手术刀（<code>s01 循环协议 → s02 工具 ACI → s03 状态持久与分叉 → s04 权限与沙箱物理边界 → s05 缓存与压缩投影 → s06 扩展与多体协同</code>）剖开一看，十分钟内就能精准判断它的成色与取舍。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-top">站内高亮阅读 <code>courses/openhands/labs/nano-openhands/nano_openhands.py</code>（定位至 <code>stage-top</code>）</a>，或在终端执行 <code>python3 courses/openhands/labs/nano-openhands/nano_openhands.py --stage all</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>大专题终极思考题：走完这 7 门源码课并亲手跑通 6 套 <code>s01→s06</code> 微缩实现后，如果用一句话向同事解释“什么是好的 Agent Harness 工程”，你会怎么总结？</p><details><summary>展开参考答案</summary><p><strong>“保持最内层推理循环极度简单，把模型的模糊性与不可靠性消化在精良的工具人体工学（ACI / 容错补丁 / 语法门禁）里，把记忆腐化控制在缓存友好的压缩视图里，并把安全边界钉死在操作系统或隔离沙箱的确定性代码里。”</strong></p></details></div>
+
+
+      <div class="lesson-footer"><a href="06-agent-delegation-and-scale.html">← 06 · s06 · 专家子智能体委派与集群</a><a class="next" href="../../harness/index.html">返回 Agent Harness 大专题总览 ↑</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const rx = {
+    cli: `[处方签：内部研发 CLI]
+• 骨架：借鉴 Pi 的极简系统提示词 + DAG 分叉会话树；
+• 编辑层：融合 Codex 的无行号 apply_patch 与 OpenCode 的缩进容错匹配；
+• 安全层：直接采用 Codex 的 Seatbelt/Landlock 本地 Writable Roots（锁死 .git 只读 + 默认禁外网）。`,
+    ide: `[处方签：自研 IDE / 桌面结对助手]
+• 通信协议：采用 OpenCode / Goose 共同支持的 ACP (JSON-RPC) + C/S 会话守护；
+• 反馈闭环：接入 Cline 的异构双模型 Plan/Act + 写后增量 LSP 诊断回传 + Shadow Git 一键回滚。`,
+    bot: `[处方签：无人值守云端 Issue -> PR 机器人]
+• 隔离底座：采用 OpenHands 的“控制面存密钥 + 预热 K8s/Docker 沙箱跑代码”双平面架构；
+• 长程稳定：启用 ACI 语法拒写门禁 + 批量摊销三明治 Condenser + Codex 风格的 --output-schema 验收门禁。`
+  };
+  const sel = document.getElementById('oh07-target');
+  const out = document.getElementById('oh07-out');
+  sel.addEventListener('change', () => { out.textContent = rx[sel.value]; });
+  out.textContent = rx.cli;
+})();
+</script>
+</body>
+</html>

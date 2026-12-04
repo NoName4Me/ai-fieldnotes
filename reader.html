@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f8f7f4">
-  <title>文档阅读器 · AI Fieldnotes</title>
+  <title>文档与源码阅读器 · AI Fieldnotes</title>
   <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/lesson.css">
   <link rel="stylesheet" href="assets/vendor/highlight-dark.min.css">
 </head>
 <body>
@@ -16,7 +17,7 @@
     </a>
     <nav>
       <a href="./index.html">工作台</a>
-      <a href="courses/dsh/index.html">DSH</a>
+      <a href="courses/harness/index.html">Agent Harness</a>
       <a href="courses/knowledge-base/index.html">知识系统</a>
       <a href="foundations/index.html" class="hide-mobile">基础知识</a>
     </nav>
@@ -27,14 +28,14 @@
   <main class="reader-layout">
     <article class="reader-article" id="reader-content">
       <div class="study-bar">
-        <div class="study-breadcrumb">
+        <div class="study-breadcrumb" id="reader-crumb">
           <a href="./index.html">工作台</a>
           <span>/</span>
           <span id="reader-path">文档阅读</span>
         </div>
-        <a class="text-link" id="reader-raw" href="#" data-raw-md="true" target="_blank" rel="noreferrer">查看源文件 ↗</a>
+        <a class="text-link" id="reader-raw" href="#" data-raw-md="true" target="_blank" rel="noreferrer">查看原始文件 ↗</a>
       </div>
-      <div id="reader-body">正在加载文档…</div>
+      <div id="reader-body">正在加载内容…</div>
     </article>
     <aside class="lesson-toc" id="reader-toc" aria-label="本页大纲"></aside>
   </main>
@@ -52,56 +53,36 @@
       const params = new URLSearchParams(window.location.search);
       const doc = (params.get('doc') || '').replace(/^\/+/, '');
       const bodyEl = document.getElementById('reader-body');
-      const pathEl = document.getElementById('reader-path');
+      const crumbEl = document.getElementById('reader-crumb');
       const rawEl = document.getElementById('reader-raw');
       const tocEl = document.getElementById('reader-toc');
 
-      if (!doc || doc.includes('..') || !doc.endsWith('.md')) {
-        bodyEl.innerHTML = '<h1>未指定文档</h1><p>请从工作台或专题页面选择一个 Markdown 研究笔记打开，或按 <kbd>⌘K</kbd> 搜索文档。</p>';
+      const ALLOWED_EXT = /\.(md|py|ts|js|sh|yaml|yml|json)$/i;
+      if (!doc || doc.includes('..') || !ALLOWED_EXT.test(doc)) {
+        bodyEl.innerHTML = '<h1>未指定有效文档或源码文件</h1><p>请从工作台、专题页面或章节代码卡打开 Markdown 讲义或配套实战源码，或按 <kbd>⌘K</kbd> 全局搜索。</p>';
         rawEl.style.display = 'none';
         return;
       }
 
-      pathEl.textContent = doc;
       rawEl.href = doc;
 
       function escapeHtml(s) {
         return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       }
 
-      function renderInline(text, baseDir) {
-        let out = escapeHtml(text);
-        // Inline code first (protect content inside backticks)
-        const codes = [];
-        out = out.replace(/`([^`]+)`/g, (_, c) => {
-          codes.push(`<code>${c}</code>`);
-          return `\x00CODE${codes.length - 1}\x00`;
-        });
-        // Links [label](href)
-        out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) => {
-          if (/^https?:\/\//.test(href)) {
-            return `<a href="${href}" target="_blank" rel="noreferrer">${label} ↗</a>`;
-          }
-          if (href.endsWith('.md')) {
-            const resolved = resolvePath(baseDir, href);
-            return `<a href="reader.html?doc=${encodeURIComponent(resolved)}">${label}</a>`;
-          }
-          const resolved = resolvePath(baseDir, href);
-          return `<a href="${resolved}">${label}</a>`;
-        });
-        // Auto-link bare https:// URLs outside existing <a> or <code> placeholders
-        const anchors = [];
-        out = out.replace(/<a\b[^>]*>[\s\S]*?<\/a>/g, m => {
-          anchors.push(m);
-          return `\x00LINK${anchors.length - 1}\x00`;
-        });
-        out = out.replace(/(https?:\/\/[^\s<)"']+)/g, '<a href="$1" target="_blank" rel="noreferrer">$1 ↗</a>');
-        out = out.replace(/\x00LINK(\d+)\x00/g, (_, i) => anchors[+i]);
-        // Bold & italic
-        out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-        out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-        out = out.replace(/\x00CODE(\d+)\x00/g, (_, i) => codes[+i]);
-        return out;
+      // Enhance breadcrumb with parent course link when inside courses/<id>/...
+      const parts = doc.split('/');
+      if (parts[0] === 'courses' && parts[1]) {
+        const courseId = parts[1];
+        const hubCrumb = ['dsh', 'pi', 'opencode', 'cline', 'codex', 'goose', 'openhands', 'harness'].includes(courseId)
+          ? `<a href="courses/harness/index.html">Agent Harness 体系</a><span>/</span>`
+          : '';
+        const courseLink = courseId !== 'harness'
+          ? `<a href="courses/${escapeHtml(courseId)}/index.html">${escapeHtml(courseId.toUpperCase())} 课程</a><span>/</span>`
+          : '';
+        crumbEl.innerHTML = `<a href="./index.html">工作台</a><span>/</span>${hubCrumb}${courseLink}<span>${escapeHtml(parts.slice(2).join('/') || doc)}</span>`;
+      } else {
+        document.getElementById('reader-path').textContent = doc;
       }
 
       function resolvePath(baseDir, rel) {
@@ -115,6 +96,38 @@
         return stack.join('/') + (hash ? '#' + hash : '');
       }
 
+      function renderInline(text, baseDir) {
+        let out = escapeHtml(text);
+        const codes = [];
+        out = out.replace(/`([^`]+)`/g, (_, c) => {
+          codes.push(`<code>${c}</code>`);
+          return `\x00CODE${codes.length - 1}\x00`;
+        });
+        out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) => {
+          if (/^https?:\/\//.test(href)) {
+            return `<a href="${href}" target="_blank" rel="noreferrer">${label} ↗</a>`;
+          }
+          if (ALLOWED_EXT.test(href.split('#')[0])) {
+            const [cleanHref, hashPart] = href.split('#');
+            const resolved = resolvePath(baseDir, cleanHref);
+            return `<a href="reader.html?doc=${encodeURIComponent(resolved)}${hashPart ? '#' + hashPart : ''}">${label}</a>`;
+          }
+          const resolved = resolvePath(baseDir, href);
+          return `<a href="${resolved}">${label}</a>`;
+        });
+        const anchors = [];
+        out = out.replace(/<a\b[^>]*>[\s\S]*?<\/a>/g, m => {
+          anchors.push(m);
+          return `\x00LINK${anchors.length - 1}\x00`;
+        });
+        out = out.replace(/(https?:\/\/[^\s<)"']+)/g, '<a href="$1" target="_blank" rel="noreferrer">$1 ↗</a>');
+        out = out.replace(/\x00LINK(\d+)\x00/g, (_, i) => anchors[+i]);
+        out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+        out = out.replace(/\x00CODE(\d+)\x00/g, (_, i) => codes[+i]);
+        return out;
+      }
+
       function parseMarkdown(md, baseDir) {
         const lines = md.replace(/\r\n/g, '\n').split('\n');
         const html = [];
@@ -123,11 +136,8 @@
 
         while (i < lines.length) {
           const line = lines[i];
-
-          // Blank line
           if (!line.trim()) { i++; continue; }
 
-          // Fenced code block
           const fence = line.match(/^```(\S*)/);
           if (fence) {
             const lang = fence[1] || 'text';
@@ -142,7 +152,6 @@
             continue;
           }
 
-          // Headings
           const hm = line.match(/^(#{1,4})\s+(.+)$/);
           if (hm) {
             const level = hm[1].length;
@@ -152,14 +161,12 @@
             continue;
           }
 
-          // Horizontal rule
           if (/^---+$/.test(line.trim())) {
             html.push('<hr>');
             i++;
             continue;
           }
 
-          // Blockquote
           if (line.startsWith('>')) {
             const qLines = [];
             while (i < lines.length && lines[i].startsWith('>')) {
@@ -170,7 +177,6 @@
             continue;
           }
 
-          // Table
           if (line.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])) {
             const parseRow = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
             const headers = parseRow(line);
@@ -189,7 +195,6 @@
             continue;
           }
 
-          // Nested unordered or ordered lists
           if (/^\s*(?:[-*]|\d+\.)\s+/.test(line)) {
             const listLines = [];
             while (i < lines.length && /^\s*(?:[-*]|\d+\.)\s+/.test(lines[i])) {
@@ -224,7 +229,6 @@
             continue;
           }
 
-          // Paragraph
           const pLines = [];
           while (
             i < lines.length &&
@@ -240,29 +244,88 @@
         return html.join('\n');
       }
 
+      function renderSourceCode(src, filePath) {
+        const ext = filePath.split('.').pop().toLowerCase();
+        const langMap = { py: 'python', ts: 'typescript', js: 'javascript', sh: 'bash', yaml: 'yaml', yml: 'yaml', json: 'json' };
+        const lang = langMap[ext] || 'plaintext';
+        const lines = src.replace(/\r\n/g, '\n').split('\n');
+
+        // Segment source by `# === Stage ... ===` or `// === Stage ... ===` so each progressive stage has a scroll anchor!
+        const sections = [];
+        let curTitle = '文件头部与导入说明';
+        let curId = 'stage-top';
+        let buf = [];
+        for (const ln of lines) {
+          const m = ln.match(/^\s*(?:#|\/\/)\s*===\s*(.+?)\s*===/);
+          if (m) {
+            if (buf.length) sections.push({ id: curId, title: curTitle, code: buf.join('\n') });
+            curTitle = m[1].trim();
+            const stageMatch = curTitle.match(/s0[1-6]/i);
+            curId = stageMatch ? `stage-${stageMatch[0].toLowerCase()}` : `sec-${sections.length + 1}`;
+            buf = [ln];
+          } else {
+            buf.push(ln);
+          }
+        }
+        if (buf.length) sections.push({ id: curId, title: curTitle, code: buf.join('\n') });
+
+        const fileName = filePath.split('/').pop();
+        let out = `<h1>${escapeHtml(fileName)}</h1><p class="muted-note">配套可运行实战源码视图 · 共 ${lines.length} 行 · 支持按右侧阶段大纲快速定位 <code>s01 → s06</code> 实现层。</p>`;
+        sections.forEach(sec => {
+          out += `
+            <h2 id="${escapeHtml(sec.id)}" style="font-size:17px;margin-top:28px;">${escapeHtml(sec.title)}</h2>
+            <div class="code-card">
+              <div class="code-head"><span>${escapeHtml(filePath)} · ${escapeHtml(sec.id)}</span><button type="button" class="reader-copy-btn">复制本段</button></div>
+              <pre><code class="language-${lang}">${escapeHtml(sec.code)}</code></pre>
+            </div>
+          `;
+        });
+        return { html: out, sections };
+      }
+
       fetch(doc)
         .then(r => {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.text();
         })
-        .then(md => {
-          const baseDir = doc.split('/').slice(0, -1).join('/');
-          bodyEl.innerHTML = parseMarkdown(md, baseDir);
-          const h1 = bodyEl.querySelector('h1');
-          if (h1) document.title = h1.textContent.trim() + ' · AI Fieldnotes';
-
-          bodyEl.querySelectorAll('pre code').forEach(b => window.hljs?.highlightElement(b));
-
-          const headings = Array.from(bodyEl.querySelectorAll('h2'));
-          if (headings.length) {
-            tocEl.innerHTML = '<div class="lesson-toc-title">本页大纲</div>' +
-              headings.map(h => `<a href="#${h.id}">${escapeHtml(h.textContent.trim())}</a>`).join('');
+        .then(raw => {
+          if (doc.endsWith('.md')) {
+            const baseDir = doc.split('/').slice(0, -1).join('/');
+            bodyEl.innerHTML = parseMarkdown(raw, baseDir);
+            const h1 = bodyEl.querySelector('h1');
+            if (h1) document.title = h1.textContent.trim() + ' · AI Fieldnotes';
+            bodyEl.querySelectorAll('pre code').forEach(b => window.hljs?.highlightElement(b));
+            const headings = Array.from(bodyEl.querySelectorAll('h2'));
+            if (headings.length) {
+              tocEl.innerHTML = '<div class="lesson-toc-title">本页大纲</div>' +
+                headings.map(h => `<a href="#${h.id}">${escapeHtml(h.textContent.trim())}</a>`).join('');
+            } else {
+              tocEl.style.display = 'none';
+            }
           } else {
-            tocEl.style.display = 'none';
+            const rendered = renderSourceCode(raw, doc);
+            bodyEl.innerHTML = rendered.html;
+            document.title = doc.split('/').pop() + ' · 源码阅读 · AI Fieldnotes';
+            bodyEl.querySelectorAll('pre code').forEach(b => window.hljs?.highlightElement(b));
+            bodyEl.querySelectorAll('.reader-copy-btn').forEach(btn => {
+              btn.addEventListener('click', async () => {
+                const codeEl = btn.closest('.code-card')?.querySelector('pre code');
+                if (!codeEl) return;
+                await navigator.clipboard.writeText(codeEl.innerText);
+                btn.textContent = '已复制 ✓';
+                setTimeout(() => { btn.textContent = '复制本段'; }, 1400);
+              });
+            });
+            tocEl.innerHTML = '<div class="lesson-toc-title">源码阶段导航</div>' +
+              rendered.sections.map(s => `<a href="#${escapeHtml(s.id)}">${escapeHtml(s.title)}</a>`).join('');
+            if (window.location.hash) {
+              const target = document.querySelector(window.location.hash);
+              if (target) setTimeout(() => target.scrollIntoView({ behavior: 'smooth' }), 60);
+            }
           }
         })
         .catch(() => {
-          bodyEl.innerHTML = `<h1>无法加载文档</h1><p>未能读取 <code>${escapeHtml(doc)}</code>。如果你是直接通过 <code>file://</code> 打开页面，建议在仓库根目录运行 <code>python3 -m http.server 8000</code> 后访问。</p>`;
+          bodyEl.innerHTML = `<h1>无法加载文件</h1><p>未能读取 <code>${escapeHtml(doc)}</code>。建议在仓库根目录运行 <code>python3 -m http.server 8000</code> 后通过浏览器访问。</p>`;
         });
 
       const bar = document.getElementById('reader-progress');

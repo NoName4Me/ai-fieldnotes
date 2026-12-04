@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="拆解 OpenCode 将 TUI 与本地 HTTP/SSE Server 彻底解耦的设计动机、Monorepo 目录布局与 75+ 模型生态。">
+  <title>00 · 为什么终端 Agent 需要 C/S 架构：HTTP/SSE 守护进程全景 · OpenCode · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/anomalyco/opencode" target="_blank" rel="noreferrer">OpenCode 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← OpenCode · C/S 守护进程与工程化终端 总览</a><div class="nav-group-label">C/S 架构与九级编辑容错</div><a class="selected" href="00-client-server-architecture.html">00 · C/S 守护进程架构全景</a><a href="01-daemon-session-processor.html">01 · s01 · HTTP/SSE 守护循环</a><a href="02-nine-stage-fuzzy-edit.html">02 · s02 · 九级容错 Edit 替换器</a><div class="nav-group-label">会话重连、双模式护栏与缓存隔离</div><a href="03-sqlite-session-attach.html">03 · s03 · SQLite 持久化与 Attach</a><a href="04-plan-build-and-loop-guard.html">04 · s04 · Plan/Build 与防死循环</a><a href="05-layered-prompt-cache.html">05 · s05 · 分层缓存与上下文压缩</a><div class="nav-group-label">子智能体、ACP 协议与全栈复刻</div><a href="06-task-subagent-and-acp.html">06 · s06 · @general 子智能体与 ACP</a><a href="07-nano-opencode-capstone.html">07 · 07 · nano-opencode 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 00 <span>01-C OpenCode · C/S 架构与九级编辑容错 · 约 30 分钟 · 源码全景</span></div>
+      <h1>为什么终端 Agent 需要 C/S 架构：HTTP/SSE 守护进程全景</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>OVERVIEW · CLIENT-SERVER BY DESIGN</span><span>anomalyco/opencode</span></div>
+        <div class="motto-quote">“A terminal UI is just one client — decouple the agent runtime behind HTTP and SSE.”</div>
+        <div class="motto-sub">剖析 <a href="https://github.com/anomalyco/opencode" target="_blank" rel="noreferrer">anomalyco/opencode</a>（参见 <a href="https://www.datacamp.com/blog/what-is-opencode" target="_blank" rel="noreferrer">DataCamp 深度解析</a> 与 <a href="https://zenn.dev/pksha/articles/c6479e07ea92d8" target="_blank" rel="noreferrer">PKSHA 源码走读</a>）最核心的骨架差异：当你敲下 <code>opencode</code> 时，启动的其实是一套完整的客户端/服务器系统。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/nano_opencode.py#stage-top" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_opencode.py 源码 ↗</a></span>
+    <strong>全局鸟瞰 · 准备进入 s01</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node" href="01-daemon-session-processor.html"><small>s01</small><b>s01 · HTTP/SSE 守护循环</b></a><a class="onion-node" href="02-nine-stage-fuzzy-edit.html"><small>s02</small><b>s02 · 九级容错 Edit 替换器</b></a><a class="onion-node" href="03-sqlite-session-attach.html"><small>s03</small><b>s03 · SQLite 持久化与 Attach</b></a><a class="onion-node" href="04-plan-build-and-loop-guard.html"><small>s04</small><b>s04 · Plan/Build 与防死循环</b></a><a class="onion-node" href="05-layered-prompt-cache.html"><small>s05</small><b>s05 · 分层缓存与上下文压缩</b></a><a class="onion-node" href="06-task-subagent-and-acp.html"><small>s06</small><b>s06 · @general 子智能体与 ACP</b></a>
+  </div>
+</div>
+
+      
+      
+<p class="lead">传统命令行 Agent 把“终端渲染”和“工具循环”绑死在同一个进程栈里：SSH 网络一抖，跑了一半的任务就当场丢失。<a href="https://github.com/anomalyco/opencode" target="_blank" rel="noreferrer">OpenCode</a> 从第一行架构起就内置本地 <strong>HTTP + SSE 守护服务器</strong>，终端 TUI 只是连上去的第一个普通客户端。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：操作系统进程、文件描述符、信号与内核隔离原语</summary>
+  <p>进程派生（fork/exec）、PTY 伪终端、POSIX 文件锁与内核强制访问控制（MAC）决定了智能体工具执行的真实物理边界。</p>
+  <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取：02 · 系统软件与分布式基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/nano_opencode.py#stage-top">在站内源码阅读器打开 <code>nano_opencode.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 一套 Server 支撑五种接入形态</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>OPENCODE CLIENT-SERVER TOPOLOGY</span><span>REST 指令上行 · SSE 事件总线广播下行</span></div>
+  <div class="arch-zone info">
+    <div class="arch-zone-label"><span>Multi-Surface Clients（无状态表现层）</span><small>随时断开、随时并发挂载同一会话</small></div>
+    <div class="arch-grid four">
+      <div class="arch-box"><strong>Terminal TUI</strong><span>终端富交互主界面，自拉起或连接后台 Server</span></div>
+      <div class="arch-box"><strong><code>opencode attach</code></strong><span>连入远端开发机正在运行的后台 Server</span></div>
+      <div class="arch-box"><strong><code>opencode web</code> / Desktop</strong><span>浏览器与桌面客户端，共享一致的 REST/SSE API</span></div>
+      <div class="arch-box"><strong><code>opencode acp</code></strong><span>面向 Zed / Neovim / JetBrains 的 JSON-RPC 协议桥</span></div>
+    </div>
+  </div>
+  <div class="arch-connector">↕ HTTP REST Request + Server-Sent Events (SSE EventBus) ↕</div>
+  <div class="arch-zone highlight">
+    <div class="arch-zone-label"><span>OpenCode Core Daemon (TypeScript + Bun)</span><small><code>packages/opencode/src/</code></small></div>
+    <div class="arch-grid four">
+      <div class="arch-box"><strong>Session Processor</strong><span>驱动消息流、工具调用与重复死循环熔断</span></div>
+      <div class="arch-box"><strong>Agent Mode Router</strong><span><code>build</code>（读写执行）↔ <code>plan</code>（只读分析）+ <code>@general</code></span></div>
+      <div class="arch-box"><strong>Tool &amp; Edit Engine</strong><span>拆分 <code>grep/glob/bash</code> 权限 + <code>edit.ts</code> 九级容错替换器</span></div>
+      <div class="arch-box"><strong>SQLite &amp; LLM Layer</strong><span>单消息级持久化 + 75+ 厂商适配 + 双段式缓存提示词</span></div>
+    </div>
+  </div>
+</div>
+
+<h2>2. 核心源码文件地图（<code>packages/opencode/src/</code>）</h2>
+<table class="data-table">
+  <thead><tr><th>源码路径</th><th>关键模块职责</th><th>对应本课章节</th></tr></thead>
+  <tbody>
+    <tr><td><code>src/server/server.ts</code> &amp; <code>bus/</code></td><td>暴露会话 HTTP 路由，通过全局事件总线向 SSE 订阅者实时广播状态</td><td><code>01 (s01)</code></td></tr>
+    <tr><td><code>src/tool/edit.ts</code></td><td>工业级 <strong>9 级回退替换链（9-Stage Fallback Replacer）</strong> + 文件级并发锁</td><td><code>02 (s02)</code></td></tr>
+    <tr><td><code>src/session/</code> (SQLite Store)</td><td>以 <code>1 message = 1 record</code> 粒度落盘会话与 Part 分片，支撑无损重连</td><td><code>03 (s03)</code></td></tr>
+    <tr><td><code>src/agent/agent.ts</code> &amp; <code>processor.ts</code></td><td>定义 <code>build / plan / general</code> 角色、<code>insertReminders()</code> 与重复调用熔断</td><td><code>04 (s04)</code></td></tr>
+    <tr><td><code>src/session/llm.ts</code> &amp; <code>compaction.ts</code></td><td>将 System Prompt 切为静态缓存段 <code>system[0]</code> 与插件隔离段 <code>system[1]</code></td><td><code>05 (s05)</code></td></tr>
+    <tr><td><code>src/tool/task.ts</code> &amp; <code>src/acp/</code></td><td><code>TaskTool</code> 派生独立子会话；<code>acp</code> 实现编辑器标准通信（参见 <a href="https://www.morphllm.com/comparisons/opencode-vs-goose" target="_blank" rel="noreferrer">Morph 对比分析</a>）</td><td><code>06 (s06)</code></td></tr>
+  </tbody>
+</table>
+
+<h2>3. 交互对比：进程耦合 CLI vs OpenCode C/S 守护架构</h2>
+<div class="lab" id="oc-ch00-lab">
+  <div class="lab-head"><span>INTERACTIVE ARCHITECTURE SIMULATOR</span><b>模拟开发场景异常，观察耦合进程与 C/S 守护架构的行为差异</b></div>
+  <div class="lab-grid-inputs">
+    <label>触发真实工程场景
+      <select id="oc00-scn">
+        <option value="ssh">场景 1：远端服务器正在跑 10 分钟重构，笔记本合盖导致 SSH 断开</option>
+        <option value="dual">场景 2：终端里正在跑自动化修 Bug，同时想在浏览器查看实时文件变更流</option>
+        <option value="ide">场景 3：想在 Zed / Neovim 里复用同一套模型配置与会话记录</option>
+      </select>
+    </label>
+  </div>
+  <pre id="oc00-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>opencode serve</code></td><td>独立监听端口管理会话生命周期、工具锁与数据库连接</td><td>UI 崩溃或终端误关连带杀死正在写文件的半成品工具进程</td></tr><tr><td><code>opencode attach &lt;url&gt;</code></td><td>远程轻量挂载正在运行的会话，零状态迁移成本</td><td>在远端 GPU/开发机跑长任务时笔记本不敢合盖休眠</td></tr><tr><td>75+ Provider AI SDK 层</td><td>统一适配云端旗舰与本地 Ollama/vLLM/SGLang 推理端点</td><td>切换私有化部署开源模型时需要重写整套工具流解析器</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：把终端渲染帧率与网络/磁盘 I/O 绑在同一个阻塞循环</b>
+  <p>一旦工具输出大段文本直接同步刷屏阻塞主事件循环，用户连按取消快捷键都会出现数秒卡顿；C/S 分离让后端专注吞吐落盘，前端按屏幕刷新率做节流合并渲染。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/nano_opencode.py#stage-top">站内高亮阅读 <code>courses/opencode/labs/nano-opencode/nano_opencode.py</code>（定位至 <code>stage-top</code>）</a>，或在终端执行 <code>python3 courses/opencode/labs/nano-opencode/nano_opencode.py --stage all</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：把 TUI 和 Agent 运行时用本地 HTTP + SSE 解耦，对编写自动化测试有什么巨大好处？</p><details><summary>展开参考答案</summary><p>测试套件无需模拟复杂的终端伪设备（PTY 屏幕抓取），只需像测试普通 Web 微服务一样发 HTTP JSON 请求并断言返回的 SSE 事件序列与 SQLite 记录。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="../index.html">← 返回课程总览</a><a class="next" href="01-daemon-session-processor.html">下一章：01 · s01 · HTTP/SSE 守护循环 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const data = {
+    ssh: `[传统单进程 CLI] SIGHUP 信号直接终止主循环 → 跑了一半的任务丢失 ❌
+[OpenCode C/S 架构] opencode serve 在远端后台持续推进并写入 SQLite；重新开盖执行 opencode attach → 毫秒级恢复全部历史并接着看实时 SSE 流 ✅`,
+    dual: `[传统单进程 CLI] 状态锁死在当前终端私有内存里，外部浏览器无从订阅 ❌
+[OpenCode C/S 架构] 终端 TUI 与 opencode web 同时订阅同一个 Session 的 SSE 事件流，实时同步 ✅`,
+    ide: `[传统单进程 CLI] 每个编辑器插件都得重写一套配置与权限逻辑 ❌
+[OpenCode C/S 架构] 直接通过 opencode acp 接入，所有编辑器共享 75+ 模型配置与 AGENTS.md ✅`
+  };
+  const sel = document.getElementById('oc00-scn');
+  const out = document.getElementById('oc00-out');
+  sel.addEventListener('change', () => { out.textContent = data[sel.value]; });
+  out.textContent = data.ssh;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="汇总 s01→s06 六层机制如何在零依赖 Python 中完整跑通，深入对比 Pi 微内核派与 DSH 插件容器派的适用边界。">
+  <title>07 · 从 0 到 1 复刻 nano-pi：六层合体实战与对照 DSH · Pi · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/earendil-works/pi" target="_blank" rel="noreferrer">Pi 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Pi · 极简微内核与自扩展 Harness 总览</a><div class="nav-group-label">极简微内核基石</div><a href="00-philosophy-and-monorepo.html">00 · 减法哲学与四包全景</a><a href="01-minimal-core-loop.html">01 · s01 · 最小循环与统一模型流</a><a href="02-four-atomic-tools.html">02 · s02 · 四个原子工具设计</a><div class="nav-group-label">会话树、护栏与压缩</div><a href="03-dag-session-tree.html">03 · s03 · 单向 DAG 会话树</a><a href="04-in-process-extensions.html">04 · s04 · 进程内扩展与安全拦截</a><a href="05-transparent-compaction.html">05 · s05 · 透明预算与 Compaction</a><div class="nav-group-label">热重载自进化与全栈合体</div><a href="06-hot-reload-and-rpc.html">06 · s06 · 热重载自修改与 RPC/SDK</a><a class="selected" href="07-nano-pi-capstone.html">07 · 07 · nano-pi 合体与横向对比</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 07 <span>01-B Pi · 热重载自进化与全栈合体 · 约 45 分钟 · 完整复刻实验</span></div>
+      <h1>从 0 到 1 复刻 nano-pi：六层合体实战与对照 DSH</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>CAPSTONE · NANO-PI (S01 → S06 INTEGRATED)</span><span>earendil-works/pi</span></div>
+        <div class="motto-quote">“Small enough to read in an afternoon; complete enough to run real engineering workflows.”</div>
+        <div class="motto-sub">把 <code>s01</code> 到 <code>s06</code> 六片拼图合拢成五脏俱全的可运行微缩产品 <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/README.md"><code>nano-pi</code></a>，并与 01-A DeepSeek Harness 做透彻架构对账。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-top" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_pi.py 源码 ↗</a></span>
+    <strong>s01 → s06 全层已点亮合体</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-minimal-core-loop.html"><small>s01</small><b>s01 · 最小循环与统一模型流</b></a><a class="onion-node is-past" href="02-four-atomic-tools.html"><small>s02</small><b>s02 · 四个原子工具设计</b></a><a class="onion-node is-past" href="03-dag-session-tree.html"><small>s03</small><b>s03 · 单向 DAG 会话树</b></a><a class="onion-node is-past" href="04-in-process-extensions.html"><small>s04</small><b>s04 · 进程内扩展与安全拦截</b></a><a class="onion-node is-past" href="05-transparent-compaction.html"><small>s05</small><b>s05 · 透明预算与 Compaction</b></a><a class="onion-node is-past" href="06-hot-reload-and-rpc.html"><small>s06</small><b>s06 · 热重载自修改与 RPC/SDK</b></a>
+  </div>
+</div>
+
+      
+      
+<p class="lead">回看 <a href="https://github.com/earendil-works/pi" target="_blank" rel="noreferrer">Pi</a> 的全部六个核心层次：<strong>从第 01 章到第 06 章，最内层那 30 行 Agent 循环从未被推翻重写过</strong>——所有的工程威力（原子工具防呆、DAG 分叉、安全拦截、非破坏性压缩、热重载扩展与无头 RPC）全都像洋葱圈一样正交套在外围。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：追加写日志（Append-Only Log）、WAL 事务与状态投影</summary>
+  <p>无论是单文件 JSONL DAG 还是 SQLite WAL，核心思想都是用不可变顺序追加写换取崩溃原子性，再按需向上层投影只读视图。</p>
+  <a href="../../../foundations/data-and-retrieval.html" target="_blank" rel="noreferrer">向下钻取：05 · 数据存储与检索基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-top">在站内源码阅读器打开 <code>nano_pi.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. <code>nano-pi</code> 六层完整架构映射</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>NANO-PI COMPLETE ARCHITECTURE</span><span>courses/pi/labs/nano-pi/nano_pi.py 全量可运行闭环</span></div>
+  <div class="arch-grid three">
+    <div class="arch-box"><strong>s01 · 统一流与 Steering 循环</strong><span><code>NormalizedMessage</code> + <code>NanoPiAgent.run_turn()</code></span></div>
+    <div class="arch-box"><strong>s02 · 四原子工具箱</strong><span><code>AtomicToolset</code>（路径边界保护 + 唯一匹配 <code>edit</code> + 尾部保留 <code>bash</code>）</span></div>
+    <div class="arch-box"><strong>s03 · 单向 DAG 会话树</strong><span><code>DagSessionTree</code>（JSONL 追加写、<code>checkout(node_id)</code> 分叉与回溯投影）</span></div>
+    <div class="arch-box"><strong>s04 · 进程内钩子护栏</strong><span><code>ExtensionHost</code>（<code>before_tool / after_tool</code> 拦截与清洗）</span></div>
+    <div class="arch-box"><strong>s05 · 显式 Compaction 节点</strong><span><code>compact_branch()</code>（树上追加摘要锚点，保留近期原文）</span></div>
+    <div class="arch-box"><strong>s06 · <code>/reload</code> 与 RPC/子智能体</strong><span><code>reload_extensions()</code> 动态加载 + <code>handle_rpc()</code> + 子任务委派</span></div>
+  </div>
+</div>
+
+<h2>2. 在你的 Mac 上一键跑通 <code>nano-pi</code> 单元测试与端到端演示</h2>
+<div class="code-card">
+  <div class="code-head"><span>终端运行命令（零外部依赖 · Python 3 标准库直接执行）</span><button type="button" data-copy>复制</button></div>
+  <pre><code>python3 -m unittest discover -s courses/pi/labs/nano-pi -v
+python3 courses/pi/labs/nano-pi/nano_pi.py</code></pre>
+</div>
+
+<h2>3. 深度横向对账：Pi（极简微内核派）vs DeepSeek Harness（Cordis 插件派）</h2>
+<table class="data-table">
+  <thead><tr><th>对比维度</th><th>01-B · Pi (<code>earendil-works/pi</code>)</th><th>01-A · DeepSeek Harness (<code>deepseek-harness</code>)</th></tr></thead>
+  <tbody>
+    <tr><td><strong>组合底座哲学</strong></td><td>四包分层函数式组装 + 扁平 <code>ExtensionAPI</code> 事件钩子</td><td>基于 <strong>Cordis</strong> 依赖注入树（<code>Context / Service / inject / Effect</code>）管理全量能力</td></tr>
+    <tr><td><strong>内置工具策略</strong></td><td>极致克制：仅 4 个原子工具 + 小于 1k Token 系统提示词</td><td>通过 Scoped Tool Registry 与 Loader 按上下文动态挂载/遮蔽多组工具服务</td></tr>
+    <tr><td><strong>会话状态模型</strong></td><td>带 <code>parentId</code> 的单文件 JSONL <strong>单向树（DAG）</strong>，原生强调交互式分叉探索</td><td>严格 <strong>Event Sourcing</strong>（区分瞬态运行时事件与可投影结算事实）</td></tr>
+    <tr><td><strong>最佳适用场景</strong></td><td>单兵极客利器、低成本高信噪比 Coding CLI、需要快速自生长的轻量宿主（如 OpenClaw）</td><td>大型多模块产品底座、需要严格声明服务依赖门控与精细生命周期回收的复杂系统</td></tr>
+  </tbody>
+</table>
+
+<h2>4. 交互自测：六层故障归因诊断仪</h2>
+<div class="lab" id="pi-ch07-lab">
+  <div class="lab-head"><span>CAPSTONE DIAGNOSTIC · LAYER ATTRIBUTION</span><b>遇到真实工程症状时，你应该去改 s01→s06 的哪一层？</b></div>
+  <div class="lab-grid-inputs">
+    <label>选择一个线上或开发期真实症状
+      <select id="pi07-sym">
+        <option value="s02">症状 A：模型改一个 800 行文件时把同名局部变量在别的函数里误改了</option>
+        <option value="s03">症状 B：重构尝试了错误方向，回退后模型老是被刚才失败的代码片段带偏</option>
+        <option value="s05">症状 C：跑到第 55 步压缩完历史后，模型紧接着连续 3 次 edit 报 oldText 找不到</option>
+        <option value="s04">症状 D：测试日志里的临时凭证字样被写进了持久化日志</option>
+      </select>
+    </label>
+  </div>
+  <pre id="pi07-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>nano_pi.py</code> (s01–s02)</td><td><code>sanitize_for_provider</code> + <code>AtomicToolset</code></td><td>验证最小完备闭环与路径/唯一性/尾部截断三大防线</td></tr><tr><td><code>nano_pi.py</code> (s03–s05)</td><td><code>DagSessionTree</code> + <code>ExtensionHost</code></td><td>验证零拷贝分叉隔离死胡同、前置命令阻断与非破坏性压缩</td></tr><tr><td><code>nano_pi.py</code> (s06)</td><td><code>reload_extensions</code> + <code>handle_rpc_line</code></td><td>验证不停机自我进化扩展与无头编程接口</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 架构师复盘：极简不是简陋，而是把复杂度推向正交边界</b>
+  <p>Pi 之所以能用极小代码量打赢重型对手，不是因为省掉了工程细节，而是把分页保护、唯一匹配、树状分叉和可扩展钩子做到了骨子里，同时坚决拒绝把低频功能硬塞进常驻核心。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-top">站内高亮阅读 <code>courses/pi/labs/nano-pi/nano_pi.py</code>（定位至 <code>stage-top</code>）</a>，或在终端执行 <code>python3 courses/pi/labs/nano-pi/nano_pi.py --stage all</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>毕业思考题：如果你明天要从零搭建一个内部研发 Agent，你会优先吸收 Pi 的哪三项设计作为 MVP 骨架？</p><details><summary>展开参考答案</summary><p>1) 厂商无关的归一化消息层（<code>s01</code>）；2) 带唯一性校验的 <code>edit</code> + 尾部截断 <code>bash</code> 四原子工具（<code>s02</code>）；3) 带 <code>parentId</code> 的追加式 JSONL 会话树（<code>s03</code>）。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="06-hot-reload-and-rpc.html">← 06 · s06 · 热重载自修改与 RPC/SDK</a><a class="next" href="../../harness/index.html">返回 Agent Harness 大专题总览 ↑</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const diag = {
+    s02: `归因层级 → Layer s02（原子工具防呆层）
+修复：检查 count(oldText) == 1，若大于 1 则拒绝写入并提示附带外围上下文行。`,
+    s03: `归因层级 → Layer s03（DAG 会话树层）
+修复：调用 session.checkout(branch_point_id) 切回分叉锚点再发新指令，让失败分支从模型投影视图中彻底消失。`,
+    s05: `归因层级 → Layer s05（透明 Compaction 层）
+修复：调大 keep_recent 保留窗口（最近 4~6 轮原文不压缩），确保紧随其后的 edit 拿到逐字精确源码。`,
+    s04: `归因层级 → Layer s04（进程内 Extension 钩子层）
+修复：在 ExtensionHost 的 after_tool 钩子挂载统一脱敏器。`
+  };
+  const sel = document.getElementById('pi07-sym');
+  const out = document.getElementById('pi07-out');
+  sel.addEventListener('change', () => { out.textContent = diag[sel.value]; });
+  out.textContent = diag.s02;
+})();
+</script>
+</body>
+</html>

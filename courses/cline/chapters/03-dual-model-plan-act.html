@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="拆解 Cline 为 Plan 和 Act 分别配置异构模型的工程机制、专用规划响应工具与推理成本最优配比。">
+  <title>03 · s03 · 异构双模型 Plan / Act 架构：工具驱动切换与推理账单优化 · Cline · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/cline/cline" target="_blank" rel="noreferrer">Cline 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Cline · IDE 实时自愈与 Checkpoint 回滚 总览</a><div class="nav-group-label">一核多端与流式 Diff 交互</div><a href="00-multi-surface-core.html">00 · 一核多端架构全景</a><a href="01-task-controller-loop.html">01 · s01 · Task 人机协同状态机</a><a href="02-diff-view-and-terminal-watch.html">02 · s02 · 流式 Diff 与终端监听</a><div class="nav-group-label">双模型协同、时光机与编译自愈</div><a class="selected" href="03-dual-model-plan-act.html">03 · s03 · 异构双模型 Plan / Act</a><a href="04-shadow-git-checkpoints.html">04 · s04 · Shadow Git 快照回滚</a><a href="05-linter-diagnostic-self-heal.html">05 · s05 · Linter 实时诊断自愈环</a><div class="nav-group-label">渐进式规则技能与全栈复刻</div><a href="06-clinerules-skills-mcp.html">06 · s06 · .clinerules 与按需 Skills</a><a href="07-nano-cline-capstone.html">07 · 07 · nano-cline 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 03 <span>01-D Cline · 双模型协同、时光机与编译自愈 · 约 35 分钟 · 含双模型成本模拟器</span></div>
+      <h1>s03 · 异构双模型 Plan / Act 架构：工具驱动切换与推理账单优化</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s03 · ARCHITECT + CODER ROUTING</span><span>cline/cline</span></div>
+        <div class="motto-quote">“Use a frontier reasoner to draw the blueprint; use a fast coder to lay the bricks.”</div>
+        <div class="motto-sub"><a href="https://github.com/cline/cline/blob/main/.clinerules/cline-overview.md" target="_blank" rel="noreferrer">Cline 的 Plan/Act 模式</a> 允许为两个阶段分别绑定不同的底层模型，用 20% 的旗舰推理预算撬动 100% 的架构质量。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py#stage-s03" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_cline.py 源码 ↗</a></span>
+    <strong>当前点亮：s03 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-task-controller-loop.html"><small>s01</small><b>s01 · Task 人机协同状态机</b></a><a class="onion-node is-past" href="02-diff-view-and-terminal-watch.html"><small>s02</small><b>s02 · 流式 Diff 与终端监听</b></a><a class="onion-node is-current" href="03-dual-model-plan-act.html"><small>s03</small><b>s03 · 异构双模型 Plan / Act</b></a><a class="onion-node" href="04-shadow-git-checkpoints.html"><small>s04</small><b>s04 · Shadow Git 快照回滚</b></a><a class="onion-node" href="05-linter-diagnostic-self-heal.html"><small>s05</small><b>s05 · Linter 实时诊断自愈环</b></a><a class="onion-node" href="06-clinerules-skills-mcp.html"><small>s06</small><b>s06 · .clinerules 与按需 Skills</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>单一模型跑到底无法兼顾复杂架构深度与大批量代码修改的速度/成本。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>引入 <code>DualModelRouter</code> 为 <code>plan</code> 与 <code>act</code> 绑定独立模型与专属工具集。</p>
+  </div>
+</div>
+
+      
+<p class="lead">前 20% 的接口契约设计决定架构上限，后 80% 的逐文件编码看重吞吐与性价比。Cline 在控制器层让两个模式各自拥有独立的模型槽位。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：算力带宽比（Roofline）与异构模型分级调度账本</summary>
+  <p>长上下文 Agent 90% 以上的成本花在历史输入扫描（Prefill 与 KV 访存），合理组合旗舰慢思考模型与高吞吐编码模型能带来数量级的成本收益。</p>
+  <a href="../../../foundations/hardware-computing.html" target="_blank" rel="noreferrer">向下钻取：01 · 计算机硬件与体系结构 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py#stage-s03">在站内源码阅读器打开 <code>nano_cline.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 对应 <code>nano-cline</code> (s03) 异构双模型路由器实现</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/cline/labs/nano-cline/nano_cline.py · Stage s03 Plan/Act 独立模型绑定</span><button type="button" data-copy>复制</button></div>
+  <pre><code>class DualModelRouter:
+    def __init__(self, plan_model, act_model):
+        self.models = {"plan": plan_model, "act": act_model}
+        self.mode = "plan"
+
+    def active_model(self):
+        return self.models[self.mode]</code></pre>
+</div>
+
+<h2>2. 交互测算器：单一旗舰模型 vs 双模型“深谋快断”组合</h2>
+<div class="lab" id="cl-ch03-lab">
+  <div class="lab-head"><span>INTERACTIVE COST &amp; LATENCY SIMULATOR</span><b>测算跨模块重构在异构双模型下的成本与耗时节省</b></div>
+  <div class="lab-grid-inputs">
+    <label>总任务步数<input type="range" id="cl03-steps" min="10" max="50" step="5" value="25"></label>
+    <label>Act 阶段选用的执行模型档位
+      <select id="cl03-act">
+        <option value="flash">高吞吐开源主力（如 DeepSeek-V4.1-Flash）</option>
+        <option value="mid">主流商业均衡档（如 Sonnet）</option>
+      </select>
+    </label>
+  </div>
+  <pre id="cl03-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>HETEROGENEOUS PLAN / ACT MODEL ROUTER</span><span>20% 预算用慢思考架构师定契约 · 80% 步数用高吞吐编码器落代码</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Plan Mode (Reasoner Model)</strong><span>封锁写盘工具，专注跨文件依赖勘探并输出结构化改造蓝图</span></div><div class="arch-box"><strong><code>plan_mode_respond</code> Handshake</strong><span>显式提交变更清单与备选方案，等待开发者拍板或点选偏好</span></div><div class="arch-box"><strong>Act Mode (Fast Coder Model)</strong><span>切换至高吞吐高性价比模型，对照已确认蓝图逐文件高速实施</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>DualModelRouter</code></td><td>为 <code>plan</code> 与 <code>act</code> 独立保存提供商与模型 ID 配置</td><td>全程绑定昂贵慢思考模型，写简单样板测试时每步苦等 40 秒且账单翻 5 倍</td></tr><tr><td><code>plan_mode_respond</code> 专属工具</td><td>用结构化调用明确宣告“规划完毕请求切入执行”，消除聊天状态歧义</td><td>系统分不清模型输出的一段文字是在自言自语过渡，还是已经定稿等用户确认</td></tr><tr><td>跨模式共享消息轨迹</td><td>切入 Act 时完整继承 Plan 阶段已读取的文件内容与敲定的契约</td><td>手工把规划结果复制粘贴去开新窗口，丢失前文读过的精确函数签名</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：还没看清跨模块调用关系就一头扎进 Act 模式边看边改</b>
+  <p>对于涉及 3 个以上文件接口变更的任务，直接进 Act 模式往往会“改到第 4 个文件才发现第 1 个文件签名定错了”，引发反复推倒重改。先用只读 Plan 模式一次性对齐全局契约是最省钱的加速捷径。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py#stage-s03">站内高亮阅读 <code>courses/cline/labs/nano-cline/nano_cline.py</code>（定位至 <code>stage-s03</code>）</a>，或在终端执行 <code>python3 courses/cline/labs/nano-cline/nano_cline.py --stage s03</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么 Cline 给 Plan 模式专门设计了 <code>plan_mode_respond</code> 结构化工具？</p><details><summary>展开参考答案</summary><p>明确区分“仍在继续读文件调研”与“方案已就绪请用户拍板切入 Act”，并可附带结构化澄清选项按钮。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="02-diff-view-and-terminal-watch.html">← 02 · s02 · 流式 Diff 与终端监听</a><a class="next" href="04-shadow-git-checkpoints.html">下一章：04 · s04 · Shadow Git 快照回滚 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function calc() {
+    const steps = parseInt($('cl03-steps').value, 10);
+    const planSteps = Math.max(2, Math.round(steps * 0.2));
+    const actSteps = steps - planSteps;
+    const isFlash = $('cl03-act').value === 'flash';
+    const monoCost = steps * (0.025 * 15 + 0.001 * 75);
+    const actUnit = isFlash ? (0.025 * 0.28 + 0.001 * 1.1) : (0.025 * 3.0 + 0.001 * 15.0);
+    const dualCost = planSteps * (0.025 * 15 + 0.001 * 75) + actSteps * actUnit;
+    $('cl03-out').textContent =
+`前 ${planSteps} 步旗舰模型定蓝图 + 后 ${actSteps} 步高速模型落地：
+• 全程单一旗舰模型：$${monoCost.toFixed(2)}
+• Cline 双模型协同：$${dualCost.toFixed(2)}（立省 ${(((monoCost - dualCost) / monoCost) * 100).toFixed(0)}%）✅`;
+  }
+  ['cl03-steps', 'cl03-act'].forEach(id => $(id).addEventListener('input', calc));
+  calc();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="深入拆解 oi-kit 风格显式步进状态机的状态转换图，掌握为什么 Yielding State Machine 是嵌入式 Agent 的黄金模式。">
+  <title>01 · s01 · oi-kit 可组合状态机：把执行、审批与压缩拆成纯正交 Operation · Goose · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/aaif-goose/goose" target="_blank" rel="noreferrer">Goose 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Goose · oi-kit 状态机与 MCP 原生底座 总览</a><div class="nav-group-label">可嵌入状态机与全 MCP 架构</div><a href="00-aaif-and-oikit-architecture.html">00 · Goose 与 oi-kit 双层全景</a><a class="selected" href="01-oikit-state-machine.html">01 · s01 · oi-kit 可组合状态机</a><a href="02-mcp-native-tool-router.html">02 · s02 · 原生 MCP 扩展工具网格</a><div class="nav-group-label">外部化持久、可挂起审批与压缩</div><a href="03-host-supplied-storage.html">03 · s03 · 存储控制反转（BYO Storage）</a><a href="04-composable-approval-ops.html">04 · s04 · 可挂起 Approval 权限算子</a><a href="05-watermark-compaction.html">05 · s05 · 水位线上下文压缩算子</a><div class="nav-group-label">声明式配方包与全栈复刻</div><a href="06-declarative-recipes-and-acp.html">06 · s06 · 参数化 Recipes 与 ACP</a><a href="07-nano-goose-capstone.html">07 · 07 · nano-goose 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 01 <span>01-F Goose · 可嵌入状态机与全 MCP 架构 · 约 40 分钟 · 含步进状态机实验</span></div>
+      <h1>s01 · oi-kit 可组合状态机：把执行、审批与压缩拆成纯正交 Operation</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s01 · EXPLICIT STEP TRANSITIONS</span><span>aaif-goose/goose</span></div>
+        <div class="motto-quote">“Replace opaque recursive loops with an explicit step-by-step state machine that yields control to the host.”</div>
+        <div class="motto-sub">第一层剥洋葱：传统 <code>while True</code> 黑盒循环一旦跑起来宿主就失去了控制权；而 <code>oi-kit</code> 将智能体重构为每次调用 <code>step(state) → (next_state, yield_outcome)</code> 的显式步进机！</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-s01" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_goose.py 源码 ↗</a></span>
+    <strong>当前点亮：s01 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-current" href="01-oikit-state-machine.html"><small>s01</small><b>s01 · oi-kit 可组合状态机</b></a><a class="onion-node" href="02-mcp-native-tool-router.html"><small>s02</small><b>s02 · 原生 MCP 扩展工具网格</b></a><a class="onion-node" href="03-host-supplied-storage.html"><small>s03</small><b>s03 · 存储控制反转（BYO Storage）</b></a><a class="onion-node" href="04-composable-approval-ops.html"><small>s04</small><b>s04 · 可挂起 Approval 权限算子</b></a><a class="onion-node" href="05-watermark-compaction.html"><small>s05</small><b>s05 · 水位线上下文压缩算子</b></a><a class="onion-node" href="06-declarative-recipes-and-acp.html"><small>s06</small><b>s06 · 参数化 Recipes 与 ACP</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>深层嵌套的异步 <code>while</code> 循环一旦在半途需要跨进程等待外部事件（如企业飞书/Slack 审批卡片回调），整个协程栈就不得不长期挂在内存里。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>定义显式状态枚举（<code>NeedsModel → NeedsTools → AwaitingApproval → Completed</code>）与纯单步推进器 <code>advance_once()</code>。</p>
+  </div>
+</div>
+
+      
+<p class="lead">请细细品味这两种写法的本质区别：<code>run_until_done()</code> 独占控制权直到结束；而 <code>step(state)</code> 每次只往前迈严格受控的一小步，把更新后的状态和下一步意图交还给宿主——宿主想立刻循环继续也行，想存进数据库明天再唤醒也行！</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：操作系统进程、文件描述符、信号与内核隔离原语</summary>
+  <p>进程派生（fork/exec）、PTY 伪终端、POSIX 文件锁与内核强制访问控制（MAC）决定了智能体工具执行的真实物理边界。</p>
+  <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取：02 · 系统软件与分布式基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-s01">在站内源码阅读器打开 <code>nano_goose.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. <code>oi-kit</code> 显式状态跃迁蓝图</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>YIELDING AGENT STATE MACHINE</span><span>每一步都是可序列化快照 · 宿主掌握 100% 调度主动权</span></div>
+  <div class="pipeline">
+    <div><b><code>ReadyForModel</code></b><small>调用模型生成回复或 ToolCalls</small></div>
+    <i>→</i>
+    <div><b><code>PendingApproval</code></b><small>若含受控工具则立即 Yield 挂起交还宿主</small></div>
+    <i>→</i>
+    <div><b><code>ReadyForTools</code></b><small>执行已放行工具并收集结果</small></div>
+    <i>→</i>
+    <div class="pipeline-final"><b><code>Completed</code>（或回到 Model）</b><small>无待执行工具时输出最终答复</small></div>
+  </div>
+</div>
+
+<h2>2. 对应 <code>nano-goose</code> (s01) 可步进可挂起状态机核心代码</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/goose/labs/nano-goose/nano_goose.py · Stage s01 显式状态步进引擎</span><button type="button" data-copy>复制</button></div>
+  <pre><code>class OiKitStateMachine:
+    def step(self, state: dict) -> dict:
+        phase = state["phase"]
+        if phase == "ready_for_model":
+            msg = self.provider.complete(state["messages"], self.router.schemas())
+            state["messages"].append(msg)
+            if not msg.get("tool_calls"):
+                state["phase"] = "completed"
+            else:
+                state["pending_calls"] = msg["tool_calls"]
+                state["phase"] = "check_approval"
+            return state
+        # ... 每个阶段独立可序列化，随时可在任意边界暂停落盘！ ...</code></pre>
+</div>
+
+<h2>3. 交互单步调试器：亲手点击 <code>step()</code> 观察状态快照变迁</h2>
+<div class="lab" id="gs-ch01-lab">
+  <div class="lab-head"><span>INTERACTIVE STATE STEPPER · OI-KIT ENGINE</span><b>每次点击相当于宿主驱动一次 step(state)，查看精确的 JSON 状态跃迁</b></div>
+  <div class="step-tabs" id="gs01-tabs">
+    <button type="button" class="step-tab active" data-s="0">初始：ready_for_model</button>
+    <button type="button" class="step-tab" data-s="1">Step 1 后：pending_approval（可落盘休眠）</button>
+    <button type="button" class="step-tab" data-s="2">注入批准后：ready_for_tools</button>
+    <button type="button" class="step-tab" data-s="3">最终收敛：completed</button>
+  </div>
+  <pre id="gs01-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>engine.step(state) → next_state</code></td><td>纯显式状态跃迁，每走完一个原子阶段就把控制权交还宿主循环</td><td>长耗时阻塞循环霸占工作线程，遇到跨小时异步人工审批时服务无法重启发版</td></tr><tr><td>全状态 JSON 可序列化契约</td><td>阶段枚举、待审调用队列、已获批字典与历史消息全部支持无损导入导出</td><td>关键中间状态藏在闭包局部变量里，一旦进程重启就无法从审批点继续</td></tr><tr><td><code>run_until_yield()</code> 驱动器</td><td>宿主用寥寥 5 行循环即可自动推进至完成态或外部挂起态</td><td>把业务数据库读写代码硬塞进智能体核心引擎内部造成双向污染</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：把“等待用户点击审批按钮”写成驻留内存的長连接 await Promise</b>
+  <p>在单机桌面软件里挂起一个 Promise 没问题，但在云端企业工作流（比如发往飞书/企微审批，对方下午才批）中，容器随时会扩缩容迁移。用显式状态机挂起落库、回调到达时任意节点反序列化续跑，才能做到真正的云原生高可用。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-s01">站内高亮阅读 <code>courses/goose/labs/nano-goose/nano_goose.py</code>（定位至 <code>stage-s01</code>）</a>，或在终端执行 <code>python3 courses/goose/labs/nano-goose/nano_goose.py --stage s01</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么在企业级后端服务（审批人可能 3 小时后才在手机上点同意）中，显式状态机比挂起一个内存协程要稳健百倍？</p><details><summary>展开参考答案</summary><p>3 小时内后端服务随时可能发生滚动发版重启或扩容缩容。内存协程一重启就全丢了；而显式状态机在进入 <code>pending_approval</code> 瞬间就把完整 JSON 状态存进了数据库，零内存占用，3 小时后任意一台新机器读取快照即可分毫不差地继续执行。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="00-aaif-and-oikit-architecture.html">← 00 · Goose 与 oi-kit 双层全景</a><a class="next" href="02-mcp-native-tool-router.html">下一章：02 · s02 · 原生 MCP 扩展工具网格 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const snaps = [
+    `state = {
+  "phase": "ready_for_model",
+  "messages": [{"role": "user", "content": "清理过期构建缓存并汇报释放空间"}],
+  "pending_calls": []
+}`,
+    `// 调用一次 step(state) 后立即返回给宿主（此时可安全序列化进数据库休眠）：
+state = {
+  "phase": "pending_approval",
+  "pending_calls": [{"id": "c1", "name": "developer__shell", "args": {"cmd": "clean_cache"}}]
+}`,
+    `// 宿主注入外部审批结果 approve("c1") 并再次调用 step(state)：
+state = {
+  "phase": "ready_for_model",
+  "messages": [..., {"role": "tool", "call_id": "c1", "content": "Freed 1.4 GB"}],
+  "pending_calls": []
+}`,
+    `// 最后一次 step(state) 收敛完成：
+state = {
+  "phase": "completed",
+  "final_output": "已安全清理过期构建缓存，共释放 1.4 GB 空间。" 
+} ✅`
+  ];
+  document.querySelectorAll('#gs01-tabs .step-tab').forEach((b, i) => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('#gs01-tabs .step-tab').forEach(x => x.classList.toggle('active', x === b));
+      document.getElementById('gs01-out').textContent = snaps[i];
+    });
+  });
+  document.getElementById('gs01-out').textContent = snaps[0];
+})();
+</script>
+</body>
+</html>

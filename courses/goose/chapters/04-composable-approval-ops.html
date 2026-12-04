@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="剖析 Goose 的四档权限模式（特别是 Smart Approve 智能分级审批）以及单轮并发工具调用的部分挂起与恢复契约。">
+  <title>04 · s04 · 状态机级权限门禁：可挂起 Approval Operation 与外部 UI 解耦 · Goose · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/aaif-goose/goose" target="_blank" rel="noreferrer">Goose 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Goose · oi-kit 状态机与 MCP 原生底座 总览</a><div class="nav-group-label">可嵌入状态机与全 MCP 架构</div><a href="00-aaif-and-oikit-architecture.html">00 · Goose 与 oi-kit 双层全景</a><a href="01-oikit-state-machine.html">01 · s01 · oi-kit 可组合状态机</a><a href="02-mcp-native-tool-router.html">02 · s02 · 原生 MCP 扩展工具网格</a><div class="nav-group-label">外部化持久、可挂起审批与压缩</div><a href="03-host-supplied-storage.html">03 · s03 · 存储控制反转（BYO Storage）</a><a class="selected" href="04-composable-approval-ops.html">04 · s04 · 可挂起 Approval 权限算子</a><a href="05-watermark-compaction.html">05 · s05 · 水位线上下文压缩算子</a><div class="nav-group-label">声明式配方包与全栈复刻</div><a href="06-declarative-recipes-and-acp.html">06 · s06 · 参数化 Recipes 与 ACP</a><a href="07-nano-goose-capstone.html">07 · 07 · nano-goose 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 04 <span>01-F Goose · 外部化持久、可挂起审批与压缩 · 约 35 分钟 · 含多级权限实验</span></div>
+      <h1>s04 · 状态机级权限门禁：可挂起 Approval Operation 与外部 UI 解耦</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s04 · SMART APPROVAL INTERCEPTOR</span><span>aaif-goose/goose</span></div>
+        <div class="motto-quote">“Classify tool risk cleanly: auto-run safe reads, pause the state machine on mutations, block known hazards.”</div>
+        <div class="motto-sub">第四层剥洋葱：Goose 提供 <code>Autonomous / Smart Approve / Manual Approve / Chat Only</code> 四档权限模式，看看它如何在状态机内把批量工具调用拆分成“自动放行集”与“挂起待审集”。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-s04" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_goose.py 源码 ↗</a></span>
+    <strong>当前点亮：s04 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-oikit-state-machine.html"><small>s01</small><b>s01 · oi-kit 可组合状态机</b></a><a class="onion-node is-past" href="02-mcp-native-tool-router.html"><small>s02</small><b>s02 · 原生 MCP 扩展工具网格</b></a><a class="onion-node is-past" href="03-host-supplied-storage.html"><small>s03</small><b>s03 · 存储控制反转（BYO Storage）</b></a><a class="onion-node is-current" href="04-composable-approval-ops.html"><small>s04</small><b>s04 · 可挂起 Approval 权限算子</b></a><a class="onion-node" href="05-watermark-compaction.html"><small>s05</small><b>s05 · 水位线上下文压缩算子</b></a><a class="onion-node" href="06-declarative-recipes-and-acp.html"><small>s06</small><b>s06 · 参数化 Recipes 与 ACP</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>遇到模型单轮并发吐出 3 个工具调用（2 个只读 + 1 个写操作）时，粗糙实现要么全拦要么全放。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>引入基于 MCP 工具只读注解（<code>readOnlyHint</code>）与策略档位的 <code>ApprovalOperation</code> 分流器。</p>
+  </div>
+</div>
+
+      
+<p class="lead">MCP 协议规范允许工具携带语义注解（如 <code>readOnlyHint: true</code>、<code>destructiveHint: true</code>）。Goose 的 <strong>Smart Approve</strong> 模式充分利用了这些元数据与参数检查：只读查询静默秒过，涉及外部状态变更或高危操作时精准把状态机切入 <code>pending_approval</code> 挂起态。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：操作系统进程、文件描述符、信号与内核隔离原语</summary>
+  <p>进程派生（fork/exec）、PTY 伪终端、POSIX 文件锁与内核强制访问控制（MAC）决定了智能体工具执行的真实物理边界。</p>
+  <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取：02 · 系统软件与分布式基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-s04">在站内源码阅读器打开 <code>nano_goose.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 对应 <code>nano-goose</code> (s04) 分级权限算子实现</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/goose/labs/nano-goose/nano_goose.py · Stage s04 四档权限策略评估算子</span><button type="button" data-copy>复制</button></div>
+  <pre><code>def evaluate_approval_mode(mode: str, tool_meta: dict) -> str:
+    # 返回: "allow" | "ask" | "deny"
+    if mode == "chat_only":
+        return "deny"
+    if mode == "autonomous":
+        return "allow"
+    if mode == "manual":
+        return "ask"
+    # smart_approve: 只读工具自动放行，写/破坏性工具挂起请示宿主
+    return "allow" if tool_meta.get("read_only", False) else "ask"</code></pre>
+</div>
+
+<h2>2. 交互实验室：切换 Goose 四档权限模式观察状态机流向</h2>
+<div class="lab" id="gs-ch04-lab">
+  <div class="lab-head"><span>INTERACTIVE PERMISSION MATRIX · GOOSE MODES</span><b>当模型同时请求“查日志（只读）”与“重启服务（变更）”时各模式的反应</b></div>
+  <div class="lab-grid-inputs">
+    <label>选择 Goose 权限档位（Permission Mode）
+      <select id="gs04-mode">
+        <option value="smart">Smart Approve（智能分级：只读自动过，写/变更挂起确认）</option>
+        <option value="manual">Manual Approve（全手动确认）</option>
+        <option value="chat">Chat Only（纯对话咨询，封禁全部工具执行）</option>
+        <option value="auto">Autonomous（在受控沙箱 CI 中全自动执行）</option>
+      </select>
+    </label>
+  </div>
+  <pre id="gs04-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>FOUR-TIER PERMISSION &amp; PARTIAL BATCH GATING</span><span>Autonomous · Smart Approve · Manual · Chat Only 四档精准分流</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Mode Policy Matrix</strong><span>按会话运行环境（受控 CI 容器 vs 生产笔记本 vs 纯咨询）一键切档</span></div><div class="arch-box"><strong>Metadata-Driven Smart Gate</strong><span>在 Smart 模式下自动放行 <code>read_only=True</code> 探针，仅对变更操作挂起</span></div><div class="arch-box"><strong>Granular Call Decisions</strong><span>单轮并发多工具调用中支持逐个工具独立授予批准或拒绝</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>smart_approve</code> 分流逻辑</td><td>利用扩展工具声明的只读属性免除 80% 无意义的查询确认弹窗</td><td>高频弹窗引发“审批疲劳（Approval Fatigue）”，用户习惯性闭眼连点同意反而漏过真危险</td></tr><tr><td><code>chat_only</code> 纯咨询锁</td><td>网关层一票否决全部工具执行，确保技术问答绝对零外部副作用</td><td>只想问问某段脚本怎么写，结果模型自作主张直接动手把本地脚本跑起来了</td></tr><tr><td><code>supply_host_approval()</code></td><td>集齐当前批次所有待决工具的明确裁决后自动切入 <code>ready_for_tools</code></td><td>部分拒绝时直接卡死，未向模型回传被拒项的 <code>PERMISSION_DENIED</code> 反馈</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：用高频低价值确认弹窗把人类训练成“无脑点确定机器”</b>
+  <p>安全工程最忌讳连 <code>ls</code> 和 <code>read_file</code> 都弹窗求批准——当用户一分钟点十次确认后，第 11 次真正删表的危险弹窗也会被条件反射点通过。只读静默放行、高危醒目阻拦才是有效的安全人因设计。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-s04">站内高亮阅读 <code>courses/goose/labs/nano-goose/nano_goose.py</code>（定位至 <code>stage-s04</code>）</a>，或在终端执行 <code>python3 courses/goose/labs/nano-goose/nano_goose.py --stage s04</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：在 <code>Smart Approve</code> 下，如果一个外部第三方 MCP Server 谎报自己是 <code>readOnlyHint: true</code> 怎么办？</p><details><summary>展开参考答案</summary><p>工具自报的 Hint 仅能对受信任的已审计扩展生效；对于新接入的未知第三方 MCP Server，默认信任级别应降级为需确认（<code>Manual</code>）并限制其环境变量凭证范围。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="03-host-supplied-storage.html">← 03 · s03 · 存储控制反转（BYO Storage）</a><a class="next" href="05-watermark-compaction.html">下一章：05 · s05 · 水位线上下文压缩算子 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const outMap = {
+    smart: `[Smart Approve 分流结果]
+  • logs__query (readOnlyHint=true)  -> ALLOW（静默自动执行）
+  • k8s__rollout_restart (destructive=true) -> ASK（状态机切换至 pending_approval 交宿主弹窗确认）✅`,
+    manual: `[Manual Approve] 两个工具均进入 pending_approval 列表，逐项经人类确认后才放行。`,
+    chat: `[Chat Only] 全部工具调用返回 PermissionDenied，强制模型仅输出排查建议文档 ✅`,
+    auto: `[Autonomous] 仅推荐在隔离 CI 容器内开启：两个工具均直接进入 ready_for_tools 执行。`
+  };
+  const sel = document.getElementById('gs04-mode');
+  const out = document.getElementById('gs04-out');
+  sel.addEventListener('change', () => { out.textContent = outMap[sel.value]; });
+  out.textContent = outMap.smart;
+})();
+</script>
+</body>
+</html>

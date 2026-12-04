@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="解剖 Cline 的 replace_in_file 多块顺序解析算法，以及常驻开发服务器异步日志监控设计。">
+  <title>02 · s02 · 流式 Diff 编辑器与后台终端异步输出监听机制 · Cline · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/cline/cline" target="_blank" rel="noreferrer">Cline 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Cline · IDE 实时自愈与 Checkpoint 回滚 总览</a><div class="nav-group-label">一核多端与流式 Diff 交互</div><a href="00-multi-surface-core.html">00 · 一核多端架构全景</a><a href="01-task-controller-loop.html">01 · s01 · Task 人机协同状态机</a><a class="selected" href="02-diff-view-and-terminal-watch.html">02 · s02 · 流式 Diff 与终端监听</a><div class="nav-group-label">双模型协同、时光机与编译自愈</div><a href="03-dual-model-plan-act.html">03 · s03 · 异构双模型 Plan / Act</a><a href="04-shadow-git-checkpoints.html">04 · s04 · Shadow Git 快照回滚</a><a href="05-linter-diagnostic-self-heal.html">05 · s05 · Linter 实时诊断自愈环</a><div class="nav-group-label">渐进式规则技能与全栈复刻</div><a href="06-clinerules-skills-mcp.html">06 · s06 · .clinerules 与按需 Skills</a><a href="07-nano-cline-capstone.html">07 · 07 · nano-cline 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 02 <span>01-D Cline · 一核多端与流式 Diff 交互 · 约 35 分钟 · 含多块补丁实验</span></div>
+      <h1>s02 · 流式 Diff 编辑器与后台终端异步输出监听机制</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s02 · STREAMING DIFF &amp; ASYNC TERMINAL</span><span>cline/cline</span></div>
+        <div class="motto-quote">“Stream edits as structured SEARCH/REPLACE blocks; let long-running servers breathe in the background.”</div>
+        <div class="motto-sub">第二层剥洋葱：用单调游标推进的多段 <code>SEARCH / REPLACE</code> 一次完成文件多处局部修改，并支持后台常驻进程异步报错监听。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py#stage-s02" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_cline.py 源码 ↗</a></span>
+    <strong>当前点亮：s02 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-task-controller-loop.html"><small>s01</small><b>s01 · Task 人机协同状态机</b></a><a class="onion-node is-current" href="02-diff-view-and-terminal-watch.html"><small>s02</small><b>s02 · 流式 Diff 与终端监听</b></a><a class="onion-node" href="03-dual-model-plan-act.html"><small>s03</small><b>s03 · 异构双模型 Plan / Act</b></a><a class="onion-node" href="04-shadow-git-checkpoints.html"><small>s04</small><b>s04 · Shadow Git 快照回滚</b></a><a class="onion-node" href="05-linter-diagnostic-self-heal.html"><small>s05</small><b>s05 · Linter 实时诊断自愈环</b></a><a class="onion-node" href="06-clinerules-skills-mcp.html"><small>s06</small><b>s06 · .clinerules 与按需 Skills</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>整文件覆盖重写既费 Token 又易漏代码。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>引入按行序排列的多块 <code>SEARCH / REPLACE</code> 解析引擎与后台终端缓冲区。</p>
+  </div>
+</div>
+
+      
+<p class="lead">Cline 的 <code>replace_in_file</code> 允许在一次工具调用内按自上而下的行序提交多个 <code>SEARCH / REPLACE</code> 块，在流式生成过程中即可实时渲染编辑器红绿对比行。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：自回归解码、KV Prefix Cache 与注意力信噪比</summary>
+  <p>Transformer 推理引擎按前缀 Token 块严格匹配复用 KV Cache；任何头部动态抖动或冗长无效工具输出都会放大 Prefill 延迟并稀释有效注意力权重。</p>
+  <a href="../../../foundations/llm-and-inference.html" target="_blank" rel="noreferrer">向下钻取：04 · 大模型与推理系统基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py#stage-s02">在站内源码阅读器打开 <code>nano_cline.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 对应 <code>nano-cline</code> (s02) 多段 SEARCH/REPLACE 解析引擎</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/cline/labs/nano-cline/nano_cline.py · Stage s02 单调游标多块补丁应用器</span><button type="button" data-copy>复制</button></div>
+  <pre><code>def apply_search_replace_blocks(original: str, diff_spec: str) -> tuple[str, list[str]]:
+    pattern = re.compile(r"------- SEARCH\n(.*?)\n=======\n(.*?)\n\+\+\+\+\+\+\+ REPLACE", re.DOTALL)
+    blocks = pattern.findall(diff_spec)
+    if not blocks:
+        raise ValueError("No valid SEARCH/REPLACE blocks found")
+    cursor = 0
+    result_parts, summaries = [], []
+    for search_txt, replace_txt in blocks:
+        pos = original.find(search_txt, cursor)
+        if pos == -1:
+            raise ValueError(f"SEARCH block not found after offset {cursor}")
+        result_parts.extend([original[cursor:pos], replace_txt])
+        cursor = pos + len(search_txt)
+        summaries.append(f"-{len(search_txt.splitlines())}/+{len(replace_txt.splitlines())}")
+    result_parts.append(original[cursor:])
+    return "".join(result_parts), summaries</code></pre>
+</div>
+
+<h2>2. 交互实验：验证单调游标（Cursor-Advancing）防乱序覆盖</h2>
+<div class="lab" id="cl-ch02-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · MULTI-BLOCK SEARCH/REPLACE</span><b>观察游标递增匹配如何保证多处非连续编辑的确定性</b></div>
+  <div class="lab-grid-inputs">
+    <label>补丁块顺序情况
+      <select id="cl02-case">
+        <option value="ordered">正常从上到下排列 2 个 SEARCH/REPLACE 块</option>
+        <option value="reversed">异常情况：模型把文件底部的块写在了顶部的块前面</option>
+      </select>
+    </label>
+  </div>
+  <pre id="cl02-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>STREAMING SEARCH/REPLACE &amp; ASYNC TERMINAL</span><span>自上而下单调游标多块补丁 · 常驻进程转后台增量盯梢</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Ordered Conflict Markers</strong><span>按文件行序流式解析 <code>SEARCH / === / REPLACE</code> 多段块</span></div><div class="arch-box"><strong>Monotonic Cursor Matcher</strong><span>严格从上一块匹配终点向后推进游标，杜绝回退误伤前文</span></div><div class="arch-box"><strong>Background Terminal Detach</strong><span>长时开发服务就绪后解绑阻塞等待，后台持续捕获异常栈</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>replace_in_file</code> 多块协议</td><td>单次往返完成同一文件内多处非连续代码块修改，省去整文件重写</td><td>修改 800 行文件时用 <code>write_to_file</code> 重写全文，耗时慢 6 倍且常漏掉末尾函数</td></tr><tr><td>单调递增游标 <code>cursor</code></td><td>强制第 K+1 块只能在第 K 块位置之后匹配，失败则整次原子放弃</td><td>文件上下有两个相似 <code>return None</code> 时，两块补丁重复改在同一处</td></tr><tr><td><code>Proceed While Running</code> 终端池</td><td>允许 <code>npm run dev</code> 常驻后台运行并在后续轮次注入新崩溃日志</td><td>子进程不退出就永久卡死 <code>subprocess.run</code> 直到超时失败</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：对超过 300 行的存量源码文件默认使用全文覆盖写入</b>
+  <p>大模型输出长篇未改动代码时极易写出诸如 <code>// ... rest of code remains same ...</code> 的偷懒省略注释，若直接整文件覆写就会把原文件大段业务代码瞬间清空！存量修改必须走增量块协议。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py#stage-s02">站内高亮阅读 <code>courses/cline/labs/nano-cline/nano_cline.py</code>（定位至 <code>stage-s02</code>）</a>，或在终端执行 <code>python3 courses/cline/labs/nano-cline/nano_cline.py --stage s02</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么要维护单调递增的 <code>cursor</code> 只从上一块末尾往后查找？</p><details><summary>展开参考答案</summary><p>既防止多块修改区间相互踩踏，也能在上下半部存在相似代码结构时把后续块准确锚定在后文。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="01-task-controller-loop.html">← 01 · s01 · Task 人机协同状态机</a><a class="next" href="03-dual-model-plan-act.html">下一章：03 · s03 · 异构双模型 Plan / Act →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const sel = document.getElementById('cl02-case');
+  const out = document.getElementById('cl02-out');
+  function run() {
+    out.textContent = sel.value === 'ordered'
+      ? `[Block 1] 命中第 12 行 import 块 → 更新 cursor=148
+[Block 2] 从 cursor=148 向后命中第 90 行逻辑 → 原子完成两处修改 ✅`
+      : `[安全拒绝] 第 2 块位于 cursor=1820 之前，原子拒绝本次乱序补丁并提示模型按行序输出 ✅`;
+  }
+  sel.addEventListener('change', run);
+  run();
+})();
+</script>
+</body>
+</html>

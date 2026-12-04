@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="拆解 Cline Task 类的流式请求循环、ask/say 双向交互协议与分级自动审批矩阵。">
+  <title>01 · s01 · Controller 与 Task 执行状态机：人机协同流式交互内幕 · Cline · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/cline/cline" target="_blank" rel="noreferrer">Cline 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Cline · IDE 实时自愈与 Checkpoint 回滚 总览</a><div class="nav-group-label">一核多端与流式 Diff 交互</div><a href="00-multi-surface-core.html">00 · 一核多端架构全景</a><a class="selected" href="01-task-controller-loop.html">01 · s01 · Task 人机协同状态机</a><a href="02-diff-view-and-terminal-watch.html">02 · s02 · 流式 Diff 与终端监听</a><div class="nav-group-label">双模型协同、时光机与编译自愈</div><a href="03-dual-model-plan-act.html">03 · s03 · 异构双模型 Plan / Act</a><a href="04-shadow-git-checkpoints.html">04 · s04 · Shadow Git 快照回滚</a><a href="05-linter-diagnostic-self-heal.html">05 · s05 · Linter 实时诊断自愈环</a><div class="nav-group-label">渐进式规则技能与全栈复刻</div><a href="06-clinerules-skills-mcp.html">06 · s06 · .clinerules 与按需 Skills</a><a href="07-nano-cline-capstone.html">07 · 07 · nano-cline 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 01 <span>01-D Cline · 一核多端与流式 Diff 交互 · 约 35 分钟 · 含挂起恢复模拟</span></div>
+      <h1>s01 · Controller 与 Task 执行状态机：人机协同流式交互内幕</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s01 · HUMAN-IN-THE-LOOP TASK ENGINE</span><span>cline/cline</span></div>
+        <div class="motto-quote">“Treat human approval as a first-class async await inside the task loop.”</div>
+        <div class="motto-sub">第一层剥洋葱：看看 Cline 的 <code>Task</code> 如何用 <code>ask / say</code> 原语把“自动白名单放行”与“驳回附言纠偏”无缝编织进核心循环。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py#stage-s01" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_cline.py 源码 ↗</a></span>
+    <strong>当前点亮：s01 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-current" href="01-task-controller-loop.html"><small>s01</small><b>s01 · Task 人机协同状态机</b></a><a class="onion-node" href="02-diff-view-and-terminal-watch.html"><small>s02</small><b>s02 · 流式 Diff 与终端监听</b></a><a class="onion-node" href="03-dual-model-plan-act.html"><small>s03</small><b>s03 · 异构双模型 Plan / Act</b></a><a class="onion-node" href="04-shadow-git-checkpoints.html"><small>s04</small><b>s04 · Shadow Git 快照回滚</b></a><a class="onion-node" href="05-linter-diagnostic-self-heal.html"><small>s05</small><b>s05 · Linter 实时诊断自愈环</b></a><a class="onion-node" href="06-clinerules-skills-mcp.html"><small>s06</small><b>s06 · .clinerules 与按需 Skills</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>纯自动脚本无法在危险动作前优雅挂起并接收人类的修改批注。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>构建支持 <code>AutoApprovePolicy</code> 与“带批注驳回（Reject with Feedback）”的 <code>ClineTask</code> 循环。</p>
+  </div>
+</div>
+
+      
+<p class="lead">在人机结对中，用户在审批卡片上点 Reject 并输入一句“别引新包，复用内置模块”，Cline 不会抛异常停机，而是将这句人类反馈直接作为该次 <code>ToolResult</code> 送回模型当场改写方案。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：操作系统进程、文件描述符、信号与内核隔离原语</summary>
+  <p>进程派生（fork/exec）、PTY 伪终端、POSIX 文件锁与内核强制访问控制（MAC）决定了智能体工具执行的真实物理边界。</p>
+  <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取：02 · 系统软件与分布式基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py#stage-s01">在站内源码阅读器打开 <code>nano_cline.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 对应 <code>nano-cline</code> (s01) 人机协同 Task 循环实现</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/cline/labs/nano-cline/nano_cline.py · Stage s01 审批与批注纠偏内核</span><button type="button" data-copy>复制</button></div>
+  <pre><code>class ClineTask:
+    def step_tool(self, call: dict, approval_handler) -> dict:
+        if not self.auto_approve_policy.allows(call["name"], call["args"]):
+            decision = approval_handler(call)
+            if not decision["approved"]:
+                return {
+                    "status": "rejected_by_user",
+                    "feedback": decision.get("feedback", "User denied this tool action."),
+                }
+        return self.tools.execute(call["name"], call["args"])</code></pre>
+</div>
+
+<h2>2. 交互模拟器：测试 Auto-Approve 与带批注驳回</h2>
+<div class="lab" id="cl-ch01-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · APPROVAL &amp; FEEDBACK LOOP</span><b>调整自动审批范围并模拟人类点击“批准”或“带意见驳回”</b></div>
+  <div class="lab-grid-inputs">
+    <label>自动审批配置
+      <select id="cl01-pol">
+        <option value="safe">默认稳健档：工作区内读写自动放行，终端命令需确认</option>
+        <option value="strict">严格审查档：修改文件也需先预览 Diff 点批准</option>
+      </select>
+    </label>
+    <label>面对终端命令审批卡片时的操作
+      <select id="cl01-user">
+        <option value="feedback">点击 Reject 并附言："不要装新依赖，用标准库 hashlib"</option>
+        <option value="approve">核对无误后点击 Approve 放行</option>
+      </select>
+    </label>
+  </div>
+  <pre id="cl01-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>ASYNC ASK / SAY HUMAN-IN-THE-LOOP ENGINE</span><span>白名单静默直通 · 敏感动作挂起等待“批准或批注纠偏”</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Auto-Approve Policy Filter</strong><span>按只读、区内编辑、外部路径与高危命令四维矩阵预筛</span></div><div class="arch-box"><strong>Async <code>ask()</code> Suspension</strong><span>未命中白名单时挂起当前步并将 Diff/命令推至前端审阅卡</span></div><div class="arch-box"><strong>Feedback-Driven Recovery</strong><span>用户点击驳回并附言时，将人类指导封装为 ToolResult 即刻转向</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>AutoApprovePolicy</code></td><td>细粒度区分区内文件编辑与区外系统路径、只读查询与副作用命令</td><td>要么每读一个文件都弹窗把人烦死，要么全放行把生产配置改坏</td></tr><tr><td><code>task.ask() → { approved, feedback }</code></td><td>将人类的拒绝原因作为结构化上下文无缝喂回当前推理步</td><td>点拒绝后直接抛错终止整轮任务，前面读了 10 个文件的上下文白白作废</td></tr><tr><td>流式 <code>say()</code> 增量渲染</td><td>边生成边向宿主 UI 推送思考进度与局部补丁预览</td><td>黑屏苦等 30 秒才一次性蹦出大段修改，人类无法在跑偏初期及时喊停</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：把“人工拒绝”当成系统异常（Exception）直接崩掉循环</b>
+  <p>在结对编程里，人类的驳回附言（例如“别引第三方库，用内置标准库”）是含金量最高的上下文引导信号！将其正常作为该次工具调用的观测结果写回历史，模型就能在下一秒顺滑改走正确路线。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py#stage-s01">站内高亮阅读 <code>courses/cline/labs/nano-cline/nano_cline.py</code>（定位至 <code>stage-s01</code>）</a>，或在终端执行 <code>python3 courses/cline/labs/nano-cline/nano_cline.py --stage s01</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么事前驳回并附言比等命令跑完再去撤回高效得多？</p><details><summary>展开参考答案</summary><p>避免了耗时且污染锁文件的副作用落地，并将纠偏意图直接绑定在当前步思维链上。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="00-multi-surface-core.html">← 00 · 一核多端架构全景</a><a class="next" href="02-diff-view-and-terminal-watch.html">下一章：02 · s02 · 流式 Diff 与终端监听 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function run() {
+    const pol = $('cl01-pol').value;
+    const user = $('cl01-user').value;
+    const s1 = pol === 'safe' ? `[Tool 1] read_file → 命中白名单自动放行 ✅` : `[Tool 1] read_file → 人工确认通过`;
+    const s2 = user === 'feedback'
+      ? `[Tool 2] execute_command("npm install") → 用户驳回并附言 → 模型下一步立即改用内置模块完成 ✅`
+      : `[Tool 2] execute_command("npm test") → 用户批准执行并返回测试结果 ✅`;
+    $('cl01-out').textContent = `${s1}
+${s2}`;
+  }
+  ['cl01-pol', 'cl01-user'].forEach(id => $(id).addEventListener('change', run));
+  run();
+})();
+</script>
+</body>
+</html>

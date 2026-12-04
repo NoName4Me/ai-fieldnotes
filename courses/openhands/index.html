@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="深入拆解 OpenHands/OpenHands 与新一代 software-agent-sdk（及 SWE-agent ACI 经典理论对照）：完整掌握 (Action, Observation) 时间序列事件溯源、V0 EventStream 到 V1 同步会话架构重构、Docker/K8s/IPython/Browser 全隔离沙箱、Condenser 上下文压缩流水线与 SecurityAnalyzer 风险策略。">
+  <title>01-G · OpenHands · 事件流总线与重容器沙箱 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../assets/style.css">
+  <link rel="stylesheet" href="course.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../index.html">工作台</a>
+      <a href="../harness/index.html" class="active">Agent Harness</a>
+      <a href="../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/OpenHands/OpenHands" target="_blank" rel="noreferrer">OpenHands 源码 ↗</a>
+    </nav>
+  </header>
+  <main>
+    <section class="course-hero">
+      <div class="eyebrow"><i></i> COURSE 01-G / AGENT HARNESS SUB-TRACK <span><a href="../harness/index.html" style="color:inherit;text-decoration:underline;">↖ 返回 Agent Harness 七大开源产品总览</a></span></div>
+      <div class="course-hero-grid">
+        <div>
+          <div class="course-label">CONTAINERIZED RUNTIME &amp; EVENT-STREAM HARNESS</div>
+          <h1>OpenHands · 事件流总线<br><em>与重容器沙箱</em>。</h1>
+          <p>当你要打造一个像 Devin 那样<strong>跑在云端独立虚拟机/容器里，能自己起数据库、写代码、跑有状态 Jupyter 内核、甚至打开无头浏览器点页面验收</strong>的全自治软件工程师时，前面所有的“宿主机进程模式”都不够用了。<a href="https://github.com/OpenHands/OpenHands" target="_blank" rel="noreferrer">OpenHands</a>（94k+ Stars）正是云端重隔离自治流派的集大成标杆！</p>
+          <div class="course-facts">
+            <span><b>8</b> 章源码拆解</span>
+            <span><b>s01→s06</b> 剥洋葱递进机制</span>
+            <span><b>nano-openhands</b> 可运行微缩实战</span>
+          </div>
+          <div class="course-hero-actions">
+            <a class="primary" href="chapters/00-v0-eventstream-to-v1-sdk.html">从第 00 章架构全景开始 →</a>
+            <a class="btn-secondary" href="../../reader.html?doc=courses/openhands/labs/nano-openhands/README.md">查看 nano-openhands 实战指南</a>
+          </div>
+        </div>
+        <div class="course-stamp">
+          <div class="stamp-ring">01-G <small>OPENHANDS + V1 SDK</small></div>
+          <div class="stamp-copy">CodeAct ACI.<br>Isolated Runtime.<br>V1 SDK Evolution.<span>— OpenHands/OpenHands</span></div>
+          <div class="wb-progress-wrap" data-track-progress="openhands">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="course-disclaimer">本子课程基于上游仓库 <a href="https://github.com/OpenHands/OpenHands" target="_blank" rel="noreferrer">OpenHands/OpenHands</a>（MIT License）公开架构与源码剖析整理，并融合 <a href="https://github.com/shareAI-lab/learn-claude-code" target="_blank" rel="noreferrer">learn-claude-code</a> 渐进式洋葱模型构建本机零依赖可验证实验。</div>
+    </section>
+
+    <section id="architecture" class="section course-map">
+      <div class="section-head">
+        <div><div class="kicker">SYSTEM ANATOMY / 源码骨架总图</div><h2>一句话看穿 OpenHands 的架构取舍</h2></div>
+        <a class="text-link" href="chapters/01-action-observation-loop.html">直接进入 s01 最小循环 →</a>
+      </div>
+      <div class="map-grid">
+        <div class="map-sidebar"><span>PARADIGM</span><b>CodeAct + SWE-agent ACI</b><small>用持久 Bash + IPython 代码动作空间取代碎工具</small><span>EVOLUTION</span><b>V0 EventStream → V1 SDK</b><small>从耦合中心总线演进为模块化 Conversation + EventStore</small><span>SANDBOX</span><b>Docker / K8s Action Server</b><small>独立容器内驻留 REST 执行守护进程、终端与浏览器</small><span>LONG-HORIZON</span><b>Condenser + SecurityAnalyzer</b><small>百步长程轨迹滑动摘要压缩 + 每步风险评级拦截</small></div>
+        <div class="map-diagram">
+          <div class="map-label">OPENHANDS V0 EVENTSTREAM → V1 SOFTWARE-AGENT-SDK STACK</div>
+          <div class="pipeline-visual"><div class="pipe-node">Web Cloud Studio / GitHub Issue Bot / CLI / Evaluation Harness<small>多租户任务调度，每个会话独占隔离沙箱实例</small></div><i>↓</i><div class="pipe-node">Agent + Conversation + EventStore (Chronological Action/Observation)<small>严格追加式事件账本，天然产出高质量 SFT/RL 微调轨迹</small></div><i>↓</i><div class="pipe-node">Condenser Pipeline + SecurityAnalyzer Confirmation Gate<small>送入 LLM 前动态折叠陈旧观察 · 执行前评估命令破坏风险</small></div><i>↓</i><div class="pipe-node pipe-final">Remote Container Runtime (Bash PTY + IPython Kernel + Browser + ACI Editor)<small>Agent 运行在容器外安全控制面，仅通过受控协议驱动沙箱内执行服务器</small></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section"><div class="section-head"><div><div class="kicker">ARCHITECTURE EVOLUTION &amp; ACI / 架构代际演进与人机/机机界面设计</div><h2>从 V0 EventStream 到 V1 SDK 的深刻重构，以及 CodeAct 与 SWE-agent ACI 黄金法则</h2></div><span class="section-index">00 — 02</span></div><div class="chapter-list"><a class="chapter" href="chapters/00-v0-eventstream-to-v1-sdk.html"><span class="chapter-no">00</span><div><small>ARCHITECTURE OVERVIEW &amp; V1 LESSON</small><b>从 V0 EventStream 到 V1 software-agent-sdk：云端全栈 Agent 架构演进</b><p>深度复盘 OpenHands 从 V0 (AgentController + 中心异步 EventStream + Docker 强绑定) 演进到 V1 software-agent-sdk 的工程教训。</p></div><span class="chapter-meta">约 35 分钟 · 含代际重构复盘 ↗</span></a><a class="chapter" href="chapters/01-action-observation-loop.html"><span class="chapter-no">01</span><div><small>LAYER S01 · ACTION / OBSERVATION STREAM</small><b>s01 · (Action, Observation) 严格时序契约与 V1 同步会话回调循环</b><p>剖析 OpenHands 的核心事件分类学（CmdRun / IPythonRun / FileEdit / Browse / Finish）与 V1 会话驱动循环。</p></div><span class="chapter-meta">约 35 分钟 · 含时序事件流模拟 ↗</span></a><a class="chapter" href="chapters/02-codeact-and-aci.html"><span class="chapter-no">02</span><div><small>LAYER S02 · CODEACT &amp; ACI ERGONOMICS</small><b>s02 · CodeAct 与 SWE-agent ACI 法则：为什么 Python/Bash 动作空间完胜碎工具</b><p>深入剖析 CodeAct 用图灵完备代码替代碎 JSON 工具调用的效率跃升，以及 SWE-agent ACI 视窗浏览与语法防呆护栏原理。</p></div><span class="chapter-meta">约 45 分钟 · 含 ACI 防呆编辑器实验 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">EVENTSTORE, CONTAINER SANDBOX &amp; CONDENSER / 轨迹回放、重容器沙箱与百步压缩</div><h2>控制面与沙箱容器物理隔离、SecurityAnalyzer 风险拦截与 Condenser 压缩链</h2></div><span class="section-index">03 — 05</span></div><div class="chapter-list"><a class="chapter" href="chapters/03-eventstore-replay-trajectory.html"><span class="chapter-no">03</span><div><small>LAYER S03 · EVENTSTORE &amp; TRAJECTORY EXPORT</small><b>s03 · EventStore 审计日志、崩溃恢复与高质量 SFT/RL 轨迹导出</b><p>解剖 OpenHands EventStore 的目录组织、会话恢复对账，以及如何将线上真实修复记录转化为后训练微调数据集。</p></div><span class="chapter-meta">约 35 分钟 · 含轨迹回放与导出模拟 ↗</span></a><a class="chapter" href="chapters/04-docker-runtime-and-security.html"><span class="chapter-no">04</span><div><small>LAYER S04 · CONTAINER SANDBOX &amp; SECURITY ANALYZER</small><b>s04 · 重容器远程沙箱（Docker/SSH/Browser）与 SecurityAnalyzer 风险拦截</b><p>彻底讲透 OpenHands 将 Agent 控制面与容器内 Action Execution Server 物理分离的安全架构，以及 SecurityAnalyzer 的风险确认机制。</p></div><span class="chapter-meta">约 40 分钟 · 含双平面隔离模拟 ↗</span></a><a class="chapter" href="chapters/05-condenser-pipeline.html"><span class="chapter-no">05</span><div><small>LAYER S05 · PLUGGABLE CONDENSER PIPELINE</small><b>s05 · 对抗百步上下文退化：可插拔 Condenser 滑动窗口与摘要压缩流水线</b><p>剖析 OpenHands Condenser 家族的三明治窗口算法（Head Pinning + Amortized Summary + Tail Window）及其对缓存命中率的优化。</p></div><span class="chapter-meta">约 35 分钟 · 含首尾锚定压缩模拟 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">DELEGATION &amp; GRAND SYNTHESIS / 专家委派与七大开源流派终极总表</div><h2>子智能体委派、nano-openhands 全量复刻与整个 Harness 大专题毕业总揽</h2></div><span class="section-index">06 — 07</span></div><div class="chapter-list"><a class="chapter" href="chapters/06-agent-delegation-and-scale.html"><span class="chapter-no">06</span><div><small>LAYER S06 · SPECIALIST DELEGATION &amp; CLOUD SCALE</small><b>s06 · 专家子智能体委派（AgentDelegation）与多租户云端集群编排</b><p>剖析 OpenHands 的专家智能体委派协议（共享容器文件系统 + 独立记忆窗口）及云端 Kubernetes 沙箱池化调度架构。</p></div><span class="chapter-meta">约 40 分钟 · 含委派拓扑模拟 ↗</span></a><a class="chapter" href="chapters/07-nano-openhands-capstone.html"><span class="chapter-no">07</span><div><small>GRAND CAPSTONE · ALL 7 HARNESSES COMPARED</small><b>从 0 到 1 复刻 nano-openhands：六层合体实战与七大流派终极对照</b><p>跑通 nano-openhands 完整测试闭环，全景横评 DSH、Pi、OpenCode、Cline、Codex CLI、Goose 与 OpenHands 七大开源架构。</p></div><span class="chapter-meta">约 50 分钟 · 大专题毕业总复盘 ↗</span></a></div></section>
+
+    <section class="course-bottom">
+      <div><div class="kicker">BUILD TO UNDERSTAND</div><h2>光看源码不够，<br><em>亲手点亮 s01→s06 才算真正吃透。</em></h2></div>
+      <div><p>每一章都对应 <code>courses/openhands/labs/nano-openhands/</code> 中的一层真实增量机制——核心循环始终只有几十行，所有工程复杂度都被正交隔离在外围壳层中。</p><a href="chapters/07-nano-openhands-capstone.html">直达第 07 章五脏俱全合体复盘 →</a></div>
+    </section>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> 01-G OpenHands · 事件流总线与重容器沙箱</span>
+    <span><a href="../harness/index.html">↖ Agent Harness 大专题</a> · <a href="../../index.html">工作台首页 ↑</a></span>
+  </footer>
+  <script src="../../assets/catalog.js"></script>
+  <script src="../../assets/workbench.js"></script>
+</body>
+</html>

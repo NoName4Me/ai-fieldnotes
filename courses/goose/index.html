@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="深入拆解 Linux 基金会 Agentic AI Foundation (AAIF) 旗舰开源项目 aaif-goose/goose（原 block/goose）：掌握 oi-kit (Open Intelligence Kit) 可嵌入无状态 Rust 状态机、70+ MCP 原生扩展网格、宿主外部化存储（BYO Storage）、可挂起 Approval 算子与参数化 Recipes 工作流包。">
+  <title>01-F · Goose · oi-kit 状态机与 MCP 原生底座 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../assets/style.css">
+  <link rel="stylesheet" href="course.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../index.html">工作台</a>
+      <a href="../harness/index.html" class="active">Agent Harness</a>
+      <a href="../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/aaif-goose/goose" target="_blank" rel="noreferrer">Goose 源码 ↗</a>
+    </nav>
+  </header>
+  <main>
+    <section class="course-hero">
+      <div class="eyebrow"><i></i> COURSE 01-F / AGENT HARNESS SUB-TRACK <span><a href="../harness/index.html" style="color:inherit;text-decoration:underline;">↖ 返回 Agent Harness 七大开源产品总览</a></span></div>
+      <div class="course-hero-grid">
+        <div>
+          <div class="course-label">EMBEDDABLE STATE MACHINE &amp; MCP-NATIVE HARNESS</div>
+          <h1>Goose · oi-kit 状态机<br><em>与 MCP 原生底座</em>。</h1>
+          <p>如果说前面的产品大多首先是“一个给你直接用的编程终端/插件”，那么迁入 Linux 基金会 AAIF 旗下的 <a href="https://github.com/aaif-goose/goose" target="_blank" rel="noreferrer">Goose</a> 则走出了极具平台野心的一步：<strong>向下抽出可嵌入原生、服务端乃至 WebAssembly 的纯粹智能体状态机 <code>oi-kit</code>，向上围绕 MCP 标准与声明式 <code>Recipes</code> 把通用自动化变成可分发的代码包！</strong></p>
+          <div class="course-facts">
+            <span><b>8</b> 章源码拆解</span>
+            <span><b>s01→s06</b> 剥洋葱递进机制</span>
+            <span><b>nano-goose</b> 可运行微缩实战</span>
+          </div>
+          <div class="course-hero-actions">
+            <a class="primary" href="chapters/00-aaif-and-oikit-architecture.html">从第 00 章架构全景开始 →</a>
+            <a class="btn-secondary" href="../../reader.html?doc=courses/goose/labs/nano-goose/README.md">查看 nano-goose 实战指南</a>
+          </div>
+        </div>
+        <div class="course-stamp">
+          <div class="stamp-ring">01-F <small>AAIF / GOOSE &amp; OI-KIT</small></div>
+          <div class="stamp-copy">oi-kit Engine.<br>MCP Native.<br>Reusable Recipes.<span>— aaif-goose/goose</span></div>
+          <div class="wb-progress-wrap" data-track-progress="goose">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="course-disclaimer">本子课程基于上游仓库 <a href="https://github.com/aaif-goose/goose" target="_blank" rel="noreferrer">aaif-goose/goose</a>（Apache-2.0 License）公开架构与源码剖析整理，并融合 <a href="https://github.com/shareAI-lab/learn-claude-code" target="_blank" rel="noreferrer">learn-claude-code</a> 渐进式洋葱模型构建本机零依赖可验证实验。</div>
+    </section>
+
+    <section id="architecture" class="section course-map">
+      <div class="section-head">
+        <div><div class="kicker">SYSTEM ANATOMY / 源码骨架总图</div><h2>一句话看穿 Goose 的架构取舍</h2></div>
+        <a class="text-link" href="chapters/01-oikit-state-machine.html">直接进入 s01 最小循环 →</a>
+      </div>
+      <div class="map-grid">
+        <div class="map-sidebar"><span>SUBSTRATE</span><b>oi-kit State Machine</b><small>支持 Native / Server / WASM 及 Python/Kotlin 绑定</small><span>TOOL MESH</span><b>70+ MCP Extensions</b><small>所有能力皆为标准 MCP Server，零私有插件锁死</small><span>INVERSION</span><b>Host-Supplied Storage</b><small>引擎不绑死数据库，由宿主注入会话并随时挂起恢复</small><span>WORKFLOWS</span><b>Declarative Recipes + ACP</b><small>YAML 打包提示词/MCP/参数校验，一键复现团队 SOP</small></div>
+        <div class="map-diagram">
+          <div class="map-label">GOOSE + OI-KIT COMPOSABLE OPERATIONS STACK</div>
+          <div class="pipeline-visual"><div class="pipe-node">Goose Desktop (Electron) / Goose CLI / goose acp / Custom Host<small>通过统一状态步进或 ACP 协议消费底层智能体能力</small></div><i>↓</i><div class="pipe-node">Declarative Recipes (Parameters + System + MCP Extensions)<small>把一次性对话固化成可传参、可版本化分享的自动化配方</small></div><i>↓</i><div class="pipe-node">oi-kit Composable Operations (Step / Approve / Compact)<small>纯状态转换步进器：随时在审批边界暂停序列化，跨进程恢复</small></div><i>↓</i><div class="pipe-node pipe-final">MCP Router + 85+ Cloud Providers / In-Process Local LLM<small>原生挂载整个 MCP 生态 · 支持进程内本地权重或云端网关</small></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section"><div class="section-head"><div><div class="kicker">OI-KIT &amp; MCP MESH / 可嵌入状态机与全 MCP 架构</div><h2>为什么把存储和 UI 控制权彻底反转给宿主应用</h2></div><span class="section-index">00 — 02</span></div><div class="chapter-list"><a class="chapter" href="chapters/00-aaif-and-oikit-architecture.html"><span class="chapter-no">00</span><div><small>ARCHITECTURE OVERVIEW</small><b>从客户端到可嵌入引擎：Goose 与 oi-kit 双层 Rust 架构全景</b><p>梳理 Goose 在 AAIF 开放治理下的双层架构（oi-kit 核心状态机 vs Goose Desktop/CLI/ACP），理解其超越纯写代码的通用自动化定位。</p></div><span class="chapter-meta">约 30 分钟 · 源码全景 ↗</span></a><a class="chapter" href="chapters/01-oikit-state-machine.html"><span class="chapter-no">01</span><div><small>LAYER S01 · COMPOSABLE STEP STATE MACHINE</small><b>s01 · oi-kit 可组合状态机：把执行、审批与压缩拆成纯正交 Operation</b><p>深入拆解 oi-kit 风格显式步进状态机的状态转换图，掌握为什么 Yielding State Machine 是嵌入式 Agent 的黄金模式。</p></div><span class="chapter-meta">约 40 分钟 · 含步进状态机实验 ↗</span></a><a class="chapter" href="chapters/02-mcp-native-tool-router.html"><span class="chapter-no">02</span><div><small>LAYER S02 · MCP-NATIVE EXTENSION ROUTER</small><b>s02 · 原生 MCP 工具网格：动态 Schema 发现、命名空间与 70+ 扩展挂载</b><p>解剖 Goose 以 MCP 为唯一扩展契约的架构设计、双下划线命名空间防冲突路由与大响应资源引用机制。</p></div><span class="chapter-meta">约 35 分钟 · 含命名空间路由实验 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">BYO STORAGE, APPROVALS &amp; COMPACTION / 外部化持久、可挂起审批与压缩</div><h2>纯步进状态恢复、挂起式权限拦截算子与跨语言水位压缩</h2></div><span class="section-index">03 — 05</span></div><div class="chapter-list"><a class="chapter" href="chapters/03-host-supplied-storage.html"><span class="chapter-no">03</span><div><small>LAYER S03 · BRING YOUR OWN STORAGE</small><b>s03 · 存储控制反转（BYO Storage）：无状态恢复与 WASM / 多语言绑定</b><p>剖析 oi-kit 宿主提供存储（Host-Supplied Storage）的契约设计，演示一次对话横跨两个不同工作节点的无缝漂移。</p></div><span class="chapter-meta">约 35 分钟 · 含跨节点迁移模拟 ↗</span></a><a class="chapter" href="chapters/04-composable-approval-ops.html"><span class="chapter-no">04</span><div><small>LAYER S04 · COMPOSABLE APPROVAL OPERATION</small><b>s04 · 状态机级权限门禁：可挂起 Approval Operation 与外部 UI 解耦</b><p>剖析 Goose 的四档权限模式（特别是 Smart Approve 智能分级审批）以及单轮并发工具调用的部分挂起与恢复契约。</p></div><span class="chapter-meta">约 35 分钟 · 含多级权限实验 ↗</span></a><a class="chapter" href="chapters/05-watermark-compaction.html"><span class="chapter-no">05</span><div><small>LAYER S05 · WATERMARK COMPACTION OP</small><b>s05 · 跨宿主会话预算治理：水位线监控与无损上下文压缩算子</b><p>重点攻克上下文压缩中最容易引发线上 400 故障的“孤立 ToolResult 切分问题”，实现安全对齐的水位线压缩算子。</p></div><span class="chapter-meta">约 35 分钟 · 含工具对完整性实验 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">RECIPES &amp; CAPSTONE / 声明式配方包与全栈复刻</div><h2>Recipes 工作流分发、goose acp 后端模式与 nano-goose 实战</h2></div><span class="section-index">06 — 07</span></div><div class="chapter-list"><a class="chapter" href="chapters/06-declarative-recipes-and-acp.html"><span class="chapter-no">06</span><div><small>LAYER S06 · DECLARATIVE RECIPES &amp; ACP</small><b>s06 · 把经验打包成代码：参数化 Recipes 配方分发与 goose acp 子进程服务</b><p>详解 Goose Recipes 的结构规范（参数校验、依赖扩展声明、子配方组合）以及 goose acp 跨客户端后端协议。</p></div><span class="chapter-meta">约 40 分钟 · 含 Recipe 渲染实验 ↗</span></a><a class="chapter" href="chapters/07-nano-goose-capstone.html"><span class="chapter-no">07</span><div><small>CAPSTONE &amp; COMPARISON</small><b>从 0 到 1 复刻 nano-goose：六层合体实战与嵌入式选型总结</b><p>跑通 nano-goose 全量单元测试，深度对比 Codex CLI 与 Goose 两套 Rust 架构的设计重心差异。</p></div><span class="chapter-meta">约 45 分钟 · 完整复刻实验 ↗</span></a></div></section>
+
+    <section class="course-bottom">
+      <div><div class="kicker">BUILD TO UNDERSTAND</div><h2>光看源码不够，<br><em>亲手点亮 s01→s06 才算真正吃透。</em></h2></div>
+      <div><p>每一章都对应 <code>courses/goose/labs/nano-goose/</code> 中的一层真实增量机制——核心循环始终只有几十行，所有工程复杂度都被正交隔离在外围壳层中。</p><a href="chapters/07-nano-goose-capstone.html">直达第 07 章五脏俱全合体复盘 →</a></div>
+    </section>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> 01-F Goose · oi-kit 状态机与 MCP 原生底座</span>
+    <span><a href="../harness/index.html">↖ Agent Harness 大专题</a> · <a href="../../index.html">工作台首页 ↑</a></span>
+  </footer>
+  <script src="../../assets/catalog.js"></script>
+  <script src="../../assets/workbench.js"></script>
+</body>
+</html>

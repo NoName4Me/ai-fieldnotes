@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="拆解 Cline 的目录级 .clinerules 合并策略、Skills 两阶段按需加载与 MCP 桥接机制。">
+  <title>06 · s06 · .clinerules、按需渐进加载 Skills 与 MCP 生态桥接 · Cline · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/cline/cline" target="_blank" rel="noreferrer">Cline 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Cline · IDE 实时自愈与 Checkpoint 回滚 总览</a><div class="nav-group-label">一核多端与流式 Diff 交互</div><a href="00-multi-surface-core.html">00 · 一核多端架构全景</a><a href="01-task-controller-loop.html">01 · s01 · Task 人机协同状态机</a><a href="02-diff-view-and-terminal-watch.html">02 · s02 · 流式 Diff 与终端监听</a><div class="nav-group-label">双模型协同、时光机与编译自愈</div><a href="03-dual-model-plan-act.html">03 · s03 · 异构双模型 Plan / Act</a><a href="04-shadow-git-checkpoints.html">04 · s04 · Shadow Git 快照回滚</a><a href="05-linter-diagnostic-self-heal.html">05 · s05 · Linter 实时诊断自愈环</a><div class="nav-group-label">渐进式规则技能与全栈复刻</div><a class="selected" href="06-clinerules-skills-mcp.html">06 · s06 · .clinerules 与按需 Skills</a><a href="07-nano-cline-capstone.html">07 · 07 · nano-cline 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 06 <span>01-D Cline · 渐进式规则技能与全栈复刻 · 约 35 分钟 · 含渐进披露模拟</span></div>
+      <h1>s06 · .clinerules、按需渐进加载 Skills 与 MCP 生态桥接</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s06 · PROGRESSIVE DISCLOSURE &amp; MCP</span><span>cline/cline</span></div>
+        <div class="motto-quote">“Load global rules always, domain skills on demand, and external systems via MCP.”</div>
+        <div class="motto-sub">第六层剥洋葱：用常驻精简 <code>.clinerules</code> + 摘要索引按需展开的 <strong>Skills</strong> + 标准 <strong>MCP</strong>，兼顾丰富团队规范与极低窗口占用。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py#stage-s06" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_cline.py 源码 ↗</a></span>
+    <strong>当前点亮：s06 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-task-controller-loop.html"><small>s01</small><b>s01 · Task 人机协同状态机</b></a><a class="onion-node is-past" href="02-diff-view-and-terminal-watch.html"><small>s02</small><b>s02 · 流式 Diff 与终端监听</b></a><a class="onion-node is-past" href="03-dual-model-plan-act.html"><small>s03</small><b>s03 · 异构双模型 Plan / Act</b></a><a class="onion-node is-past" href="04-shadow-git-checkpoints.html"><small>s04</small><b>s04 · Shadow Git 快照回滚</b></a><a class="onion-node is-past" href="05-linter-diagnostic-self-heal.html"><small>s05</small><b>s05 · Linter 实时诊断自愈环</b></a><a class="onion-node is-current" href="06-clinerules-skills-mcp.html"><small>s06</small><b>s06 · .clinerules 与按需 Skills</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>把所有专项 SOP 常驻塞进系统提示词造成严重窗口浪费。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>引入两阶段按需展开的 <code>SkillRegistry</code>（初始仅注入一行描述，调用 <code>load_skill</code> 时才展开全文）。</p>
+  </div>
+</div>
+
+      
+<p class="lead">Cline 自身仓库的 <a href="https://github.com/cline/cline/blob/main/.clinerules/cline-overview.md" target="_blank" rel="noreferrer"><code>.clinerules/</code></a> 与按需 <strong>Skills</strong> 构成了清晰的二级上下文记忆层次：高频红线常驻，低频长篇 SOP 按需点亮。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：自回归解码、KV Prefix Cache 与注意力信噪比</summary>
+  <p>Transformer 推理引擎按前缀 Token 块严格匹配复用 KV Cache；任何头部动态抖动或冗长无效工具输出都会放大 Prefill 延迟并稀释有效注意力权重。</p>
+  <a href="../../../foundations/llm-and-inference.html" target="_blank" rel="noreferrer">向下钻取：04 · 大模型与推理系统基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py#stage-s06">在站内源码阅读器打开 <code>nano_cline.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 对应 <code>nano-cline</code> (s06) 渐进式 Skill 注册表实现</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/cline/labs/nano-cline/nano_cline.py · Stage s06 摘要索引与按需展开</span><button type="button" data-copy>复制</button></div>
+  <pre><code>class SkillRegistry:
+    def render_compact_index(self) -> str:
+        lines = [f"- {k}: {v['description']}" for k, v in sorted(self.skills.items())]
+        return "Available Skills (call load_skill to read full SOP):\n" + "\n".join(lines)
+
+    def load_skill(self, name: str) -> str:
+        if name not in self.skills:
+            return f"ERROR: unknown skill '{name}'"
+        return f"<skill name='{name}'>\n{self.skills[name]['body']}\n</skill>"</code></pre>
+</div>
+
+<h2>2. 交互测算：全量常驻 vs Skills 按需披露的窗口节省</h2>
+<div class="lab" id="cl-ch06-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · PROGRESSIVE DISCLOSURE SAVINGS</span><b>对比“全量塞入规则文件”与“摘要索引 + 按需加载”的上下文占用</b></div>
+  <div class="lab-grid-inputs">
+    <label>团队沉淀的专项 SOP 总数（每个约 2,500 Token）<input type="range" id="cl06-cnt" min="4" max="24" value="12"></label>
+    <label>本次任务实际用到的技能数<input type="range" id="cl06-used" min="0" max="3" value="1"></label>
+  </div>
+  <pre id="cl06-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>THREE-TIER CONTEXT &amp; CAPABILITY HIERARCHY</span><span>全局红线常驻 · 专项 SOP 摘要按需展开 · 外部系统走标准 MCP</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong><code>.clinerules/*.md</code> (Always-On)</strong><span>承载百字级全仓库硬红线与架构鸟瞰，随 Git 团队共享</span></div><div class="arch-box"><strong><code>Skills</code> (Lazy Two-Phase)</strong><span>平时仅占 1 行描述索引，命中任务时调用 <code>load_skill</code> 展开全文</span></div><div class="arch-box"><strong>MCP Servers (External I/O)</strong><span>连接外部监控、数据库元数据与设计稿资源</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>.clinerules/</code> 目录合并</td><td>按文件名顺序拼接简洁项目约定，固定在静态前缀区保护缓存</td><td>把两万字的各部门低频操作手册全塞进常驻规则，每步白烧数万 Token</td></tr><tr><td><code>SkillRegistry.compact_catalog()</code></td><td>初始仅暴露 <code>name + 1句话触发边界说明</code></td><td>Skill 描述含糊不清，导致模型要么忘了加载关键规范，要么乱加载无关大文档</td></tr><tr><td><code>load_skill(name)</code> 按需展开</td><td>仅在真正执行对应领域任务（如库表迁移）时才注入完整检查单</td><td>一次性把所有技能正文预加载进内存上下文，挤占宝贵的代码阅读空间</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：把高频硬约束藏在按需 Skill 里，或把低频长手册塞进常驻 Rules</b>
+  <p>凡是“每次写代码都绝不能违反的底线”（如包管理器命令、禁止手改生成代码目录）必须放在常驻 <code>.clinerules</code>；凡是“十次任务才遇上一次的长篇步骤手册”（如发版 SOP）才应该做成按需加载的 Skill。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py#stage-s06">站内高亮阅读 <code>courses/cline/labs/nano-cline/nano_cline.py</code>（定位至 <code>stage-s06</code>）</a>，或在终端执行 <code>python3 courses/cline/labs/nano-cline/nano_cline.py --stage s06</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么 Skill 的一行 <code>description</code> 必须写清适用与不适用边界？</p><details><summary>展开参考答案</summary><p>路由阶段模型只能看到名称和一行描述，清晰的触发条件能避免漏调或误载入无关大文档。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="05-linter-diagnostic-self-heal.html">← 05 · s05 · Linter 实时诊断自愈环</a><a class="next" href="07-nano-cline-capstone.html">下一章：07 · 07 · nano-cline 合体复盘 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function calc() {
+    const cnt = parseInt($('cl06-cnt').value, 10);
+    const used = Math.min(cnt, parseInt($('cl06-used').value, 10));
+    const eager = cnt * 2500;
+    const lazy = cnt * 45 + used * 2500;
+    $('cl06-out').textContent =
+`全量塞入需占 ${eager.toLocaleString()} Token；采用渐进式 Skills 后仅占 ${lazy.toLocaleString()} Token（节省 ${(((eager - lazy) / eager) * 100).toFixed(1)}% 窗口空间）✅`;
+  }
+  ['cl06-cnt', 'cl06-used'].forEach(id => $(id).addEventListener('input', calc));
+  calc();
+})();
+</script>
+</body>
+</html>

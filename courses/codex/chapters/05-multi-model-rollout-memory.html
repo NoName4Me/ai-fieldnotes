@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="剖析 Codex 的多模型职责矩阵、从历史 Rollout 轨迹异步提炼结构化仓库记忆，以及长程任务自动压缩。">
+  <title>05 · s05 · 多模型分级协同：主模型编码、Guardian 审计与 Mini 模型记忆提炼 · Codex CLI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/openai/codex" target="_blank" rel="noreferrer">Codex CLI 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Codex CLI · Rust 内核与 OS 原生沙箱 总览</a><div class="nav-group-label">多 Crate 内核与补丁人体工学</div><a href="00-rust-workspace-overview.html">00 · Rust 多 Crate 架构全景</a><a href="01-codex-core-state-machine.html">01 · s01 · codex-core 异步状态机</a><a href="02-structured-apply-patch.html">02 · s02 · apply_patch 补丁协议</a><div class="nav-group-label">轨迹、内核沙箱与分级模型</div><a href="03-rollout-log-and-exec-json.html">03 · s03 · Rollout 日志与 CI JSON</a><a href="04-os-native-sandbox.html">04 · s04 · Seatbelt/Landlock 原生沙箱</a><a class="selected" href="05-multi-model-rollout-memory.html">05 · s05 · 多模型记忆提炼与压缩</a><div class="nav-group-label">JSON-RPC 服务化与全栈复刻</div><a href="06-app-server-and-subagents.html">06 · s06 · app-server 与并行子智能体</a><a href="07-nano-codex-capstone.html">07 · 07 · nano-codex 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 05 <span>01-E Codex CLI · 轨迹、内核沙箱与分级模型 · 约 35 分钟 · 含记忆提炼模拟</span></div>
+      <h1>s05 · 多模型分级协同：主模型编码、Guardian 审计与 Mini 模型记忆提炼</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s05 · MULTI-MODEL MEMORY EXTRACTION</span><span>openai/codex</span></div>
+        <div class="motto-quote">“Don&#x27;t burn frontier reasoning tokens summarizing old logs — distill rollout memories with fast mini models.”</div>
+        <div class="motto-sub">第五层剥洋葱：现代顶级 Agent 早已不是内部只调一个 <code>MODEL_NAME</code> 的单脑系统。看看 Codex 如何分工协作主编码模型、安全审查模型与轻量级轨迹记忆提炼模型。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py#stage-s05" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_codex.py 源码 ↗</a></span>
+    <strong>当前点亮：s05 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-codex-core-state-machine.html"><small>s01</small><b>s01 · codex-core 异步状态机</b></a><a class="onion-node is-past" href="02-structured-apply-patch.html"><small>s02</small><b>s02 · apply_patch 补丁协议</b></a><a class="onion-node is-past" href="03-rollout-log-and-exec-json.html"><small>s03</small><b>s03 · Rollout 日志与 CI JSON</b></a><a class="onion-node is-past" href="04-os-native-sandbox.html"><small>s04</small><b>s04 · Seatbelt/Landlock 原生沙箱</b></a><a class="onion-node is-current" href="05-multi-model-rollout-memory.html"><small>s05</small><b>s05 · 多模型记忆提炼与压缩</b></a><a class="onion-node" href="06-app-server-and-subagents.html"><small>s06</small><b>s06 · app-server 与并行子智能体</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>每次开新会话，Agent 对昨天刚踩过的项目构建怪癖（比如必须先设某个环境变量才能跑通测试）一无所知，只能重新撞墙。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>引入跨会话的 <code>RolloutMemoryExtractor</code>（由低延迟 Mini 模型从已完成轨迹中提炼可复用的项目事实）与长程上下文远程/本地压缩。</p>
+  </div>
+</div>
+
+      
+<p class="lead">观察 <a href="https://github.com/openai/codex" target="_blank" rel="noreferrer">openai/codex</a> 的近期架构演进（参见 <a href="https://arxiv.org/html/2604.03515v1" target="_blank" rel="noreferrer">开源 Coding Agent 架构综述</a>），一个极其清晰的趋势是<strong>Harness 内部的多模型专业化分工</strong>。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：算力带宽比（Roofline）与异构模型分级调度账本</summary>
+  <p>长上下文 Agent 90% 以上的成本花在历史输入扫描（Prefill 与 KV 访存），合理组合旗舰慢思考模型与高吞吐编码模型能带来数量级的成本收益。</p>
+  <a href="../../../foundations/hardware-computing.html" target="_blank" rel="noreferrer">向下钻取：01 · 计算机硬件与体系结构 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py#stage-s05">在站内源码阅读器打开 <code>nano_codex.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 三类模型在同一个 Harness 里的协同流水线</h2>
+<table class="data-table">
+  <thead><tr><th>角色槽位</th><th>延迟与算力特征</th><th>承担的精确职责</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Primary Coding Model</strong></td><td>旗舰代码与工具推理模型</td><td>负责复杂代码阅读、跨文件架构推理与输出精确的 <code>apply_patch</code></td></tr>
+    <tr><td><strong>Guardian Safety Model</strong></td><td>高吞吐策略评估模型</td><td>在命令申请越过默认沙箱或触发外部连接时，独立评估是否存在提示词注入或误删风险</td></tr>
+    <tr><td><strong>Mini Memory / Summary Model</strong></td><td>极低成本轻量高速模型</td><td>后台异步扫描已完结的 Rollout 日志，提炼高信噪比的仓库级经验卡片（如特殊测试命令、目录陷阱）供后续会话复用</td></tr>
+  </tbody>
+</table>
+
+<h2>2. 对应 <code>nano-codex</code> (s05) 轨迹经验提炼与上下文压缩</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/codex/labs/nano-codex/nano_codex.py · Stage s05 Rollout 经验提炼器</span><button type="button" data-copy>复制</button></div>
+  <pre><code>class RolloutMemoryBank:
+    def __init__(self):
+        self.facts: list[str] = []
+
+    def extract_from_rollout(self, events: list[dict]) -> list[str]:
+        # 从前序踩坑恢复事件中提炼可复用构建/架构事实，避免下次会话重复试错
+        learned = []
+        for ev in events:
+            if ev.get("kind") == "command_fix_note":
+                fact = ev["fact"]
+                if fact not in self.facts:
+                    self.facts.append(fact)
+                    learned.append(fact)
+        return learned</code></pre>
+</div>
+
+<h2>3. 交互推演：对比有无跨 Rollout 记忆提炼的第 2 天开发效率</h2>
+<div class="lab" id="cx-ch05-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · CROSS-ROLLOUT MEMORY DISTILLATION</span><b>看看昨天踩过的构建环境坑今天如何零试错直接绕开</b></div>
+  <div class="step-tabs" id="cx05-tabs">
+    <button type="button" class="step-tab active" data-idx="0">开启 Mini 模型 Rollout 经验提炼</button>
+    <button type="button" class="step-tab" data-idx="1">无跨会话提炼（每天失忆重踩坑）</button>
+  </div>
+  <pre id="cx05-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>SPECIALIZED MULTI-MODEL PIPELINE</span><span>主模型专注硬核编码 · 安全模型盯防提权 · 轻量模型异步提炼仓库记忆</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Primary Frontier Coder</strong><span>将宝贵的推理算力集中在跨文件代码理解与补丁生成</span></div><div class="arch-box"><strong>Fast Guardian Evaluator</strong><span>毫秒级低成本旁路审查敏感命令意图与提示词注入迹象</span></div><div class="arch-box"><strong>Async Mini Memory Distiller</strong><span>从历史成功 Rollout 中提炼可复用的测试命令与环境事实</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td>主从模型解耦配置</td><td>不同职责槽位各自选用延迟与单价最匹配的专业模型</td><td>拿昂贵慢速的主推理模型去干每步常规风险打分和后台日志归纳</td></tr><tr><td><code>RolloutMemoryBank</code></td><td>只提炼跨提交稳定的构建/测试命令与架构约束，过滤临时行号</td><td>把某次报错的具体行号存进长期记忆，代码变动后反而误导后续会话</td></tr><tr><td>长程轨迹摘要压缩</td><td>突破窗口阈值时将早期探索轮次压成高密度交接状态</td><td>长会话尾段推理延迟随步数平方级恶化</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：把未经核实的失败猜测也一股脑存进跨会话长期记忆</b>
+  <p>长期记忆库一旦混入错误结论（Memory Poisoning），会让以后每一次新会话都从第一秒开始带着偏见走弯路！只有最终通过了验证（如测试由红变绿）的稳定环境事实才允许入库。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py#stage-s05">站内高亮阅读 <code>courses/codex/labs/nano-codex/nano_codex.py</code>（定位至 <code>stage-s05</code>）</a>，或在终端执行 <code>python3 courses/codex/labs/nano-codex/nano_codex.py --stage s05</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：从历史 Rollout 自动提炼项目记忆时，为什么必须严格过滤掉“某次临时调试的动态行号或一次性报错输出”，只保留稳定的命令与约定？</p><details><summary>展开参考答案</summary><p>代码行号每天随提交漂移，若把易过期的临时行号写进长期记忆，反而会在几天后误导主模型去错误的位置找代码（即记忆腐化 Memory Staleness）。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="04-os-native-sandbox.html">← 04 · s04 · Seatbelt/Landlock 原生沙箱</a><a class="next" href="06-app-server-and-subagents.html">下一章：06 · s06 · app-server 与并行子智能体 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const txt = [
+    `[Day 1 Rollout 完结后台任务] Mini 模型从 4 次失败重试中提炼出稳定事实：
+  Fact: "本仓库跑集成测试必须携带 TEST_DB_IN_MEMORY=1，否则会连接超时"
+[Day 2 新会话启动] 自动装载该条 22-Token 经验 → 首次执行测试直接 1 次全绿通过（省掉 4 轮试错与 35 秒等待）✅`,
+    `[Day 2 新会话启动 · 无记忆库] 模型照常先裸跑 cargo test → 超时失败 → 翻查 Makefile → 再查配置，每天重复交一遍相同的试错税 ❌`
+  ];
+  document.querySelectorAll('#cx05-tabs .step-tab').forEach((b, i) => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('#cx05-tabs .step-tab').forEach(x => x.classList.toggle('active', x === b));
+      document.getElementById('cx05-out').textContent = txt[i];
+    });
+  });
+  document.getElementById('cx05-out').textContent = txt[0];
+})();
+</script>
+</body>
+</html>

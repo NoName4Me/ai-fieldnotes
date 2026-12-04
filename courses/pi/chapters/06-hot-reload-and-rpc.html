@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="拆解 Pi 现场自编程热重载闭环、Interactive/Print/RPC/SDK 四运行模式与无上下文污染的子智能体协同。">
+  <title>06 · s06 · /reload 现场自修改、RPC/SDK 四运行模式与文件交接子智能体 · Pi · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/earendil-works/pi" target="_blank" rel="noreferrer">Pi 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Pi · 极简微内核与自扩展 Harness 总览</a><div class="nav-group-label">极简微内核基石</div><a href="00-philosophy-and-monorepo.html">00 · 减法哲学与四包全景</a><a href="01-minimal-core-loop.html">01 · s01 · 最小循环与统一模型流</a><a href="02-four-atomic-tools.html">02 · s02 · 四个原子工具设计</a><div class="nav-group-label">会话树、护栏与压缩</div><a href="03-dag-session-tree.html">03 · s03 · 单向 DAG 会话树</a><a href="04-in-process-extensions.html">04 · s04 · 进程内扩展与安全拦截</a><a href="05-transparent-compaction.html">05 · s05 · 透明预算与 Compaction</a><div class="nav-group-label">热重载自进化与全栈合体</div><a class="selected" href="06-hot-reload-and-rpc.html">06 · s06 · 热重载自修改与 RPC/SDK</a><a href="07-nano-pi-capstone.html">07 · 07 · nano-pi 合体与横向对比</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 06 <span>01-B Pi · 热重载自进化与全栈合体 · 约 40 分钟 · 含自扩展流模拟</span></div>
+      <h1>s06 · /reload 现场自修改、RPC/SDK 四运行模式与文件交接子智能体</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s06 · LIVE RELOAD &amp; HEADLESS RPC</span><span>earendil-works/pi</span></div>
+        <div class="motto-quote">“Why wait for a vendor release when the agent can write its own extension and /reload itself in two seconds?”</div>
+        <div class="motto-sub">来到剥洋葱第六层：看看 <a href="https://github.com/earendil-works/pi" target="_blank" rel="noreferrer">Pi</a> 如何靠“热重载自扩展 + 四种接入模式 + 文件交接子智能体”，以极简内核撬动复杂团队工作流。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-s06" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_pi.py 源码 ↗</a></span>
+    <strong>当前点亮：s06 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-minimal-core-loop.html"><small>s01</small><b>s01 · 最小循环与统一模型流</b></a><a class="onion-node is-past" href="02-four-atomic-tools.html"><small>s02</small><b>s02 · 四个原子工具设计</b></a><a class="onion-node is-past" href="03-dag-session-tree.html"><small>s03</small><b>s03 · 单向 DAG 会话树</b></a><a class="onion-node is-past" href="04-in-process-extensions.html"><small>s04</small><b>s04 · 进程内扩展与安全拦截</b></a><a class="onion-node is-past" href="05-transparent-compaction.html"><small>s05</small><b>s05 · 透明预算与 Compaction</b></a><a class="onion-node is-current" href="06-hot-reload-and-rpc.html"><small>s06</small><b>s06 · 热重载自修改与 RPC/SDK</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>s05 是完整的单进程终端 Agent，但每次加新工具要手动重启，也缺乏供桌面端或父智能体调用的标准进程间协议。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>打通运行时模块热重载（<code>reload_extensions()</code>）、JSON-RPC 标准输入输出服务模式，以及基于独立上下文的子智能体委派。</p>
+  </div>
+</div>
+
+      
+<p class="lead">在 <a href="https://pi.dev/" target="_blank" rel="noreferrer">Pi</a> 中，如果你需要一个团队专有的接口契约检查工具，只需让正在运行的 Pi 往 <code>.pi/extensions/</code> 写一个模块并执行 <code>/reload</code>——不断会话、不丢记忆，两秒钟后它就已经调用上自己刚写好的新工具了。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：操作系统进程、文件描述符、信号与内核隔离原语</summary>
+  <p>进程派生（fork/exec）、PTY 伪终端、POSIX 文件锁与内核强制访问控制（MAC）决定了智能体工具执行的真实物理边界。</p>
+  <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取：02 · 系统软件与分布式基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-s06">在站内源码阅读器打开 <code>nano_pi.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 四种运行模式共用同一颗内核</h2>
+<table class="data-table">
+  <thead><tr><th>运行模式</th><th>启动方式与传输协议</th><th>典型工程用途</th></tr></thead>
+  <tbody>
+    <tr><td><strong>1. Interactive Mode</strong></td><td>默认终端启动，基于 <code>pi-tui</code> 渲染</td><td>人类日常结对编程、<code>/tree</code> 分叉探索与 <code>/reload</code> 交互调优</td></tr>
+    <tr><td><strong>2. Print / JSON Mode</strong></td><td><code>pi -p "修复单元测试" --mode json</code></td><td>CI/CD 自动化修单、批量迁移脚本与离线基准评测</td></tr>
+    <tr><td><strong>3. RPC Mode</strong></td><td><code>pi --mode rpc</code>（JSON Lines over stdio）</td><td>跨语言宿主集成：让桌面端或上层助理（如 OpenClaw）把 Pi 当无头引擎驱动</td></tr>
+    <tr><td><strong>4. SDK Mode</strong></td><td><code>createAgentSession()</code> 编程调用</td><td>在 Node/Bun 服务中零进程开销实例化多个隔离会话</td></tr>
+  </tbody>
+</table>
+
+<h2>2. 对应 <code>nano-pi</code> (s06) 动态模块热重载与 RPC 协议</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/pi/labs/nano-pi/nano_pi.py · Stage s06 importlib 热重载扩展模块</span><button type="button" data-copy>复制</button></div>
+  <pre><code>def reload_extensions_from_dir(ext_dir: Path, tools: ToolRegistry, ext_host: ExtensionHost) -> list[str]:
+    loaded = []
+    for py_file in sorted(ext_dir.glob("*.py")):
+        spec = importlib.util.spec_from_file_location(py_file.stem, py_file)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        if hasattr(module, "register"):
+            module.register(tools, ext_host)
+            loaded.append(py_file.stem)
+    return loaded</code></pre>
+</div>
+
+<h2>3. 交互演练：体验“现场造工具 → <code>/reload</code> → 立即调用”闭环</h2>
+<div class="lab" id="pi-ch06-lab">
+  <div class="lab-head"><span>INTERACTIVE WALKTHROUGH · SELF-MODIFYING HARNESS</span><b>逐步点击观察 Pi 在不丢弃当前会话记忆的前提下完成自我进化</b></div>
+  <div class="step-tabs" id="pi06-tabs">
+    <button type="button" class="step-tab active" data-step="0">1. 遇到重复痛点</button>
+    <button type="button" class="step-tab" data-step="1">2. Agent 自写扩展文件</button>
+    <button type="button" class="step-tab" data-step="2">3. 执行 /reload 热挂载</button>
+    <button type="button" class="step-tab" data-step="3">4. RPC / 子智能体复用</button>
+  </div>
+  <pre id="pi06-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>LIVE RELOAD, HEADLESS RPC &amp; SUBAGENT HANDOFF</span><span>现场写扩展热挂载 · JSON-RPC 跨语言宿主 · 文件交接子会话</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Self-Authored Extension</strong><span>Agent 直接在 <code>.pi/extensions/</code> 编写新工具模块</span></div><div class="arch-box"><strong>Hot <code>/reload</code> Registry Swap</strong><span>不退出进程、不丢会话上下文，毫秒级重新扫描挂载新工具</span></div><div class="arch-box"><strong>RPC &amp; Subagent Isolation</strong><span>通过 stdin/stdout JSON Lines 暴露无头服务或派生隔离子会话</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>reload_extensions()</code></td><td>幂等替换同名工具与钩子列表，避免重复注册导致钩子执行 N 次</td><td>每次 <code>/reload</code> 都往列表盲目 <code>append</code>，热重载 5 次后同一个拦截器重复跑 5 遍</td></tr><tr><td><code>--mode rpc</code> (JSON Lines)</td><td>所有协议帧走结构化 stdout，调试日志强制走 stderr</td><td>工具或扩展里随手一句普通打印污染 stdout JSON 流导致宿主解析崩溃</td></tr><tr><td>Subagent 文件工作区交接</td><td>子会话独立消费数万 Token 搜索日志，仅通过文件 + 简短结论回传主线</td><td>把子智能体全部中间抓取原文原样拼回父会话，瞬间冲垮主上下文</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：在 stdio JSON-RPC 模式下混用标准输出打印调试日志</b>
+  <p>当 Pi 以 <code>--mode rpc</code> 作为桌面端或上层助理的子进程运行时，<code>stdout</code> 是严格的一行一帧 JSON 通信管道。任何非协议文本一旦打到 <code>stdout</code> 就会破坏帧边界，一切诊断日志必须严格输出至 <code>stderr</code> 或日志文件。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-s06">站内高亮阅读 <code>courses/pi/labs/nano-pi/nano_pi.py</code>（定位至 <code>stage-s06</code>）</a>，或在终端执行 <code>python3 courses/pi/labs/nano-pi/nano_pi.py --stage s06</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么说“支持现场编写本地扩展 + <code>/reload</code> 热加载”，从架构上解释了 Pi 不必在内核里预置几十个重型集成的底气？</p><details><summary>展开参考答案</summary><p>Coding Agent 本身就具备读写代码的能力。只要提供一个极简且支持毫秒级热重载的本地扩展接口，任何团队专属集成都能在会话现场即时生成并随 Git 仓库版本化沉淀。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="05-transparent-compaction.html">← 05 · s05 · 透明预算与 Compaction</a><a class="next" href="07-nano-pi-capstone.html">下一章：07 · 07 · nano-pi 合体与横向对比 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const steps = [
+    `[Turn 1 · User] "帮我写个校验 OpenAPI 破坏性变更的扩展工具，以后在这个仓库直接调它。"
+• 当前已注册工具：[read, write, edit, bash]（共 4 个）`,
+    `[Turn 1 · Agent 调用 write 工具]
+  write(".pi/extensions/openapi_diff.py", "...定义 check_breaking_api 并导出 register()...")
+• 会话历史完整保留在内存与 session.jsonl 中，无需退出进程。`,
+    `[Command · /reload]
+  ExtensionLoader 重新扫描 .pi/extensions/ → 成功热加载 [openapi_diff]！
+• 当前已注册工具动态更新为：[read, write, edit, bash, check_breaking_api]（共 5 个）`,
+    `[Turn 2 · 立即投入实战 & RPC 暴露]
+  Agent 直接调用 check_breaking_api("v1.yaml", "v2.yaml") 检出字段删除风险！`
+  ];
+  function pick(i) {
+    document.querySelectorAll('#pi06-tabs .step-tab').forEach((b, idx) => b.classList.toggle('active', idx === i));
+    document.getElementById('pi06-out').textContent = steps[i];
+  }
+  document.querySelectorAll('#pi06-tabs .step-tab').forEach(b => b.addEventListener('click', () => pick(parseInt(b.dataset.step, 10))));
+  pick(0);
+})();
+</script>
+</body>
+</html>

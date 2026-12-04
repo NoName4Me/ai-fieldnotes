@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="拆解 OpenCode 的 SQLite 单消息级事务存储模型，实现跨客户端断线补齐（Catch-up）与多会话管理。">
+  <title>03 · s03 · SQLite 单消息持久化与 opencode attach 断线无感重连 · OpenCode · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/anomalyco/opencode" target="_blank" rel="noreferrer">OpenCode 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← OpenCode · C/S 守护进程与工程化终端 总览</a><div class="nav-group-label">C/S 架构与九级编辑容错</div><a href="00-client-server-architecture.html">00 · C/S 守护进程架构全景</a><a href="01-daemon-session-processor.html">01 · s01 · HTTP/SSE 守护循环</a><a href="02-nine-stage-fuzzy-edit.html">02 · s02 · 九级容错 Edit 替换器</a><div class="nav-group-label">会话重连、双模式护栏与缓存隔离</div><a class="selected" href="03-sqlite-session-attach.html">03 · s03 · SQLite 持久化与 Attach</a><a href="04-plan-build-and-loop-guard.html">04 · s04 · Plan/Build 与防死循环</a><a href="05-layered-prompt-cache.html">05 · s05 · 分层缓存与上下文压缩</a><div class="nav-group-label">子智能体、ACP 协议与全栈复刻</div><a href="06-task-subagent-and-acp.html">06 · s06 · @general 子智能体与 ACP</a><a href="07-nano-opencode-capstone.html">07 · 07 · nano-opencode 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 03 <span>01-C OpenCode · 会话重连、双模式护栏与缓存隔离 · 约 35 分钟 · 含重连对账模拟</span></div>
+      <h1>s03 · SQLite 单消息持久化与 opencode attach 断线无感重连</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s03 · RELATIONAL DURABILITY</span><span>anomalyco/opencode</span></div>
+        <div class="motto-quote">“One message, one transactional row — reconnecting a client should just be a query plus an SSE tail.”</div>
+        <div class="motto-sub">当本地 Server 同时管理几十个历史项目会话与并发客户端时，OpenCode 用嵌入式 SQLite 构建了可增量同步的持久化底座。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/nano_opencode.py#stage-s03" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_opencode.py 源码 ↗</a></span>
+    <strong>当前点亮：s03 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-daemon-session-processor.html"><small>s01</small><b>s01 · HTTP/SSE 守护循环</b></a><a class="onion-node is-past" href="02-nine-stage-fuzzy-edit.html"><small>s02</small><b>s02 · 九级容错 Edit 替换器</b></a><a class="onion-node is-current" href="03-sqlite-session-attach.html"><small>s03</small><b>s03 · SQLite 持久化与 Attach</b></a><a class="onion-node" href="04-plan-build-and-loop-guard.html"><small>s04</small><b>s04 · Plan/Build 与防死循环</b></a><a class="onion-node" href="05-layered-prompt-cache.html"><small>s05</small><b>s05 · 分层缓存与上下文压缩</b></a><a class="onion-node" href="06-task-subagent-and-acp.html"><small>s06</small><b>s06 · @general 子智能体与 ACP</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>s02 的会话存在内存字典里，守护进程重启或断线后客户端无法增量追平缺失帧。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>引入 SQLite WAL 关系表与游标增量追平协议（<code>sync_since(session_id, last_seq)</code>）。</p>
+  </div>
+</div>
+
+      
+<p class="lead">在 <a href="https://github.com/anomalyco/opencode" target="_blank" rel="noreferrer">OpenCode</a> 中，每条消息与分片均通过嵌入式 <strong>SQLite</strong> 原子落盘，支撑 <code>opencode serve</code> 与 <code>opencode attach</code> 随时断网重连。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：追加写日志（Append-Only Log）、WAL 事务与状态投影</summary>
+  <p>无论是单文件 JSONL DAG 还是 SQLite WAL，核心思想都是用不可变顺序追加写换取崩溃原子性，再按需向上层投影只读视图。</p>
+  <a href="../../../foundations/data-and-retrieval.html" target="_blank" rel="noreferrer">向下钻取：05 · 数据存储与检索基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/nano_opencode.py#stage-s03">在站内源码阅读器打开 <code>nano_opencode.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. <code>sessions → messages → parts</code> 关系表与断线追平协议</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>SQLITE PERSISTENCE &amp; RE-ATTACH PROTOCOL</span><span>先按序号查询补齐缺口 · 再无缝切入实时 SSE 流</span></div>
+  <div class="arch-grid three">
+    <div class="arch-box"><strong><code>sessions</code> 表</strong><span>保存会话模式（plan/build）、父会话 ID 与工作目录</span></div>
+    <div class="arch-box"><strong><code>messages</code> 表</strong><span><code>1 message = 1 row</code>，记录模型名、耗时与成本账本</span></div>
+    <div class="arch-box"><strong><code>parts</code> 表</strong><span>按单调递增序号记录文本与工具分片最新状态</span></div>
+  </div>
+</div>
+
+<h2>2. 对应 <code>nano-opencode</code> (s03) SQLite 增量同步实现</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/opencode/labs/nano-opencode/nano_opencode.py · Stage s03 SQLite 增量同步</span><button type="button" data-copy>复制</button></div>
+  <pre><code>class SqliteSessionStore:
+    def sync_since(self, session_id: str, last_seq: int = 0) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT seq, role, content FROM events WHERE session_id=? AND seq>? ORDER BY seq ASC",
+            (session_id, last_seq),
+        ).fetchall()
+        return [{"seq": r[0], "role": r[1], "content": r[2]} for r in rows]</code></pre>
+</div>
+
+<h2>3. 交互模拟器：模拟断网后的 <code>opencode attach</code> 增量追平</h2>
+<div class="lab" id="oc-ch03-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · ATTACH CATCH-UP REPLAY</span><b>调整客户端断网时的序列号，观察 SQLite 补齐与实时流衔接过程</b></div>
+  <div class="lab-grid-inputs">
+    <label>客户端断线前最后收到的事件序号（服务端已推进到 seq=12）
+      <input type="range" id="oc03-seq" min="1" max="12" value="5">
+    </label>
+  </div>
+  <pre id="oc03-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>PRAGMA journal_mode=WAL</code></td><td>读写并发不互锁，SSE 轮询或历史检索不阻塞主循环写盘</td><td>默认回滚日志模式下高频流式更新频繁触发 <code>database is locked</code></td></tr><tr><td><code>sessions.parent_id</code> 外键树</td><td>在关系表中原生建模主会话与子智能体会话的血缘层级</td><td>子任务日志散落各处，无法按父会话一键汇总整次任务总成本</td></tr><tr><td><code>sync_since(session_id, last_seq)</code></td><td>幂等增量拉取断网窗口内的全部已提交记录</td><td>断网重连后要么全量重拉几十 MB 历史卡死界面，要么漏掉中间关键报错</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：先订阅实时流再查历史库，且不做序号去重</b>
+  <p>重连瞬间若先订 SSE 再拉 SQLite，交界处的那 1 条消息可能两边都收到。客户端只需按每条记录唯一的 <code>seq</code> 做幂等合并（<code>if seq &lt;= seen_seq: ignore</code>），即可实现严格的 Exactly-Once 视图渲染。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/nano_opencode.py#stage-s03">站内高亮阅读 <code>courses/opencode/labs/nano-opencode/nano_opencode.py</code>（定位至 <code>stage-s03</code>）</a>，或在终端执行 <code>python3 courses/opencode/labs/nano-opencode/nano_opencode.py --stage s03</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：如果进程在某次工具处于 <code>running</code> 状态时遭遇断电重启，恢复会话时残留的未闭合工具分片应如何处理？</p><details><summary>展开参考答案</summary><p>启动恢复扫描时必须将残留在 <code>pending / running</code> 的分片收敛标记为 <code>aborted_on_restart</code> 错误态，保证发往模型的历史消息协议完整闭合。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="02-nine-stage-fuzzy-edit.html">← 02 · s02 · 九级容错 Edit 替换器</a><a class="next" href="04-plan-build-and-loop-guard.html">下一章：04 · s04 · Plan/Build 与防死循环 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const slider = document.getElementById('oc03-seq');
+  const out = document.getElementById('oc03-out');
+  function update() {
+    const last = parseInt(slider.value, 10);
+    const missed = 12 - last;
+    out.textContent =
+`[服务端状态] Session "ses_refactor" 后台运行中，最新序号 = 12
+[客户端重连] opencode attach (last_seq=${last})
+  1) SQLite 增量查询补发错过的 ${missed} 条记录：${missed > 0 ? `[seq ${last + 1} .. seq 12]` : '[]'}
+  2) 立即切换至 SSE 流监听 seq >= 13 的后续增量 ✅`;
+  }
+  slider.addEventListener('input', update);
+  update();
+})();
+</script>
+</body>
+</html>

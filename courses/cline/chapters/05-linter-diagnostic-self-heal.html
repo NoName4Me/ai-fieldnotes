@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="解剖 Cline 编辑工具如何精准提取新增语法/类型错误，实现零额外命令往返的当场自愈。">
+  <title>05 · s05 · 写完即验：实时采集 IDE Linter / 编译器报错构建毫秒级自愈环 · Cline · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/cline/cline" target="_blank" rel="noreferrer">Cline 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Cline · IDE 实时自愈与 Checkpoint 回滚 总览</a><div class="nav-group-label">一核多端与流式 Diff 交互</div><a href="00-multi-surface-core.html">00 · 一核多端架构全景</a><a href="01-task-controller-loop.html">01 · s01 · Task 人机协同状态机</a><a href="02-diff-view-and-terminal-watch.html">02 · s02 · 流式 Diff 与终端监听</a><div class="nav-group-label">双模型协同、时光机与编译自愈</div><a href="03-dual-model-plan-act.html">03 · s03 · 异构双模型 Plan / Act</a><a href="04-shadow-git-checkpoints.html">04 · s04 · Shadow Git 快照回滚</a><a class="selected" href="05-linter-diagnostic-self-heal.html">05 · s05 · Linter 实时诊断自愈环</a><div class="nav-group-label">渐进式规则技能与全栈复刻</div><a href="06-clinerules-skills-mcp.html">06 · s06 · .clinerules 与按需 Skills</a><a href="07-nano-cline-capstone.html">07 · 07 · nano-cline 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 05 <span>01-D Cline · 双模型协同、时光机与编译自愈 · 约 35 分钟 · 含自愈闭环模拟</span></div>
+      <h1>s05 · 写完即验：实时采集 IDE Linter / 编译器报错构建毫秒级自愈环</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s05 · AUTOMATIC DIAGNOSTIC FEEDBACK</span><span>cline/cline</span></div>
+        <div class="motto-quote">“Feed compiler errors back inside the edit tool result — let the agent fix broken imports before moving on.”</div>
+        <div class="motto-sub">第五层剥洋葱：Cline 在每次文件写盘后自动对比前后编译器诊断差集，将新引入的语法或类型红线直接附在写文件返回值末尾。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py#stage-s05" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_cline.py 源码 ↗</a></span>
+    <strong>当前点亮：s05 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-task-controller-loop.html"><small>s01</small><b>s01 · Task 人机协同状态机</b></a><a class="onion-node is-past" href="02-diff-view-and-terminal-watch.html"><small>s02</small><b>s02 · 流式 Diff 与终端监听</b></a><a class="onion-node is-past" href="03-dual-model-plan-act.html"><small>s03</small><b>s03 · 异构双模型 Plan / Act</b></a><a class="onion-node is-past" href="04-shadow-git-checkpoints.html"><small>s04</small><b>s04 · Shadow Git 快照回滚</b></a><a class="onion-node is-current" href="05-linter-diagnostic-self-heal.html"><small>s05</small><b>s05 · Linter 实时诊断自愈环</b></a><a class="onion-node" href="06-clinerules-skills-mcp.html"><small>s06</small><b>s06 · .clinerules 与按需 Skills</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>模型盲改多个文件后才跑构建，级联类型错误缠绕在一起极难定位。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>在编辑工具内完成 <code>Pre-Snapshot → Write → Diff New Diagnostics → Inline Return</code> 闭环自愈。</p>
+  </div>
+</div>
+
+      
+<p class="lead">把语言服务器的增量检查结果直接内联进 <code>replace_in_file</code> 的返回值，模型甚至无需多调一次 <code>bash</code> 构建命令，就能在下一步顺手补齐漏掉的 <code>import</code> 或类型签名。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：自回归解码、KV Prefix Cache 与注意力信噪比</summary>
+  <p>Transformer 推理引擎按前缀 Token 块严格匹配复用 KV Cache；任何头部动态抖动或冗长无效工具输出都会放大 Prefill 延迟并稀释有效注意力权重。</p>
+  <a href="../../../foundations/llm-and-inference.html" target="_blank" rel="noreferrer">向下钻取：04 · 大模型与推理系统基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py#stage-s05">在站内源码阅读器打开 <code>nano_cline.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 对应 <code>nano-cline</code> (s05) 内联语法诊断自愈实现</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/cline/labs/nano-cline/nano_cline.py · Stage s05 编辑后增量诊断注入</span><button type="button" data-copy>复制</button></div>
+  <pre><code>def edit_with_diagnostics(workspace: Path, rel_path: str, new_text: str, linter_fn) -> str:
+    target = workspace / rel_path
+    before_diags = set(linter_fn(workspace)) if target.exists() else set()
+    target.write_text(new_text, encoding="utf-8")
+    after_diags = set(linter_fn(workspace))
+    newly_introduced = sorted(after_diags - before_diags)
+    if not newly_introduced:
+        return f"Updated {rel_path} cleanly (0 new diagnostics)."
+    diag_block = "\n".join(f"  - {d}" for d in newly_introduced)
+    return f"Updated {rel_path}\n<new_problems_introduced>\n{diag_block}\n</new_problems_introduced>"</code></pre>
+</div>
+
+<h2>2. 交互推演：开启内联诊断 vs 延迟构建</h2>
+<div class="lab" id="cl-ch05-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · INLINE DIAGNOSTICS VS DEFERRED BUILD</span><b>观察模型漏写导入符号时，内联诊断如何把错误消灭在萌芽</b></div>
+  <div class="step-tabs" id="cl05-tabs">
+    <button type="button" class="step-tab active" data-idx="0">开启 Cline 实时内联诊断</button>
+    <button type="button" class="step-tab" data-idx="1">无内联诊断（盲改 5 个文件再构建）</button>
+  </div>
+  <pre id="cl05-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>MILLISECOND LINTER SELF-HEALING CLOSED LOOP</span><span>编辑前采样基线 → 落盘防抖 → 计算新增诊断差集 → 内联回传</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Pre-Edit Baseline <code>D_before</code></strong><span>记录修改前工作区已存在的历史告警集合，作为噪音过滤基准</span></div><div class="arch-box"><strong>Write &amp; Settle Debounce</strong><span>写入补丁并等待语言服务器完成增量 AST 与跨文件类型重算</span></div><div class="arch-box"><strong>Inline <code>&lt;new_problems&gt;</code></strong><span>将 <code>D_after - D_before</code> 直接附在编辑工具返回末尾</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td>增量差集 <code>D_after - D_before</code></td><td>确保模型只对自己刚制造的新语法/类型错误负责</td><td>把三年前遗留的 50 条 Deprecated 警告塞给模型，导致修改范围彻底失控</td></tr><tr><td>内联绑定在写文件返回值中</td><td>零额外工具调用轮次，模型看到返回值的瞬间即可顺手修复漏写的导入</td><td>指望模型每次改完文件都自觉去跑缓慢的全量编译命令，经常漏跑带病交付</td></tr><tr><td>LSP 防抖等待窗口</td><td>给 <code>tsserver / pyright</code> 留出数百毫秒增量刷新窗口再采样</td><td>写完磁盘第 1 毫秒立刻读诊断，拿到未刷新的陈旧空列表漏掉新错误</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：每改一行就同步冷启动一次全量命令行编译器</b>
+  <p>在大型工程中冷启动一次全量构建动辄十几秒；复用常驻内存的 IDE 语言服务器（或在轻量脚本中对变更文件跑毫秒级增量语法/类型检查），才能做到真正无感的步步自愈。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py#stage-s05">站内高亮阅读 <code>courses/cline/labs/nano-cline/nano_cline.py</code>（定位至 <code>stage-s05</code>）</a>，或在终端执行 <code>python3 courses/cline/labs/nano-cline/nano_cline.py --stage s05</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么写完磁盘后需要短暂防抖等待再去读取语言服务器诊断？</p><details><summary>展开参考答案</summary><p>LSP 异步更新增量 AST 与跨文件引用图需要几十至几百毫秒，立即读取会拿到修改前的旧缓存。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="04-shadow-git-checkpoints.html">← 04 · s04 · Shadow Git 快照回滚</a><a class="next" href="06-clinerules-skills-mcp.html">下一章：06 · s06 · .clinerules 与按需 Skills →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const views = [
+    `[Step 1 ToolResult 自动附带] <new_problems_introduced> error TS2304: Cannot find name 'Decimal' </new_problems_introduced>
+[Step 2] 模型看到返回值当场补上 import，0 Error 收工 ✅`,
+    `[Step 1~5] 连续盲改 5 个文件 → [Step 6] npm run build 爆出 17 条级联报错，多烧 40,000 Token ❌`
+  ];
+  function pick(i) {
+    document.querySelectorAll('#cl05-tabs .step-tab').forEach((b, idx) => b.classList.toggle('active', idx === i));
+    document.getElementById('cl05-out').textContent = views[i];
+  }
+  document.querySelectorAll('#cl05-tabs .step-tab').forEach(b => b.addEventListener('click', () => pick(parseInt(b.dataset.idx, 10))));
+  pick(0);
+})();
+</script>
+</body>
+</html>

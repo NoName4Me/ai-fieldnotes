@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="剖析 OpenHands 的专家智能体委派协议（共享容器文件系统 + 独立记忆窗口）及云端 Kubernetes 沙箱池化调度架构。">
+  <title>06 · s06 · 专家子智能体委派（AgentDelegation）与多租户云端集群编排 · OpenHands · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/OpenHands/OpenHands" target="_blank" rel="noreferrer">OpenHands 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← OpenHands · 事件流总线与重容器沙箱 总览</a><div class="nav-group-label">架构代际演进与人机/机机界面设计</div><a href="00-v0-eventstream-to-v1-sdk.html">00 · V0 到 V1 SDK 架构演进</a><a href="01-action-observation-loop.html">01 · s01 · Action/Observation 契约</a><a href="02-codeact-and-aci.html">02 · s02 · CodeAct 与 SWE-agent ACI</a><div class="nav-group-label">轨迹回放、重容器沙箱与百步压缩</div><a href="03-eventstore-replay-trajectory.html">03 · s03 · EventStore 与训练轨迹导出</a><a href="04-docker-runtime-and-security.html">04 · s04 · 容器远程沙箱与安全分析器</a><a href="05-condenser-pipeline.html">05 · s05 · Condenser 轨迹压缩流水线</a><div class="nav-group-label">专家委派与七大开源流派终极总表</div><a class="selected" href="06-agent-delegation-and-scale.html">06 · s06 · 专家子智能体委派与集群</a><a href="07-nano-openhands-capstone.html">07 · 07 · 七大流派终极对照与合体</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 06 <span>01-G OpenHands · 专家委派与七大开源流派终极总表 · 约 40 分钟 · 含委派拓扑模拟</span></div>
+      <h1>s06 · 专家子智能体委派（AgentDelegation）与多租户云端集群编排</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s06 · AGENT DELEGATION &amp; K8S RUNTIME</span><span>OpenHands/OpenHands</span></div>
+        <div class="motto-quote">“Share the sandbox workspace when collaborating on files; isolate the context window per specialist.”</div>
+        <div class="motto-sub">第六层剥洋葱：当主研发智能体遇到棘手的前端视觉验证或深层仓库检索时，OpenHands 通过 <code>AgentDelegationAction</code> 唤醒专职子智能体——<strong>它们共享同一个容器工作区磁盘，却各自拥有干净独立的上下文视图！</strong></div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-s06" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_openhands.py 源码 ↗</a></span>
+    <strong>当前点亮：s06 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-action-observation-loop.html"><small>s01</small><b>s01 · Action/Observation 契约</b></a><a class="onion-node is-past" href="02-codeact-and-aci.html"><small>s02</small><b>s02 · CodeAct 与 SWE-agent ACI</b></a><a class="onion-node is-past" href="03-eventstore-replay-trajectory.html"><small>s03</small><b>s03 · EventStore 与训练轨迹导出</b></a><a class="onion-node is-past" href="04-docker-runtime-and-security.html"><small>s04</small><b>s04 · 容器远程沙箱与安全分析器</b></a><a class="onion-node is-past" href="05-condenser-pipeline.html"><small>s05</small><b>s05 · Condenser 轨迹压缩流水线</b></a><a class="onion-node is-current" href="06-agent-delegation-and-scale.html"><small>s06</small><b>s06 · 专家子智能体委派与集群</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>把代码编辑规则、无头浏览器 DOM 点击指令、安全审计清单全塞给同一个全能 Agent，提示词臃肿且角色容易串味。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>引入共享沙箱工作区但隔离事件上下文的 <code>AgentDelegationAction</code>（主智能体挂起等待专职 Browsing / Verifier 子智能体返回结构化验收结论）。</p>
+  </div>
+</div>
+
+      
+<p class="lead">试想一下为什么“<strong>共享沙箱容器 + 隔离上下文窗口</strong>”是多智能体协作的神来之笔：主编码 Agent 刚在容器里改好了前端组件并启动了 <code>localhost:3000</code>；此时委派专职 <code>BrowsingAgent</code> 进场——它直接访问同一容器内的 <code>localhost:3000</code> 截图点击验收，成百上千行杂乱的 HTML DOM 树全留在子智能体自己的脑子里，最后只向主编码 Agent 返回一句 <code>Observation("登录按钮在小屏下被遮挡 12px")</code>！</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：操作系统进程、文件描述符、信号与内核隔离原语</summary>
+  <p>进程派生（fork/exec）、PTY 伪终端、POSIX 文件锁与内核强制访问控制（MAC）决定了智能体工具执行的真实物理边界。</p>
+  <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取：02 · 系统软件与分布式基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-s06">在站内源码阅读器打开 <code>nano_openhands.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 对应 <code>nano-openhands</code> (s06) 共享工作区专家委派机制</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/openhands/labs/nano-openhands/nano_openhands.py · Stage s06 共享沙箱隔离上下文委派</span><button type="button" data-copy>复制</button></div>
+  <pre><code>def delegate_to_specialist(workspace: Path, specialist_fn, task_inputs: dict) -> ObservationEvent:
+    # 专家子智能体直接操作同一个隔离 workspace，但拥有全新的私有消息列表（DOM/日志噪音零外溢）
+    report = specialist_fn(workspace, task_inputs)
+    return ObservationEvent(
+        action_id="delegate",
+        kind="delegation_result",
+        content=json.dumps(report, ensure_ascii=False),
+    )</code></pre>
+</div>
+
+<h2>2. 交互推演：主编码 Agent 委派专职验证 Agent 验收并闭环</h2>
+<div class="lab" id="oh-ch06-lab">
+  <div class="lab-head"><span>INTERACTIVE DELEGATION TRACE</span><b>观察 45,000 Token 的浏览器/测试噪音如何被子智能体彻底消化</b></div>
+  <div class="step-tabs" id="oh06-tabs">
+    <button type="button" class="step-tab active" data-s="0">1. CodeActAgent 修改代码</button>
+    <button type="button" class="step-tab" data-s="1">2. 触发 AgentDelegationAction</button>
+    <button type="button" class="step-tab" data-s="2">3. 蒸馏 Observation 回填主循环</button>
+  </div>
+  <pre id="oh06-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>SHARED-WORKSPACE / ISOLATED-CONTEXT DELEGATION</span><span>多个专家智能体共用同一台沙箱电脑 · 但各自拥有互不污染的独立大脑</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Coordinator (CodeActAgent)</strong><span>负责总体架构拆解与核心代码修改，保持主上下文精干清爽</span></div><div class="arch-box"><strong>Shared Sandbox Filesystem</strong><span>主从智能体直接读写同一容器内的真实代码树与本地预览端口</span></div><div class="arch-box"><strong>Isolated Specialist Context</strong><span>前端视觉/验证子智能体内部消化数万字 DOM 与日志噪音，仅回传精炼结论</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>AgentDelegationAction</code></td><td>将高噪音专项子任务（如全站链接巡检、页面交互验收）剥离至专职角色</td><td>主编码上下文被连续十几次长达数千行的 HTML DOM 树快照塞满</td></tr><tr><td>共享 <code>Workspace</code> + 隔离消息流</td><td>无需在主从智能体间来回复制文件内容，磁盘改动即刻相互可见</td><td>子智能体在独立空目录跑验证，根本测不到主智能体刚刚改好的未提交代码</td></tr><tr><td>Warm Sandbox Pool（集群预热池）</td><td>生产 K8s 集群后台常驻预热容器池，新任务毫秒级领用并在结束后销毁</td><td>每次点击开始任务都要现场拉取数 GB 镜像苦等半分钟</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：主从智能体之间靠大段粘贴源码文件内容来传递上下文</b>
+  <p>既然共享同一个隔离工作区文件系统，主智能体委派任务时只需传递文件路径与验收目标（如“请验收 <code>ui.html</code> 的表单边界”），子智能体直接从沙箱磁盘读取实况即可，省去成千上万无谓的拷贝 Token。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-s06">站内高亮阅读 <code>courses/openhands/labs/nano-openhands/nano_openhands.py</code>（定位至 <code>stage-s06</code>）</a>，或在终端执行 <code>python3 courses/openhands/labs/nano-openhands/nano_openhands.py --stage s06</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：在云端服务几千名并发开发者时，如果每次新会话都要花 25 秒冷启动拉取 Docker 镜像怎么办？生产级 OpenHands 集群如何优化？</p><details><summary>展开参考答案</summary><p>采用<strong>预热沙箱池（Warm Runtime Pool）+ 分层基础镜像缓存</strong>：后台常驻一批已启动好 Action Execution Server 的空闲暖容器，新会话到达时秒级认领分配并在任务结束后立即销毁回收。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="05-condenser-pipeline.html">← 05 · s05 · Condenser 轨迹压缩流水线</a><a class="next" href="07-nano-openhands-capstone.html">下一章：07 · 07 · 七大流派终极对照与合体 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const seq = [
+    `[CodeActAgent · 主上下文 6.2k tok] 完成结算页面折扣逻辑修改，本地启动预览服务 :3000`,
+    `[发出 AgentDelegationAction(agent="VerifierAgent", goal="核验优惠券边界用例")]
+  → VerifierAgent 接入同一沙箱容器，连续抓取 8 次 DOM 快照与接口报文（产生 42,000 tok 原始观测，全部隔离在子会话内）`,
+    `[VerifierAgent 完结返回] 向主会话仅回填 95 Token 结构化结论：
+  Observation: {"passed": false, "issue": "满减券金额大于商品总额时应付金额出现负数 -5.00"}
+[CodeActAgent · 主上下文仅 6.3k tok！] 立即补上 max(0, total - coupon) 全绿收工 ✅`
+  ];
+  document.querySelectorAll('#oh06-tabs .step-tab').forEach((b, i) => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('#oh06-tabs .step-tab').forEach(x => x.classList.toggle('active', x === b));
+      document.getElementById('oh06-out').textContent = seq[i];
+    });
+  });
+  document.getElementById('oh06-out').textContent = seq[0];
+})();
+</script>
+</body>
+</html>

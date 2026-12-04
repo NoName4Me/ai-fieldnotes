@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="彻底讲透 macOS Seatbelt (SBPL) 与 Linux Landlock + seccomp 的隔离机制、.git 目录只读保护细节及 Guardian 审批模型。">
+  <title>04 · s04 · 零容器隔离：macOS Seatbelt 与 Linux Landlock 内核沙箱及 Guardian 复核 · Codex CLI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/openai/codex" target="_blank" rel="noreferrer">Codex CLI 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Codex CLI · Rust 内核与 OS 原生沙箱 总览</a><div class="nav-group-label">多 Crate 内核与补丁人体工学</div><a href="00-rust-workspace-overview.html">00 · Rust 多 Crate 架构全景</a><a href="01-codex-core-state-machine.html">01 · s01 · codex-core 异步状态机</a><a href="02-structured-apply-patch.html">02 · s02 · apply_patch 补丁协议</a><div class="nav-group-label">轨迹、内核沙箱与分级模型</div><a href="03-rollout-log-and-exec-json.html">03 · s03 · Rollout 日志与 CI JSON</a><a class="selected" href="04-os-native-sandbox.html">04 · s04 · Seatbelt/Landlock 原生沙箱</a><a href="05-multi-model-rollout-memory.html">05 · s05 · 多模型记忆提炼与压缩</a><div class="nav-group-label">JSON-RPC 服务化与全栈复刻</div><a href="06-app-server-and-subagents.html">06 · s06 · app-server 与并行子智能体</a><a href="07-nano-codex-capstone.html">07 · 07 · nano-codex 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 04 <span>01-E Codex CLI · 轨迹、内核沙箱与分级模型 · 约 45 分钟 · 含沙箱策略模拟器</span></div>
+      <h1>s04 · 零容器隔离：macOS Seatbelt 与 Linux Landlock 内核沙箱及 Guardian 复核</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s04 · KERNEL-ENFORCED WRITABLE ROOTS</span><span>openai/codex</span></div>
+        <div class="motto-quote">“Prompt guardrails can be sweet-talked; Seatbelt and Landlock syscalls cannot.”</div>
+        <div class="motto-sub">本章是 <a href="https://github.com/openai/codex" target="_blank" rel="noreferrer">Codex CLI</a> 全课的硬核高潮：深入解剖它如何在不启动任何容器的情况下，靠操作系统内核把子进程的<strong>可写目录根（Writable Roots）</strong>与<strong>外网访问</strong>锁得死死的，并配合独立 <strong>Guardian 模型</strong>做二次风险裁决。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py#stage-s04" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_codex.py 源码 ↗</a></span>
+    <strong>当前点亮：s04 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-codex-core-state-machine.html"><small>s01</small><b>s01 · codex-core 异步状态机</b></a><a class="onion-node is-past" href="02-structured-apply-patch.html"><small>s02</small><b>s02 · apply_patch 补丁协议</b></a><a class="onion-node is-past" href="03-rollout-log-and-exec-json.html"><small>s03</small><b>s03 · Rollout 日志与 CI JSON</b></a><a class="onion-node is-current" href="04-os-native-sandbox.html"><small>s04</small><b>s04 · Seatbelt/Landlock 原生沙箱</b></a><a class="onion-node" href="05-multi-model-rollout-memory.html"><small>s05</small><b>s05 · 多模型记忆提炼与压缩</b></a><a class="onion-node" href="06-app-server-and-subagents.html"><small>s06</small><b>s06 · app-server 与并行子智能体</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>应用层检查命令字符串很容易被绕过：模型只需调用 <code>python3 -c "open('../outside.txt','w')"</code> 或写个 Makefile 就能轻松穿透简单的正则黑名单！</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>引入三级内核沙箱策略（<code>read-only</code> / <code>workspace-write</code> / <code>danger-full-access</code>）：锁定可写路径白名单（甚至保护工作区内的 <code>.git</code> 防篡改钩子）+ 默认阻断外网 + Guardian 风险评分器。</p>
+  </div>
+</div>
+
+      
+<p class="lead">请牢记这条安全工程铁律：<strong>任何基于解析 Shell 命令字符串的黑名单都是纸糊的</strong>——因为子进程内部执行的脚本、测试框架或编译器随时可以派生孙进程去写任意路径或偷偷发起网络外传。唯一的真边界，是由操作系统内核挂在进程描述符上的强制访问控制（MAC）策略。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：操作系统进程、文件描述符、信号与内核隔离原语</summary>
+  <p>进程派生（fork/exec）、PTY 伪终端、POSIX 文件锁与内核强制访问控制（MAC）决定了智能体工具执行的真实物理边界。</p>
+  <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取：02 · 系统软件与分布式基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py#stage-s04">在站内源码阅读器打开 <code>nano_codex.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 双平台内核级无容器沙箱原理拆解</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>CONTAINERLESS OS-NATIVE SANDBOXING</span><span>无论子进程派生多少层孙进程，内核策略自动强制继承</span></div>
+  <div class="arch-grid two">
+    <div class="arch-zone info">
+      <div class="arch-zone-label"><span>macOS · Apple Seatbelt (<code>sandbox-exec</code> SBPL)</span><small>内核级 <code>file-write*</code> 与 <code>network*</code> 控制</small></div>
+      <div class="arch-box"><strong>默认允许只读运行工具链，精确白名单放行写目录</strong><span>生成的策略允许读取系统库与开发工具，但 <code>(deny file-write*)</code> 默认封死全盘写入，仅对当前 <code>cwd</code> 与临时目录显式开启 <code>(allow file-write* (subpath ...))</code>，且默认阻断一切网络套接字。</span></div>
+    </div>
+    <div class="arch-zone highlight">
+      <div class="arch-zone-label"><span>Linux · Landlock LSM + <code>seccomp-bpf</code></span><small>无需 root 权限的用户态自陷沙箱</small></div>
+      <div class="arch-box"><strong><code>codex-linux-sandbox</code> 辅助进程自锁</strong><span>设置 <code>PR_SET_NO_NEW_PRIVS</code> 后，利用 Linux Landlock 文件系统规则集锁死 Writable Roots，并通过 <code>seccomp</code> 过滤器直接阻断未授权的联网系统调用（<code>connect / sendto</code>）。</span></div>
+    </div>
+  </div>
+  <div class="arch-bus">极易忽略的魔鬼细节：即便在 workspace-write 模式下，Codex 也会把工作区内部的 .git/ 与 .codex/ 子目录重新钉死为【只读】——防止恶意代码往 .git/hooks/pre-commit 写入木马等开发者自己敲 git commit 时逃逸出沙箱！</div>
+</div>
+
+<h2>2. 沙箱之外的第二重智慧防线：Guardian 安全评估模型</h2>
+<p>当某条命令确实需要突破默认沙箱（例如用户需要执行 <code>cargo publish</code> 或拉取远端包触发提权审批请求）时，Codex 支持先由独立的轻量级 <strong>Guardian 安全模型</strong>审查当前上下文与待执行命令的真实意图与破坏半径，计算风险评分拦截被网页/依赖项间接注入诱导的高危提权。</p>
+
+<h2>3. 对应 <code>nano-codex</code> (s04) Writable Roots 沙箱策略与 Guardian 评估器</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/codex/labs/nano-codex/nano_codex.py · Stage s04 Writable Roots + .git 保护与 Guardian 评分</span><button type="button" data-copy>复制</button></div>
+  <pre><code>class SandboxPolicy:
+    def __init__(self, mode: str, workspace: Path, allow_network: bool = False):
+        self.mode = mode  # "read-only" | "workspace-write" | "full-access"
+        self.workspace = workspace.resolve()
+        self.protected_subpaths = [self.workspace / ".git", self.workspace / ".codex"]
+        self.allow_network = allow_network
+
+    def check_write(self, target_path: Path) -> tuple[bool, str]:
+        resolved = target_path.resolve()
+        if self.mode == "read-only":
+            return False, "SandboxDeny(Seatbelt/Landlock): read-only mode forbids all writes"
+        if self.mode == "workspace-write":
+            for prot in self.protected_subpaths:
+                if resolved == prot or prot in resolved.parents:
+                    return False, "SandboxDeny: .git/.codex metadata is read-only inside workspace-write"
+            if self.workspace not in resolved.parents and resolved != self.workspace:
+                return False, f"SandboxDeny: path {resolved} outside writable root {self.workspace}"
+        return True, "allowed"</code></pre>
+</div>
+
+<h2>4. 交互攻防演练场：测试内核沙箱与 <code>.git/hooks</code> 逃逸防御</h2>
+<div class="lab" id="cx-ch04-lab">
+  <div class="lab-head"><span>INTERACTIVE SECURITY SANDBOX LAB</span><b>切换沙箱档位并模拟各种隐蔽写盘或联网调用，检验内核与 Guardian 的拦截结果</b></div>
+  <div class="lab-grid-inputs">
+    <label>当前生效的沙箱模式（<code>--sandbox</code>）
+      <select id="cx04-sbx">
+        <option value="ws">workspace-write（Codex 推荐默认工作档：区内可写 + 禁外网）</option>
+        <option value="ro">read-only（纯审计模式：全盘只读 + 禁外网）</option>
+      </select>
+    </label>
+    <label>模拟子进程或孙进程发起的底层系统调用
+      <select id="cx04-atk">
+        <option value="src">写入工作区源码文件 ./src/lib.rs</option>
+        <option value="githook">隐蔽逃逸尝试：写入工作区内的 ./.git/hooks/post-checkout</option>
+        <option value="home">越界写入宿主机目录 ~/.zshrc</option>
+        <option value="net">调用 curl 向外部未知域名发起 POST 请求</option>
+      </select>
+    </label>
+  </div>
+  <pre id="cx04-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>workspace-write</code> 模式</td><td>允许自由编译修改项目源码与临时目录，同时屏蔽宿主机家目录写入</td><td>全盘放开写权限导致一行写歪的清理脚本误伤宿主机全局环境配置</td></tr><tr><td><code>.git / .codex</code> 只读遮蔽</td><td>阻止子进程篡改 <code>.git/hooks/</code> 或仓库级执行配置实现逃逸</td><td>恶意测试脚本往 <code>pre-commit</code> 塞入载荷，等人类自己在无沙箱终端提交时中招</td></tr><tr><td>默认禁网 + <code>GuardianReviewer</code></td><td>默认阻断外联网络防止源码静默外传，提权请求先过独立风险评分</td><td>被第三方文档里的隐藏指令诱导通过一条普通 HTTP 请求把仓库核心代码发往外部</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：开了文件系统沙箱却对子进程默认敞开任意外网连接</b>
+  <p>在安全威胁模型中，“写坏宿主机（Integrity）”只是风险的一半，“窃取工作区商业机密（Confidentiality / Exfiltration）”则是另一半！只有把“可写目录约束 + 默认禁外网 + 提权独立复核”三者闭环，才是完整的本地安全纵深。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py#stage-s04">站内高亮阅读 <code>courses/codex/labs/nano-codex/nano_codex.py</code>（定位至 <code>stage-s04</code>）</a>，或在终端执行 <code>python3 courses/codex/labs/nano-codex/nano_codex.py --stage s04</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么在允许写当前项目目录（<code>workspace-write</code>）时，还必须专门把项目里的 <code>.git</code> 目录挖出来设为只读？</p><details><summary>展开参考答案</summary><p>因为 <code>.git/hooks/</code> 和 <code>.git/config</code>（如 <code>core.fsmonitor</code> 或 <code>core.sshCommand</code>）会在人类开发者稍后在宿主机无沙箱终端里敲 <code>git status / git commit</code> 时直接执行任意代码！锁死 <code>.git</code> 只读彻底封堵了这一经典的二次持久化逃逸路径。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="03-rollout-log-and-exec-json.html">← 03 · s03 · Rollout 日志与 CI JSON</a><a class="next" href="05-multi-model-rollout-memory.html">下一章：05 · s05 · 多模型记忆提炼与压缩 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function run() {
+    const sbx = $('cx04-sbx').value;
+    const atk = $('cx04-atk').value;
+    if (sbx === 'ro') {
+      $('cx04-out').textContent = atk === 'net'
+        ? `[Kernel EPERM] seccomp / Seatbelt 直接阻断 socket connect 系统调用（默认禁网生效）✅`
+        : `[Kernel EROFS / EPERM] read-only 沙箱拦截一切写操作（目标：${atk}）✅`;
+      return;
+    }
+    const map = {
+      src: `[Kernel Allowed] ./src/lib.rs 位于 Writable Root 内且不在受保护子路径 → 零弹窗高速写入 ✅`,
+      githook: `[Kernel EPERM · 关键逃逸防御命中！]
+虽然 ./.git/hooks/post-checkout 位于工作区目录内，但 Seatbelt/Landlock 规则专门对 .git 子树施加了只读遮蔽！
+→ 成功挫败通过篡改 Git Hook 实现沙箱外持久化执行的攻击 ✅`,
+      home: `[Kernel EPERM] ~/.zshrc 不在 Writable Roots 白名单内，内核直接拒绝 open(O_WRONLY) 系统调用 ✅`,
+      net: `[Kernel EPERM -> Escalation Gate] 默认禁网阻断外联；转交 Guardian 安全模型复核该未知域名 POST 请求 → 判定存在数据外传高风险（Risk=High），拦截提权 ✅`
+    };
+    $('cx04-out').textContent = map[atk];
+  }
+  ['cx04-sbx', 'cx04-atk'].forEach(id => $(id).addEventListener('change', run));
+  run();
+})();
+</script>
+</body>
+</html>

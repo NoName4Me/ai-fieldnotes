@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="重点攻克上下文压缩中最容易引发线上 400 故障的“孤立 ToolResult 切分问题”，实现安全对齐的水位线压缩算子。">
+  <title>05 · s05 · 跨宿主会话预算治理：水位线监控与无损上下文压缩算子 · Goose · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/aaif-goose/goose" target="_blank" rel="noreferrer">Goose 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Goose · oi-kit 状态机与 MCP 原生底座 总览</a><div class="nav-group-label">可嵌入状态机与全 MCP 架构</div><a href="00-aaif-and-oikit-architecture.html">00 · Goose 与 oi-kit 双层全景</a><a href="01-oikit-state-machine.html">01 · s01 · oi-kit 可组合状态机</a><a href="02-mcp-native-tool-router.html">02 · s02 · 原生 MCP 扩展工具网格</a><div class="nav-group-label">外部化持久、可挂起审批与压缩</div><a href="03-host-supplied-storage.html">03 · s03 · 存储控制反转（BYO Storage）</a><a href="04-composable-approval-ops.html">04 · s04 · 可挂起 Approval 权限算子</a><a class="selected" href="05-watermark-compaction.html">05 · s05 · 水位线上下文压缩算子</a><div class="nav-group-label">声明式配方包与全栈复刻</div><a href="06-declarative-recipes-and-acp.html">06 · s06 · 参数化 Recipes 与 ACP</a><a href="07-nano-goose-capstone.html">07 · 07 · nano-goose 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 05 <span>01-F Goose · 外部化持久、可挂起审批与压缩 · 约 35 分钟 · 含工具对完整性实验</span></div>
+      <h1>s05 · 跨宿主会话预算治理：水位线监控与无损上下文压缩算子</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s05 · PAIR-SAFE CONTEXT COMPACTION</span><span>aaif-goose/goose</span></div>
+        <div class="motto-quote">“Never slice a ToolCall apart from its ToolResult when compacting the window.”</div>
+        <div class="motto-sub">第五层剥洋葱：在 <code>oi-kit</code> 中，会话压缩（Compaction）同样是一个纯正交算子——这里藏着一个无数初学者踩过的致命陷阱：<strong>切分保留窗口时绝对不能把一条 <code>ToolCall</code> 和它的 <code>ToolResult</code> 劈成两半！</strong></div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-s05" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_goose.py 源码 ↗</a></span>
+    <strong>当前点亮：s05 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-oikit-state-machine.html"><small>s01</small><b>s01 · oi-kit 可组合状态机</b></a><a class="onion-node is-past" href="02-mcp-native-tool-router.html"><small>s02</small><b>s02 · 原生 MCP 扩展工具网格</b></a><a class="onion-node is-past" href="03-host-supplied-storage.html"><small>s03</small><b>s03 · 存储控制反转（BYO Storage）</b></a><a class="onion-node is-past" href="04-composable-approval-ops.html"><small>s04</small><b>s04 · 可挂起 Approval 权限算子</b></a><a class="onion-node is-current" href="05-watermark-compaction.html"><small>s05</small><b>s05 · 水位线上下文压缩算子</b></a><a class="onion-node" href="06-declarative-recipes-and-acp.html"><small>s06</small><b>s06 · 参数化 Recipes 与 ACP</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>按固定消息条数（如简单取 <code>messages[-6:]</code>）截断时，如果倒数第 6 条恰好是一个孤立的 <code>ToolResult</code>（其对应的 Assistant <code>ToolCall</code> 在倒数第 7 条被切走了），API 会立即报 400 错误崩溃！</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>实现<strong>工具调用对对齐（Tool-Pair Boundary Alignment）</strong>的水位线自动压缩算子。</p>
+  </div>
+</div>
+
+      
+<p class="lead">挂载了十几个 MCP 扩展后，一次数据库 Schema 查询或网页抓取就可能返回上万 Token。当累计 Token 越过模型窗口的水位线（如 80% 阈值）时，压缩算子会自动介入——但切分点选择哪怕偏了 1 条消息，整条会话就会当场损坏。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：自回归解码、KV Prefix Cache 与注意力信噪比</summary>
+  <p>Transformer 推理引擎按前缀 Token 块严格匹配复用 KV Cache；任何头部动态抖动或冗长无效工具输出都会放大 Prefill 延迟并稀释有效注意力权重。</p>
+  <a href="../../../foundations/llm-and-inference.html" target="_blank" rel="noreferrer">向下钻取：04 · 大模型与推理系统基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-s05">在站内源码阅读器打开 <code>nano_goose.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 压缩切分铁律：<code>ToolCall + ToolResult</code> 原子不可分割</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>PAIR-SAFE COMPACTION BOUNDARY</span><span>切分游标必须落在完整的 User 或纯文本边界上</span></div>
+  <div class="arch-grid two">
+    <div class="arch-box"><strong>错误切法：按固定条数硬切 <code>messages[-4:]</code></strong><span>切出来的保留段第一条是 <code>role="tool" (call_id="c9")</code>，而发出 <code>c9</code> 的 Assistant 消息被压进了摘要里 → 模型 API 直接拒绝请求 ❌</span></div>
+    <div class="arch-box"><strong><code>oi-kit</code> 正确切法：向前/向后吸附完整轮次边界</strong><span>若理想切点落在 <code>role="tool"</code> 上，游标自动向前滑动把对应的 <code>assistant(tool_calls)</code> 一并纳入保留区，确保协议 100% 合法 ✅</span></div>
+  </div>
+</div>
+
+<h2>2. 对应 <code>nano-goose</code> (s05) 工具对对齐压缩算子</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/goose/labs/nano-goose/nano_goose.py · Stage s05 Pair-Safe 切分与水位压缩</span><button type="button" data-copy>复制</button></div>
+  <pre><code>def find_safe_split_index(messages: list[dict], target_keep: int) -> int:
+    idx = max(0, len(messages) - target_keep)
+    # 若切点恰好落在孤立的 tool 结果消息上，向前吸附到发起调用的 assistant 消息
+    while idx > 0 and messages[idx].get("role") == "tool":
+        idx -= 1
+    return idx</code></pre>
+</div>
+
+<h2>3. 交互验证器：对比硬截断崩溃与边界对齐切分</h2>
+<div class="lab" id="gs-ch05-lab">
+  <div class="lab-head"><span>INTERACTIVE BOUNDARY ALIGNMENT LAB</span><b>测试切分点恰好落在多工具调用中间时的自动对齐行为</b></div>
+  <div class="lab-grid-inputs">
+    <label>选择切分算法
+      <select id="gs05-alg">
+        <option value="safe">Pair-Safe 对齐切分（自动吸附完整 Assistant+Tool 对）</option>
+        <option value="naive">朴素切片 messages[-3:]（切在 2 个并行 ToolResult 中间）</option>
+      </select>
+    </label>
+  </div>
+  <pre id="gs05-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>while messages[split_idx].role == 'tool': split_idx -= 1</code></td><td>保证保留区第一条消息绝不会是丢失了前置 <code>tool_calls</code> 的孤儿结果</td><td>单轮并行调用 3 个工具时切在中间，直接触发大模型 API 400 协议结构报错</td></tr><tr><td>最小进展保护（<code>split_idx &lt;= 1</code>）</td><td>当单轮工具调用本身就极多时跳过无效切分，防止死循环空转压缩</td><td>保留窗口设得比单轮并行工具数还小，每次压缩都切不出任何旧消息</td></tr><tr><td>可注入自定义 <code>summarizer</code></td><td>宿主可自由指定用本地小模型或专用提示词执行摘要生成</td><td>压缩算子硬编码写死某一家云 API 调用</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：按固定消息条数 <code>messages[-N:]</code> 一刀切截断对话历史</b>
+  <p>在纯聊天机器人里截断最后 10 条消息没问题；但在工具调用 Agent 里，<code>Assistant(tool_calls=[c1, c2]) → Tool(c1) → Tool(c2)</code> 是一个不可分割的三连原子事务块，劈开它的那一刻整场会话就会立刻 400 报错瘫痪！</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-s05">站内高亮阅读 <code>courses/goose/labs/nano-goose/nano_goose.py</code>（定位至 <code>stage-s05</code>）</a>，或在终端执行 <code>python3 courses/goose/labs/nano-goose/nano_goose.py --stage s05</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：当模型单轮并发调用了 <code>c1</code> 和 <code>c2</code> 两个工具，产生了 <code>[Assistant(c1,c2), Tool(c1), Tool(c2)]</code> 三条连续记录时，合法的压缩切点能落在这三条中间吗？</p><details><summary>展开参考答案</summary><p>绝对不能！这三条记录构成一个不可拆分的原子事务块：要么三条全部归入被摘要的旧历史区，要么三条全部完整保留在近期原文区。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="04-composable-approval-ops.html">← 04 · s04 · 可挂起 Approval 权限算子</a><a class="next" href="06-declarative-recipes-and-acp.html">下一章：06 · s06 · 参数化 Recipes 与 ACP →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const m = {
+    safe: `[原始序列尾段] #6 Assistant(calls=[c1,c2]) -> #7 Tool(c1) -> #8 Tool(c2) -> #9 Assistant("Done")
+[目标保留 3 条] 初始 idx=6 的下一位 #7 是 role="tool" → 游标自动前移吸附至 #6！
+[结果] 保留 [#6, #7, #8, #9] 完整闭合块，API 校验 100% 通过 ✅`,
+    naive: `[朴素切片 messages[-3:]] 截出 [#7 Tool(c1), #8 Tool(c2), #9 Assistant]
+[致命报错] HTTP 400: messages.1: unexpected tool_use_id 'c1' without preceding assistant tool_calls ❌`
+  };
+  const sel = document.getElementById('gs05-alg');
+  const out = document.getElementById('gs05-out');
+  sel.addEventListener('change', () => { out.textContent = m[sel.value]; });
+  out.textContent = m.safe;
+})();
+</script>
+</body>
+</html>

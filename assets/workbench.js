@@ -103,15 +103,20 @@
       brand.innerHTML = '<span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span>';
     }
 
-    // Sync unified topbar links across all non-home pages so older tracks include Tracks 03 & 04
+    // Sync unified topbar links across all non-home pages so all tracks link cleanly to the Harness Hub & other tracks
     const curPath = normalizePath(window.location.pathname);
     const nav = topbar.querySelector('nav');
     if (nav && curPath !== 'index.html') {
       const ghLink = nav.querySelector('a.github');
       const existingTools = nav.querySelector('.topbar-tools');
+      const harnessPrefixes = [
+        'courses/harness/', 'courses/dsh/', 'courses/pi/', 'courses/opencode/',
+        'courses/cline/', 'courses/codex/', 'courses/goose/', 'courses/openhands/'
+      ];
+      const isHarness = harnessPrefixes.some(p => curPath.startsWith(p));
       const navItems = [
         { label: '工作台', href: 'index.html', active: false, mobileHide: false },
-        { label: 'DSH', href: 'courses/dsh/index.html', active: curPath.startsWith('courses/dsh/'), mobileHide: true },
+        { label: 'Agent Harness', href: 'courses/harness/index.html', active: isHarness, mobileHide: true },
         { label: '知识系统', href: 'courses/knowledge-base/index.html', active: curPath.startsWith('courses/knowledge-base/'), mobileHide: true },
         { label: '智能体平台', href: 'courses/agent-platforms/index.html', active: curPath.startsWith('courses/agent-platforms/'), mobileHide: true },
         { label: '模型部署', href: 'courses/model-deployment/index.html', active: curPath.startsWith('courses/model-deployment/'), mobileHide: true },
@@ -134,8 +139,8 @@
     if (!tools) {
       tools = document.createElement('div');
       tools.className = 'topbar-tools';
-      const nav = topbar.querySelector('nav');
-      if (nav) nav.appendChild(tools);
+      const navEl = topbar.querySelector('nav');
+      if (navEl) navEl.appendChild(tools);
       else topbar.appendChild(tools);
     }
 
@@ -173,6 +178,17 @@
     if (!cat) return [];
     const prog = loadProgress();
     const entries = [];
+
+    // Domain Hub entry
+    entries.push({
+      group: '专题总览',
+      no: '01',
+      title: 'Agent Harness 工程体系大专题 · 7 门开源子课总览',
+      meta: '大专题中枢',
+      url: toSiteUrl('courses/harness/index.html'),
+      search: 'agent harness 工程体系 dsh pi opencode cline codex goose openhands s01 s06 大专题'.toLowerCase(),
+      done: false
+    });
 
     // Track overview entries
     for (const track of cat.tracks) {
@@ -226,7 +242,7 @@
     cmdDialog.innerHTML = `
       <div class="cmd-header">
         ${SEARCH_SVG}
-        <input class="cmd-input" type="text" placeholder="搜索章节、概念、专题或文档（如 KV Cache、WeKnora、Cordis、安全）…" autocomplete="off" />
+        <input class="cmd-input" type="text" placeholder="搜索章节、概念、专题或文档（如 Pi、OpenCode、Seatbelt、KV Cache、WeKnora）…" autocomplete="off" />
         <span class="cmd-esc">ESC</span>
       </div>
       <div class="cmd-results" role="listbox"></div>
@@ -377,10 +393,14 @@
       const studyBar = document.createElement('div');
       studyBar.className = 'study-bar';
       const isDone = Boolean(prog.done[currentPath]);
+      const domainCrumb = match.track.domain === 'harness'
+        ? `<a href="${toSiteUrl('courses/harness/index.html')}">Agent Harness 体系</a><span>/</span>`
+        : '';
       studyBar.innerHTML = `
         <div class="study-breadcrumb">
           <a href="${toSiteUrl('index.html')}">工作台</a>
           <span>/</span>
+          ${domainCrumb}
           <a href="${toSiteUrl(match.track.url)}">${escapeHtml(match.track.title)}</a>
           <span>/</span>
           <span>${escapeHtml(match.item.no)}</span>
@@ -442,7 +462,10 @@
     if (sidebar && match && match.track.id !== 'foundations') {
       const items = match.track.items || [];
       const curIdx = items.findIndex(it => it.path === currentPath);
-      let navHtml = `<a href="../index.html" class="back">← ${escapeHtml(match.track.title)} 总览</a>`;
+      const hubBack = match.track.domain === 'harness'
+        ? `<a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a>`
+        : '';
+      let navHtml = `${hubBack}<a href="../index.html" class="back">← ${escapeHtml(match.track.title)} 总览</a>`;
       let lastGroup = '';
       for (const it of items) {
         if (it.group && it.group !== lastGroup) {
@@ -490,7 +513,7 @@
   function syncSidebarDoneBadges() {
     const prog = loadProgress();
     const curDir = normalizePath(window.location.pathname).split('/').slice(0, -1).join('/');
-    document.querySelectorAll('.lesson-nav a[href], .chapter-list a.chapter[href]').forEach(a => {
+    document.querySelectorAll('.lesson-nav a[href], .chapter-list a.chapter[href], .onion-strip a.onion-node[href]').forEach(a => {
       const href = a.getAttribute('href') || '';
       if (!href || href.startsWith('http') || href.startsWith('#') || href === 'index.html' || href.endsWith('/index.html')) return;
       const resolved = resolveRelative(curDir, href);
@@ -526,6 +549,23 @@
       const pctEl = el.querySelector('[data-progress-pct]');
       const fillEl = el.querySelector('[data-progress-fill]');
       if (countEl) countEl.textContent = `已掌握 ${completed} / ${total}`;
+      if (pctEl) pctEl.textContent = `${pct}%`;
+      if (fillEl) fillEl.style.width = `${pct}%`;
+    });
+
+    // Domain-level aggregated progress bars (elements with [data-domain-progress="harness"])
+    document.querySelectorAll('[data-domain-progress]').forEach(el => {
+      const domain = el.getAttribute('data-domain-progress');
+      const domainTracks = cat.tracks.filter(t => t.domain === domain);
+      if (!domainTracks.length) return;
+      const allItems = domainTracks.flatMap(t => t.items);
+      const total = allItems.length;
+      const completed = allItems.filter(i => prog.done[i.path]).length;
+      const pct = total ? Math.round((completed / total) * 100) : 0;
+      const countEl = el.querySelector('[data-progress-count]');
+      const pctEl = el.querySelector('[data-progress-pct]');
+      const fillEl = el.querySelector('[data-progress-fill]');
+      if (countEl) countEl.textContent = `已掌握 ${completed} / ${total} 篇（覆盖 ${domainTracks.length} 个独立产品子专题）`;
       if (pctEl) pctEl.textContent = `${pct}%`;
       if (fillEl) fillEl.style.width = `${pct}%`;
     });

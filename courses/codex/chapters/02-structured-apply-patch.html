@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="深入剖析 Codex 专有 apply_patch DSL 的语法设计动机、上下文模糊寻址与多文件事务原子回滚机制。">
+  <title>02 · s02 · 结构化 apply_patch 补丁协议与受控 PTY 交互终端 · Codex CLI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/openai/codex" target="_blank" rel="noreferrer">Codex CLI 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Codex CLI · Rust 内核与 OS 原生沙箱 总览</a><div class="nav-group-label">多 Crate 内核与补丁人体工学</div><a href="00-rust-workspace-overview.html">00 · Rust 多 Crate 架构全景</a><a href="01-codex-core-state-machine.html">01 · s01 · codex-core 异步状态机</a><a class="selected" href="02-structured-apply-patch.html">02 · s02 · apply_patch 补丁协议</a><div class="nav-group-label">轨迹、内核沙箱与分级模型</div><a href="03-rollout-log-and-exec-json.html">03 · s03 · Rollout 日志与 CI JSON</a><a href="04-os-native-sandbox.html">04 · s04 · Seatbelt/Landlock 原生沙箱</a><a href="05-multi-model-rollout-memory.html">05 · s05 · 多模型记忆提炼与压缩</a><div class="nav-group-label">JSON-RPC 服务化与全栈复刻</div><a href="06-app-server-and-subagents.html">06 · s06 · app-server 与并行子智能体</a><a href="07-nano-codex-capstone.html">07 · 07 · nano-codex 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 02 <span>01-E Codex CLI · 多 Crate 内核与补丁人体工学 · 约 40 分钟 · 含补丁解析实验</span></div>
+      <h1>s02 · 结构化 apply_patch 补丁协议与受控 PTY 交互终端</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s02 · MODEL-NATIVE PATCH DSL</span><span>openai/codex</span></div>
+        <div class="motto-quote">“Never ask an LLM to count line numbers — anchor hunks by context, not arithmetic.”</div>
+        <div class="motto-sub">为什么传统 GNU Unified Diff（<code>@@ -42,7 +42,9 @@</code>）给大模型用时经常报 <code>corrupt patch</code>？因为自回归模型最不擅长的就是数行号！看看 Codex 专门设计的无行号 <strong><code>apply_patch</code></strong> 语法。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py#stage-s02" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_codex.py 源码 ↗</a></span>
+    <strong>当前点亮：s02 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-codex-core-state-machine.html"><small>s01</small><b>s01 · codex-core 异步状态机</b></a><a class="onion-node is-current" href="02-structured-apply-patch.html"><small>s02</small><b>s02 · apply_patch 补丁协议</b></a><a class="onion-node" href="03-rollout-log-and-exec-json.html"><small>s03</small><b>s03 · Rollout 日志与 CI JSON</b></a><a class="onion-node" href="04-os-native-sandbox.html"><small>s04</small><b>s04 · Seatbelt/Landlock 原生沙箱</b></a><a class="onion-node" href="05-multi-model-rollout-memory.html"><small>s05</small><b>s05 · 多模型记忆提炼与压缩</b></a><a class="onion-node" href="06-app-server-and-subagents.html"><small>s06</small><b>s06 · app-server 与并行子智能体</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>标准 <code>git apply</code> 只要模型算错 <code>@@ -l,s +l,s @@</code> 里的行数就会整片拒绝应用；而单文件 <code>edit</code> 又无法在一次原子操作里同时新建、修改、删除和重命名多个文件。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>实现无行号依赖的 <code>*** Begin Patch ... *** Update File / Add File / Delete File</code> 事务型多文件补丁解析器。</p>
+  </div>
+</div>
+
+      
+<p class="lead">这是 <a href="https://github.com/openai/codex" target="_blank" rel="noreferrer">Codex</a> 对整个 Coding Agent 社区极具影响力的一项贡献（如今已被 OpenCode 等众多开源 Harness 同步采纳）：彻底抛弃脆弱的行号计数，设计一套<strong>完全贴合 Transformer 注意力检索特性的补丁微语言</strong>。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：自回归解码、KV Prefix Cache 与注意力信噪比</summary>
+  <p>Transformer 推理引擎按前缀 Token 块严格匹配复用 KV Cache；任何头部动态抖动或冗长无效工具输出都会放大 Prefill 延迟并稀释有效注意力权重。</p>
+  <a href="../../../foundations/llm-and-inference.html" target="_blank" rel="noreferrer">向下钻取：04 · 大模型与推理系统基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py#stage-s02">在站内源码阅读器打开 <code>nano_codex.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. <code>apply_patch</code> 语法长什么样？为什么它一次就能改多个文件？</h2>
+<div class="code-card">
+  <div class="code-head"><span>Codex apply_patch 多文件一体化补丁示例（零行号数字！）</span><button type="button" data-copy>复制</button></div>
+  <pre><code>*** Begin Patch
+*** Update File: src/retry.py
+@@ def with_backoff(fn):
+-    delay = 1.0
++    delay = 0.25
+     return run(fn, delay)
+*** Add File: tests/test_retry.py
++def test_fast_initial_delay():
++    assert default_delay() == 0.25
+*** Delete File: src/legacy_retry.py
+*** End Patch</code></pre>
+</div>
+<ul>
+  <li><strong>用符号语义代替行号算术</strong>：<code>@@ def with_backoff(fn):</code> 直接用外层类名/函数名做定位锚点，紧接着用空格前缀表上下文、<code>-</code> 表删除、<code>+</code> 表新增——模型生成准确率飙升。</li>
+  <li><strong>先全量预演校验，再原子提交落盘</strong>：<code>apply_patch</code> 解析器会先在内存中验证补丁内涉及的所有文件是否都能唯一干净应用；哪怕第 3 个文件锚点不匹配，前 2 个文件也绝不会写出半成品脏数据！</li>
+</ul>
+
+<h2>2. 对应 <code>nano-codex</code> (s02) 事务型 <code>apply_patch</code> 解析引擎</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/codex/labs/nano-codex/nano_codex.py · Stage s02 多文件原子 apply_patch 核心实现</span><button type="button" data-copy>复制</button></div>
+  <pre><code>def apply_codex_patch(workspace: Path, patch_text: str) -> list[str]:
+    # Phase 1: 解析所有 Add / Update / Delete 指令并在内存构造新文件内容（Staging）
+    staged_writes: dict[Path, str] = {}
+    staged_deletes: list[Path] = []
+    # ... 若任意 Hunk 上下文匹配失败，立即抛错退出，磁盘 0 字节改动！ ...
+    # Phase 2: 全部校验通过后一次性原子落盘
+    for d in staged_deletes:
+        d.unlink()
+    for path, new_body in staged_writes.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(new_body, encoding="utf-8")</code></pre>
+</div>
+
+<h2>3. 交互对比实验：传统 Unified Diff vs Codex <code>apply_patch</code></h2>
+<div class="lab" id="cx-ch02-lab">
+  <div class="lab-head"><span>INTERACTIVE PATCH PARSER LAB</span><b>模拟模型少算了一行行数或跨 3 个文件联动重构时的执行结果</b></div>
+  <div class="lab-grid-inputs">
+    <label>选择补丁协议与测试场景
+      <select id="cx02-case">
+        <option value="gnu_fail">传统 Unified Diff：代码完全正确，但模型把 @@ -18,6 +18,8 @@ 误算成了 +18,7</option>
+        <option value="codex_ok">Codex apply_patch：无行号上下文锚定，单次原子完成 Update + Add + Delete</option>
+        <option value="codex_tx">Codex 事务保护：第 2 个文件的锚点行不存在，验证第 1 个文件是否被污染</option>
+      </select>
+    </label>
+  </div>
+  <pre id="cx02-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>TWO-PHASE TRANSACTIONAL APPLY_PATCH ENGINE</span><span>语义上下文寻址免算行号 · 全量内存预演通过后再原子落盘</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Context-Anchored Grammar</strong><span>用 <code>@@ 函数签名</code> 与前导加减号代替易算错的行号区间</span></div><div class="arch-box"><strong>Phase 1: In-Memory Staging</strong><span>在内存中预演全部新增、修改、删除操作，任一失配立即中止</span></div><div class="arch-box"><strong>Phase 2: Sandbox + Commit</strong><span>统一通过沙箱可写路径门禁校验后，一次性原子更新磁盘</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td>无行号 Hunk 语法</td><td>彻底免除自回归模型数行号的算术负担，一次补丁可横跨任意多文件</td><td>使用传统 <code>git apply</code>，模型多数一行空行就导致整片正确代码被拒</td></tr><tr><td><code>staged_writes / staged_deletes</code></td><td>先在内存字典完成全量校验，杜绝“改了一半报错退出”的脏工作区</td><td>跨 4 个文件改接口名时第 3 个文件失败，前 2 个文件已落盘导致全工程编译瘫痪</td></tr><tr><td>前置沙箱写权限预检</td><td>落盘前逐一核验目标实路径是否落在允许的 Writable Roots 内</td><td>补丁中包含 <code>../../outside</code> 相对路径穿越改写工作区外部文件</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：在补丁解析器里使用未规范化路径直接拼接写入</b>
+  <p>如果补丁头写着 <code>*** Update File: sub/../../../target.conf</code> 或指向工作区外的符号链接，简单拼接字符串检查前缀会被轻易绕过！必须始终调用 <code>Path.resolve()</code> 解析出物理真实路径后再与沙箱根目录比对。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py#stage-s02">站内高亮阅读 <code>courses/codex/labs/nano-codex/nano_codex.py</code>（定位至 <code>stage-s02</code>）</a>，或在终端执行 <code>python3 courses/codex/labs/nano-codex/nano_codex.py --stage s02</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么说多文件补丁引擎必须实现“两阶段内存预演（Two-Phase In-Memory Staging）”而不是边解析边写磁盘？</p><details><summary>展开参考答案</summary><p>重命名接口往往同时修改定义文件与多个调用方。如果边解析边写盘，第 1 个定义文件改完了而第 3 个调用文件匹配失败报错，整个工作区就会停留在“一半新接口、一半旧接口”的破碎状态。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="01-codex-core-state-machine.html">← 01 · s01 · codex-core 异步状态机</a><a class="next" href="03-rollout-log-and-exec-json.html">下一章：03 · s03 · Rollout 日志与 CI JSON →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const res = {
+    gnu_fail: `[git apply 执行结果] error: corrupt patch at line 14 ❌
+仅仅因为模型数错了 hunk 行数，完全正确的代码修改被整片拒绝，白白浪费一轮重试！`,
+    codex_ok: `[Codex apply_patch 执行结果]
+  M src/retry.py · A tests/test_retry.py · D src/legacy_retry.py
+零行号算术负担，单次调用原子完成跨文件重构 ✅`,
+    codex_tx: `[Phase 1 内存预演拦截] 第 2 个文件 src/missing.py 锚点未找到！
+[事务中止] 放弃进入 Phase 2 落盘阶段 → 第 1 个文件 src/retry.py 保持原字节丝毫未动 ✅`
+  };
+  const sel = document.getElementById('cx02-case');
+  const out = document.getElementById('cx02-out');
+  sel.addEventListener('change', () => { out.textContent = res[sel.value]; });
+  out.textContent = res.codex_ok;
+})();
+</script>
+</body>
+</html>

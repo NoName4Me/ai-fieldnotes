@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="拆解 pi-ai 如何抹平 15+ 模型厂商的流式工具调用与中途切模型难题，写出永不重写的 30 行主循环。">
+  <title>01 · s01 · 最小核心循环：pi-ai 统一流协议与 pi-agent-core · Pi · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/earendil-works/pi" target="_blank" rel="noreferrer">Pi 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Pi · 极简微内核与自扩展 Harness 总览</a><div class="nav-group-label">极简微内核基石</div><a href="00-philosophy-and-monorepo.html">00 · 减法哲学与四包全景</a><a class="selected" href="01-minimal-core-loop.html">01 · s01 · 最小循环与统一模型流</a><a href="02-four-atomic-tools.html">02 · s02 · 四个原子工具设计</a><div class="nav-group-label">会话树、护栏与压缩</div><a href="03-dag-session-tree.html">03 · s03 · 单向 DAG 会话树</a><a href="04-in-process-extensions.html">04 · s04 · 进程内扩展与安全拦截</a><a href="05-transparent-compaction.html">05 · s05 · 透明预算与 Compaction</a><div class="nav-group-label">热重载自进化与全栈合体</div><a href="06-hot-reload-and-rpc.html">06 · s06 · 热重载自修改与 RPC/SDK</a><a href="07-nano-pi-capstone.html">07 · 07 · nano-pi 合体与横向对比</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 01 <span>01-B Pi · 极简微内核基石 · 约 35 分钟 · 含流状态模拟</span></div>
+      <h1>s01 · 最小核心循环：pi-ai 统一流协议与 pi-agent-core</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s01 · DRIVER &amp; LOOP</span><span>earendil-works/pi</span></div>
+        <div class="motto-quote">“One while-loop and a normalized message stream are the entire heartbeat of an agent.”</div>
+        <div class="motto-sub">借鉴 <a href="https://learn.shareai.run/zh/" target="_blank" rel="noreferrer">learn-claude-code s01</a> 的第一性拆解：剥掉一切外壳，先看清 <code>pi-ai</code> 与 <code>pi-agent-core</code> 如何让不同厂商的模型在同一个循环里无缝接力。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-s01" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_pi.py 源码 ↗</a></span>
+    <strong>当前点亮：s01 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-current" href="01-minimal-core-loop.html"><small>s01</small><b>s01 · 最小循环与统一模型流</b></a><a class="onion-node" href="02-four-atomic-tools.html"><small>s02</small><b>s02 · 四个原子工具设计</b></a><a class="onion-node" href="03-dag-session-tree.html"><small>s03</small><b>s03 · 单向 DAG 会话树</b></a><a class="onion-node" href="04-in-process-extensions.html"><small>s04</small><b>s04 · 进程内扩展与安全拦截</b></a><a class="onion-node" href="05-transparent-compaction.html"><small>s05</small><b>s05 · 透明预算与 Compaction</b></a><a class="onion-node" href="06-hot-reload-and-rpc.html"><small>s06</small><b>s06 · 热重载自修改与 RPC/SDK</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>只有零散的单次 LLM API 调用，遇到多厂商切换（先让推理模型规划、再切高速模型改代码）时历史消息格式直接报 400 错误。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>引入厂商无关的统一消息信封（<code>AssistantMessage</code> 含 <code>text / thinking / toolCall</code> 内容块）与支持中途 Steering 插话的单层主循环。</p>
+  </div>
+</div>
+
+      
+<p class="lead">很多人自己写 Agent 时踩的第一个大坑，就是把某一家 SDK 的原始响应对象直接存进会话数组。一旦你想在会话第 5 轮从 Claude 切到 DeepSeek 或 Gemini，专有推理签名块与工具调用 ID 格式差异就会立刻让请求崩溃。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：自回归解码、KV Prefix Cache 与注意力信噪比</summary>
+  <p>Transformer 推理引擎按前缀 Token 块严格匹配复用 KV Cache；任何头部动态抖动或冗长无效工具输出都会放大 Prefill 延迟并稀释有效注意力权重。</p>
+  <a href="../../../foundations/llm-and-inference.html" target="_blank" rel="noreferrer">向下钻取：04 · 大模型与推理系统基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-s01">在站内源码阅读器打开 <code>nano_pi.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. <code>packages/ai</code> 的隐藏王牌：跨厂商中途切换协议</h2>
+<p>在 <a href="https://github.com/earendil-works/pi" target="_blank" rel="noreferrer">earendil-works/pi</a> 中，<code>packages/ai</code>（<code>pi-ai</code>）定义了一套克制的内部规范化消息结构（参见 <a href="https://zenn.dev/kuwashima/articles/ax-28-coding-agents-comparison" target="_blank" rel="noreferrer">Coding Agent 架构横评</a>）：</p>
+<ul>
+  <li><strong>内容块正交化</strong>：模型回复一律归一化为包含 <code>TextBlock</code>、<code>ThinkingBlock</code> 与 <code>ToolCallBlock</code> 的统一数组。</li>
+  <li><strong>跨厂商重放清洗（Cross-Provider Replay Sanitization）</strong>：当用户执行 <code>/model</code> 中途换脑时，<code>pi-ai</code> 自动将前序异构模型的专有签名块优雅降级为可读文本摘要，并严格保证每对 <code>toolCall</code> 与 <code>toolResult</code> 闭合配对。</li>
+  <li><strong>Steering Queue（方向盘插话队列）</strong>：当前一步工具刚跑完，主循环立即检查用户是否在运行途中输入了新引导指令，若有则直接作为 User Message 注入下一轮，无需粗暴杀进程重来。</li>
+</ul>
+
+<h2>2. 对应 <code>nano-pi</code> (s01) 核心实现代码</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/pi/labs/nano-pi/nano_pi.py · Stage s01 核心循环切片</span><button type="button" data-copy>复制</button></div>
+  <pre><code>def run_agent_loop(session, provider, tools, steering_queue=None, max_steps=16):
+    # s01 铁律：后续 s02..s06 叠加任何高级能力，都不推翻重写这个主循环
+    for _ in range(max_steps):
+        if steering_queue:
+            while steering_queue:
+                session.append("user", steering_queue.pop(0))
+
+        assistant_msg = provider.complete(
+            system=MINIMAL_SYSTEM_PROMPT,
+            messages=session.project_messages(),
+            tool_schemas=tools.schemas(),
+        )
+        session.append_message(assistant_msg)
+
+        tool_calls = assistant_msg.get("tool_calls", [])
+        if not tool_calls:
+            return assistant_msg["content"]
+
+        for call in tool_calls:
+            result = tools.execute(call["name"], call["args"])
+            session.append_tool_result(call["id"], call["name"], result)
+    raise RuntimeError("max_steps_exceeded")</code></pre>
+</div>
+
+<h2>3. 交互模拟器：跨模型中途切换与 Steering 插话演练</h2>
+<div class="lab" id="pi-ch01-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · S01 LOOP &amp; MID-SESSION MODEL SWITCH</span><b>观察同一会话切换厂商与中途 Steering 插话时的消息归一化</b></div>
+  <div class="lab-grid-inputs">
+    <label>第 1 步使用的推理模型
+      <select id="pi01-m1">
+        <option value="claude">Claude Sonnet（含 Thinking 签名元数据）</option>
+        <option value="o3">OpenAI Reasoning（含 reasoning_item）</option>
+      </select>
+    </label>
+    <label>第 2 步中途切换的目标模型 + 是否插话
+      <select id="pi01-m2">
+        <option value="deepseek-steer">切换 DeepSeek V4.1-Flash + 用户中途 Steering 纠偏</option>
+        <option value="gemini-normal">切换 Gemini 2.5 Pro + 正常无插话完结</option>
+      </select>
+    </label>
+  </div>
+  <pre id="pi01-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>CROSS-PROVIDER NORMALIZATION &amp; STEERING</span><span>归一化内容块信封 + 工具步间安全插话点</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Provider Stream Adapter</strong><span>将各家 SSE 分片统一组装为 Text / Thinking / ToolCall 块</span></div><div class="arch-box"><strong>Replay Sanitizer</strong><span>跨模型切换时自动剥离异构加密签名并校验调用对闭合</span></div><div class="arch-box"><strong>Safe Steering Checkpoint</strong><span>仅在当前 ToolResult 完整落盘后才并入用户运行中插话</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>AssistantMessage.content[]</code></td><td>严格以类型化块数组存储，保留 <code>thinkingSignature</code> 来源厂商标签</td><td>中途执行 <code>/model</code> 切换到另一家 API 时触发 400 签名校验失败</td></tr><tr><td><code>ToolCall ↔ ToolResult</code> 配对不变量</td><td>任意含 <code>toolCall.id</code> 的助手消息后必须紧跟同 ID 的结果块</td><td>用户按中断键截断工具执行后，整条历史会话永久损坏无法继续提问</td></tr><tr><td><code>steeringQueue</code> 注入时机</td><td>必须在排空当前批次工具返回之后、发起下一轮推理之前插入</td><td>在 Assistant 与 ToolResult 中间硬插 User 消息导致协议结构非法</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：在工具结果尚未写入前直接插入用户追问</b>
+  <p>如果用户在工具运行第 2 秒敲入纠偏意见，绝对不能立刻往消息流末尾直接 <code>push(userMsg)</code>——因为此时上一条消息还是挂起等待结果的 <code>Assistant(tool_calls)</code>！必须先等工具跑完（或写入取消态结果）闭合配对后，再把插话消息追加进去。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-s01">站内高亮阅读 <code>courses/pi/labs/nano-pi/nano_pi.py</code>（定位至 <code>stage-s01</code>）</a>，或在终端执行 <code>python3 courses/pi/labs/nano-pi/nano_pi.py --stage s01</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：如果在工具执行途中用户发起了中断，为什么绝不能直接丢弃刚生成的 <code>ToolCall</code> 而不补齐 <code>ToolResult</code>？</p><details><summary>展开参考答案</summary><p>主流大模型 API 均强制校验消息序列不变量：只要 Assistant 消息里包含 <code>tool_calls</code> ID，紧随其后的消息必须为每个 ID 提供对应的 <code>tool_result</code>（哪怕内容标记为已取消），否则后续所有轮次的请求都会因协议非法被拒。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="00-philosophy-and-monorepo.html">← 00 · 减法哲学与四包全景</a><a class="next" href="02-four-atomic-tools.html">下一章：02 · s02 · 四个原子工具设计 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function render() {
+    const m1 = $('pi01-m1').value;
+    const m2 = $('pi01-m2').value;
+    const srcTag = m1 === 'claude' ? 'thinking_meta="anth_v1"' : 'reasoning_id="rs_0192"';
+    const steerBlock = m2.includes('steer')
+      ? `[Step 1.5 · Steering Queue 命中] 检测到运行中用户输入："别改全局配置，只改 auth.ts"
+  → 在下一轮请求模型前安全注入 UserMessage，避免中断丢失已读取的文件上下文！
+`
+      : `[Step 1.5 · Steering Queue 为空] 继续排空剩余任务...
+`;
+    const targetName = m2.startsWith('deepseek') ? 'DeepSeek-V4.1-Flash' : 'Gemini-2.5-Pro';
+    $('pi01-out').textContent =
+`[Step 1 · ${m1.toUpperCase()}] 输出归一化块：
+  blocks = [Thinking(${srcTag}), ToolCall(id="tc_1", name="read", args={"path":"src/auth.ts"})]
+[Tool Exec] read("src/auth.ts") -> ToolResult(toolCallId="tc_1", status="ok", lines=84)
+${steerBlock}[Step 2 · /model 切换至 ${targetName}] pi-ai 执行跨厂商重放清洗：
+  1) 转换原厂商专有字段 (${srcTag}) 为通用推理摘要；
+  2) 校验 tc_1 的 ToolCall 与 ToolResult 严格闭合配对；
+  3) ${targetName} 零报错接手上下文，直接输出最终修改方案。`;
+  }
+  ['pi01-m1', 'pi01-m2'].forEach(id => $(id).addEventListener('change', render));
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,102 +1,82 @@
 # AI Fieldnotes
 
-> 从源码理解 AI 系统。把复杂项目拆解成可以验证的心智模型。
+> 从源码理解 AI 系统。把复杂项目拆解成可以验证的心智模型与亲手跑通的微缩代码。
 
-一个面向工程师的 **Interactive Web Fieldnotes & TypeScript Labs** 集合（纯静态网页工作台与交互式模拟器，非 `.ipynb` Jupyter Notebook）。沿着真实项目的目录、接口与执行路径，研究 Agent 运行时、知识系统、智能体平台架构、大模型原理与推理部署及底层计算机基础。
+一个面向工程师的 **Interactive Web Fieldnotes & Zero-Dependency Labs** 个人学习工作台（纯静态网页与配套可运行代码套件）。沿着真实开源项目的目录、接口与执行路径，系统拆解 **Agent Harness 七大主流流派**、知识系统与 RAG、智能体平台架构、大模型原理与推理部署及计算机底层基础。
 
 ## 学习专题
 
 ### 00 · AI Foundations：从硬件到大模型
 
-从晶体管、数字逻辑、CPU/GPU、内存与网络，到操作系统、并发、数学、机器学习、Transformer 和推理基础设施。DSH 与知识系统课程中的高频概念提供页内概览，并可跳转到独立专题深入学习。
+从晶体管、CPU/GPU、Roofline 与操作系统，到数学优化、Transformer 与存储检索底座。
 
-- [AI Foundations 在线入口](https://noname4me.github.io/learn-ai-notebook/foundations/)
-- [基础知识地图](docs/ai-foundations-map.md)
+- [AI Foundations 入口](foundations/index.html) · [基础知识映射表](docs/ai-foundations-map.md)
 
+### 01 · Agent Harness 工程体系大专题（7 门独立子课程 · 71 章 + 7 套实战）
 
-### 01 · DeepSeek Harness (DSH)
+**模型是引擎，Harness 才是整车。** 统一收拢于 [Agent Harness 大专题中枢](courses/harness/index.html)，精选架构流派截然不同的 **7 个代表性开源项目**，每门均独立成课（深度源码剖析 + 页内交互模拟器 + 借鉴 `learn-claude-code` 剥洋葱递进法的 `s01 → s06` 五脏俱全从 0 到 1 可运行实现）：
 
-**Everything is a Plugin.** 从 Cordis 插件运行时出发，深入 Agent Loop、工具流水线、Session Event Sourcing、Profile / Bundle 组装与能力 Seam。
+- **01-A · [DeepSeek Harness (DSH)](courses/dsh/index.html)**（23 章）：Cordis DI 插件底座、Agent Loop 提交边界、Session Event Sourcing 与 [TypeScript Mini Harness](courses/dsh/labs/README.md)（上游：[deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness)）
+- **01-B · [Pi · 极简微内核与自扩展](courses/pi/index.html)**（8 章）：四包分层、小于 1k Token 提示词、4 原子工具、单向 DAG 会话树、`/reload` 现场自修改与 [`labs/nano-pi`](courses/pi/labs/nano-pi/README.md)（上游：[earendil-works/pi](https://github.com/earendil-works/pi)）
+- **01-C · [OpenCode · C/S 守护进程与工程化终端](courses/opencode/index.html)**（8 章）：HTTP/SSE 多端守护、`edit.ts` 九级容错替换器、SQLite 重连、`plan/build` 提醒门禁、`system[0/1]` 缓存隔离、ACP 与 [`labs/nano-opencode`](courses/opencode/labs/nano-opencode/README.md)（上游：[anomalyco/opencode](https://github.com/anomalyco/opencode)）
+- **01-D · [Cline · IDE 实时自愈与 Checkpoint 回滚](courses/cline/index.html)**（8 章）：多端共享 `Task` 内核、双模型 `Plan/Act`、写后增量 Linter 自愈环、Shadow Git 快照回滚、渐进 Skills 与 [`labs/nano-cline`](courses/cline/labs/nano-cline/README.md)（上游：[cline/cline](https://github.com/cline/cline)）
+- **01-E · [Codex CLI · Rust 内核与 OS 原生沙箱](courses/codex/index.html)**（8 章）：`codex-core` SQ/EQ 状态机、无行号事务型 `apply_patch`、macOS Seatbelt / Linux Landlock 无容器沙箱（含 `.git` 只读保护）、Guardian 复核与 [`labs/nano-codex`](courses/codex/labs/nano-codex/README.md)（上游：[openai/codex](https://github.com/openai/codex)）
+- **01-F · [Goose · oi-kit 状态机与 MCP 原生底座](courses/goose/index.html)**（8 章）：宿主供存储的可步进状态机 `oi-kit`、全 MCP 命名空间路由、工具对对齐压缩、声明式 `Recipes` 与 [`labs/nano-goose`](courses/goose/labs/nano-goose/README.md)（上游：[aaif-goose/goose](https://github.com/aaif-goose/goose)）
+- **01-G · [OpenHands · 事件流总线与重容器沙箱](courses/openhands/index.html)**（8 章）：V0 `EventStream` 到 V1 `software-agent-sdk` 演进、`CodeAct` + SWE-agent ACI 语法拒写门禁、控制面与无密钥容器双平面隔离、摊销 `Condenser` 与 [`labs/nano-openhands`](courses/openhands/labs/nano-openhands/README.md)（上游：[OpenHands/OpenHands](https://github.com/OpenHands/OpenHands)）
 
-- [在线课程入口](https://noname4me.github.io/learn-ai-notebook/courses/dsh/)
-- [专题目录](courses/dsh/)
-- [DSH 工程化进阶（11–15）](courses/dsh/engineering-next.md)
-- [DSH 高级架构、框架对比与 Mini Harness](courses/dsh/architecture-and-practice.md)
-- [DSH 深度研究路线（19–22）](docs/dsh-deep-dive-roadmap.md)
-- [上游项目](https://github.com/deepseek-ai/deepseek-harness)
+### 02 · Knowledge Systems：知识库工程与 RAG（30 章）
 
-### 02 · Knowledge Systems：知识库工程与 RAG
+从文档解析、切分、混合检索、GraphRAG、评估与权限治理，到 [Tencent/WeKnora](https://github.com/Tencent/WeKnora) 源码剖析与企业知识产品化，配套 [`labs/hybrid-rag-eval`](courses/knowledge-base/labs/hybrid-rag-eval/README.md)。
 
-**Knowledge is a system, not a vector DB.** 从数据接入、文档解析、检索、评估与治理，到企业搜索、智能客服、研发助手、法务、个人知识管理、数据决策和商业化，完整研究知识系统及其产品化。包含 30 章系统课程、WeKnora 深度源码导读，以及 WeKnora / RAGFlow / Dify / FastGPT / MaxKB / AnythingLLM / Onyx 等方案的分层对比。
+### 03 · 智能体平台架构与生态（10 章）
 
-- [在线课程入口](https://noname4me.github.io/learn-ai-notebook/courses/knowledge-base/)
-- [专题目录与学习路线](courses/knowledge-base/)
-- [Tencent/WeKnora](https://github.com/Tencent/WeKnora)
+拆解平台三面分层、DAG vs 循环图编排、MCP/Skills/A2A 协议、MicroVM 沙箱、模型网关及 Coze Studio / Dify / LangGraph / FastGPT 横评，配套 [`labs/minimal-mcp-server`](courses/agent-platforms/labs/minimal-mcp-server/README.md)。
 
-### 03 · 智能体平台架构与生态（Agent Platforms）
+### 04 · DeepSeek Flash 原理与工程部署实战（8 章）
 
-**Control Plane for Scale, Code & Sandbox for Depth.** 10 章深度+广度体系：覆盖平台三面分层架构、DAG Workflow vs Stateful Cyclic Graph、MCP / Skills / A2A 协议生态、MicroVM 安全沙箱、记忆与模型网关治理，以及 Coze Studio / Dify / LangGraph / FastGPT 架构对比与自建决策。
+深入解剖 40 层 CED、CSA2 (~890 B/tok KV)、196B Engram 与 DSpark 原理，掌握算卡、单机 8 卡与多机 PD 分离集群部署及量化混合卸载，配套 [`labs/flash-deploy-kit`](courses/model-deployment/labs/flash-deploy-kit/README.md)。
 
-- [在线课程入口](https://noname4me.github.io/learn-ai-notebook/courses/agent-platforms/)
-- [专题目录](courses/agent-platforms/)
+## 本地预览与全量实验运行
 
-### 04 · DeepSeek Flash 原理与工程部署实战
-
-先深度拆解 **DeepSeek-V4.1-Flash / V4-Flash** 的五大底层架构创新（40 层 CED 非对称编码-解码、CSA2 + FP4 ~890 B/tok 极致 KV 压缩、MoE + 196B Engram 条件记忆模块、Mega-mHC 与 DSpark 投机解码），再沿着完整部署架构图讲解算卡与并行切分（TP/EP/DP）、单机 8 卡与多机 PD 分离生产部署、vLLM/SGLang 逐参调优、NVFP4/GGUF 混合卸载、多模态与 1M 长上下文排障，以及与 Qwen、GLM 的横向对比。
-
-- [在线课程入口](https://noname4me.github.io/learn-ai-notebook/courses/model-deployment/)
-- [专题目录](courses/model-deployment/)
-
-## 设计原则
-
-- **Source-first**：观点尽量追溯到具体源码或上游架构文档。
-- **Interactive**：通过模拟器理解状态、事件、配置覆盖和策略决策。
-- **Engineering-focused**：不只解释“是什么”，还讨论为什么、边界在哪里、代价是什么。
-- **Incremental**：以专题为单位持续增加，首页作为统一入口。
-
-## 本地预览与实验运行
-
-这是一个纯静态 GitHub Pages 项目，无需构建工具：
+零构建静态架构，直接使用 Python 3 标准库即可预览全站并跑通全部 10 套自动化测试套件：
 
 ```bash
-# 1. 启动静态站点预览
+# 1. 启动本地工作台预览
 python3 -m http.server 8000
-# 打开 http://localhost:8000
+# 浏览器打开 http://localhost:8000
 
-# 2. 运行四大专题配套工程实验与基准测试
+# 2. 运行 Agent Harness 六大开源产品 0->1 nano-* 递进实战测试
+for id in pi opencode cline codex goose openhands; do
+  python3 -m unittest discover -s "courses/$id/labs/nano-$id" -v
+done
+
+# 3. 运行其余专题配套实验与基准测试
 python3 -m unittest discover -s courses/dsh/comparisons -v
 python3 -m unittest discover -s courses/knowledge-base/labs/hybrid-rag-eval -v
 python3 -m unittest discover -s courses/agent-platforms/labs/minimal-mcp-server -v
 python3 -m unittest discover -s courses/model-deployment/labs/flash-deploy-kit -v
-
-# 3. 运行 DSH Mini Harness TypeScript 实验
-cd courses/dsh/labs/mini-harness
-npm install
-npm run typecheck && npm test
 ```
 
 ## 目录结构
 
 ```text
 .
-├── .github/workflows/           # CI：Pages 部署、Mini Harness 测试与全站完整性/实验校验
+├── .github/workflows/           # CI：Pages 部署、Mini Harness 测试与全站完整性/10 套实验门禁
 ├── index.html                   # AI Fieldnotes 个人学习工作台首页
-├── reader.html                  # 站内 Markdown 文档阅读器（支持 ⌘K 跳转）
-├── LICENSE                      # 代码 MIT + 文档 CC-BY-4.0 双协议说明
-├── assets/                      # 全局设计系统、lesson.js、catalog.js 索引与 workbench.js 动态壳
-├── foundations/                 # 专题 00：AI Foundations（5 篇底座指南 + 导览页）
-├── docs/                        # Markdown 源码证据与跨平台核验基线
+├── reader.html                  # 站内 Markdown 文档阅读器（支持 ⌘K 搜索直达）
+├── assets/                      # 全局样式系统、渐进洋葱条组件、catalog.js 索引与 workbench.js
+├── foundations/                 # 专题 00：AI Foundations（5 篇计算机与推理底座）
+├── docs/                        # 源码证据清单与跨平台核验基线
 └── courses/
-    ├── dsh/                     # 专题 01：DeepSeek Harness（23 章 + comparisons 基准 + labs/mini-harness）
+    ├── harness/                 # 专题 01 总中枢：Agent Harness 七大开源产品光谱与 6 层对照器
+    ├── dsh/                     # 01-A：DeepSeek Harness（23 章 + comparisons + mini-harness）
+    ├── pi/                      # 01-B：Pi 微内核（8 章 + labs/nano-pi s01→s06）
+    ├── opencode/                # 01-C：OpenCode 守护进程（8 章 + labs/nano-opencode s01→s06）
+    ├── cline/                   # 01-D：Cline IDE 自愈与时光机（8 章 + labs/nano-cline s01→s06）
+    ├── codex/                   # 01-E：Codex CLI 原生沙箱（8 章 + labs/nano-codex s01→s06）
+    ├── goose/                   # 01-F：Goose oi-kit 与 MCP（8 章 + labs/nano-goose s01→s06）
+    ├── openhands/               # 01-G：OpenHands 重容器与 ACI（8 章 + labs/nano-openhands s01→s06）
     ├── knowledge-base/          # 专题 02：Knowledge Systems（30 章 + labs/hybrid-rag-eval）
     ├── agent-platforms/         # 专题 03：智能体平台架构与生态（10 章 + labs/minimal-mcp-server）
     └── model-deployment/        # 专题 04：DeepSeek Flash 原理与部署实战（8 章 + labs/flash-deploy-kit）
 ```
-
-## 资料与版本
-
-课程内容以对应上游项目在记录日期可见的仓库、文档和许可证为研究基线。开源项目持续演进，功能、许可证、部署依赖和维护状态应在真实选型时重新核验。
-
----
-
-**Read the source. Build the model. Test your assumptions.**

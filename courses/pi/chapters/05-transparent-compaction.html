@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="剖析 Pi 拒绝黑盒暗中截断的设计原因，实战在 DAG 会话树上插入可审计、可回退的 Compaction 摘要节点。">
+  <title>05 · s05 · 透明上下文预算与显式 Compaction：看清每一个 Token 去向 · Pi · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/earendil-works/pi" target="_blank" rel="noreferrer">Pi 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Pi · 极简微内核与自扩展 Harness 总览</a><div class="nav-group-label">极简微内核基石</div><a href="00-philosophy-and-monorepo.html">00 · 减法哲学与四包全景</a><a href="01-minimal-core-loop.html">01 · s01 · 最小循环与统一模型流</a><a href="02-four-atomic-tools.html">02 · s02 · 四个原子工具设计</a><div class="nav-group-label">会话树、护栏与压缩</div><a href="03-dag-session-tree.html">03 · s03 · 单向 DAG 会话树</a><a href="04-in-process-extensions.html">04 · s04 · 进程内扩展与安全拦截</a><a class="selected" href="05-transparent-compaction.html">05 · s05 · 透明预算与 Compaction</a><div class="nav-group-label">热重载自进化与全栈合体</div><a href="06-hot-reload-and-rpc.html">06 · s06 · 热重载自修改与 RPC/SDK</a><a href="07-nano-pi-capstone.html">07 · 07 · nano-pi 合体与横向对比</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 05 <span>01-B Pi · 会话树、护栏与压缩 · 约 35 分钟 · 含压缩水位模拟器</span></div>
+      <h1>s05 · 透明上下文预算与显式 Compaction：看清每一个 Token 去向</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s05 · CONTEXT COMPACTION NODE</span><span>earendil-works/pi</span></div>
+        <div class="motto-quote">“Never silently lobotomize the agent&#x27;s memory — record compaction as an explicit node on the session tree.”</div>
+        <div class="motto-sub">长程编程任务跑到第 60 步时，工具输出早已累积数万 Token。看看 Pi 如何在不破坏原始 JSONL 审计历史的前提下，优雅地给会话“瘦身”。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-s05" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_pi.py 源码 ↗</a></span>
+    <strong>当前点亮：s05 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-minimal-core-loop.html"><small>s01</small><b>s01 · 最小循环与统一模型流</b></a><a class="onion-node is-past" href="02-four-atomic-tools.html"><small>s02</small><b>s02 · 四个原子工具设计</b></a><a class="onion-node is-past" href="03-dag-session-tree.html"><small>s03</small><b>s03 · 单向 DAG 会话树</b></a><a class="onion-node is-past" href="04-in-process-extensions.html"><small>s04</small><b>s04 · 进程内扩展与安全拦截</b></a><a class="onion-node is-current" href="05-transparent-compaction.html"><small>s05</small><b>s05 · 透明预算与 Compaction</b></a><a class="onion-node" href="06-hot-reload-and-rpc.html"><small>s06</small><b>s06 · 热重载自修改与 RPC/SDK</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>s04 的会话树会把从第 1 步到第 80 步的所有文件读取原文全量发给模型，最终触发窗口溢出或注意力稀释。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>在 DAG 会话树上引入专用的 <code>compaction</code> 摘要节点：投影历史时遇到最新压缩节点即停止向上抓取旧原文，改为拼接结构化状态摘要 + 最近活跃轮次。</p>
+  </div>
+</div>
+
+      
+<p class="lead">很多黑盒 Agent 在后台悄悄丢弃早期对话，结果模型突然忘了半小时前交代过的接口约束。<a href="https://github.com/earendil-works/pi" target="_blank" rel="noreferrer">Pi</a> 在状态栏实时展示精确上下文占用百分比，并把 <strong>Compaction（上下文压缩）</strong> 设计成会话树上一等公民的显式事件节点。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：自回归解码、KV Prefix Cache 与注意力信噪比</summary>
+  <p>Transformer 推理引擎按前缀 Token 块严格匹配复用 KV Cache；任何头部动态抖动或冗长无效工具输出都会放大 Prefill 延迟并稀释有效注意力权重。</p>
+  <a href="../../../foundations/llm-and-inference.html" target="_blank" rel="noreferrer">向下钻取：04 · 大模型与推理系统基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-s05">在站内源码阅读器打开 <code>nano_pi.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. DAG 会话树上的非破坏性压缩（Non-Destructive Compaction）</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>COMPACTION AS A TREE NODE</span><span>旧原文分毫未删 · 投影视图轻装上阵</span></div>
+  <div class="pipeline">
+    <div><b>旧历史 e1..e42</b><small>96,000 Tokens（大量旧 read/bash）</small></div>
+    <i>→</i>
+    <div><b>生成摘要节点 c43</b><small>记录 <code>firstKeptEntryId="e38"</code> + 结构化进展清单</small></div>
+    <i>→</i>
+    <div class="pipeline-final"><b>新模型投影视图</b><small>[c43 摘要 (1.4k)] + [e38..e45 近期原文] = 11.2k Tokens</small></div>
+  </div>
+</div>
+
+<h2>2. 对应 <code>nano-pi</code> (s05) 会话树压缩投影实现</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/pi/labs/nano-pi/nano_pi.py · Stage s05 非破坏性 Compaction 节点与投影截断</span><button type="button" data-copy>复制</button></div>
+  <pre><code>def compact_branch(tree: DagSessionTree, summarizer, keep_recent: int = 4) -> str:
+    chain = tree.project_branch()
+    if len(chain) <= keep_recent:
+        return tree.leaf_id
+    old_slice, recent_slice = chain[:-keep_recent], chain[-keep_recent:]
+    summary_text = summarizer(old_slice)
+    return tree.append("compaction", {
+        "summary": summary_text,
+        "first_kept_id": recent_slice[0]["id"],
+        "compacted_count": len(old_slice),
+    })</code></pre>
+</div>
+
+<h2>3. 交互实验：调节近期保留窗口与触发水位线</h2>
+<div class="lab" id="pi-ch05-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · COMPACTION WATERMARK SIMULATOR</span><b>权衡“压缩省钱提速”与“近期细节无损保留”</b></div>
+  <div class="lab-grid-inputs">
+    <label>当前累积历史总 Token 数<input type="range" id="pi05-total" min="20000" max="180000" step="10000" value="120000"></label>
+    <label>保留最近原样不压缩的轮数（Keep Recent Turns）<input type="range" id="pi05-keep" min="2" max="12" value="5"></label>
+  </div>
+  <div class="lab-metrics">
+    <div class="lab-metric"><small>压缩前单步请求体积</small><strong id="pi05-before">120,000 tok</strong></div>
+    <div class="lab-metric"><small>插入 Compaction 节点后体积</small><strong id="pi05-after">14,300 tok</strong></div>
+    <div class="lab-metric"><small>单步窗口释放比例</small><strong id="pi05-saved">88.1%</strong></div>
+  </div>
+  <pre id="pi05-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>CompactionEntry.firstKeptId</code></td><td>精确指向保留区第一条原始消息，禁止切在工具调用对中间</td><td>压缩后丢失刚刚 <code>read</code> 出来的文件精确缩进，紧随其后的 <code>edit</code> 连续失败</td></tr><tr><td>结构化四段式压缩摘要</td><td>强制保留：用户目标约束、已修改文件清单、当前卡点、下一步待办</td><td>自由发挥式摘要漏掉早期“严禁改动公开接口”红线，后半程重构越界</td></tr><tr><td>非破坏性追加写</td><td>旧节点原封不动保留在 JSONL 中，随时可回退重读细节</td><td>原地覆盖删除早期记录，一旦摘要遗漏某个常量名就再也找不回来</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：等到报 400 Context Length Exceeded 才被动补救</b>
+  <p>一旦请求已经超长被推理服务端拒绝，连调用摘要模型本身的窗口预算都可能不够用了。应当在窗口占用达到 75%–85% 安全水位线时主动或半自动插入 Compaction 节点。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-s05">站内高亮阅读 <code>courses/pi/labs/nano-pi/nano_pi.py</code>（定位至 <code>stage-s05</code>）</a>，或在终端执行 <code>python3 courses/pi/labs/nano-pi/nano_pi.py --stage s05</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么执行 Compaction 时必须原样保留最后最近几步（<code>keep_recent</code>），而不能把全部历史一股脑压成一段摘要？</p><details><summary>展开参考答案</summary><p>最后几步包含刚刚读取的目标文件精确代码行与缩进，如果连它们都被概括成自然语言摘要，模型下一步调用 <code>edit(path, oldText, newText)</code> 时就会因为拿不到逐字匹配的 <code>oldText</code> 而连续失败。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="04-in-process-extensions.html">← 04 · s04 · 进程内扩展与安全拦截</a><a class="next" href="06-hot-reload-and-rpc.html">下一章：06 · s06 · 热重载自修改与 RPC/SDK →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function run() {
+    const total = parseInt($('pi05-total').value, 10);
+    const keep = parseInt($('pi05-keep').value, 10);
+    const recentTok = keep * 2500;
+    const summaryTok = 1800;
+    const after = Math.min(total, recentTok + summaryTok);
+    const savedPct = (((total - after) / total) * 100).toFixed(1);
+    $('pi05-before').textContent = `${total.toLocaleString()} tok`;
+    $('pi05-after').textContent = `${after.toLocaleString()} tok`;
+    $('pi05-saved').textContent = `${savedPct}%`;
+    $('pi05-out').textContent =
+`会话树写入事件：append(kind="compaction", summary=${summaryTok} tok, keepRecentTurns=${keep})
+• 已折叠远期探索原文：${Math.max(0, total - recentTok).toLocaleString()} tok → 浓缩为结构化变更清单
+• 原样保留最近 ${keep} 轮精确文件内容与报错栈（~${recentTok.toLocaleString()} tok），确保下一步 edit 100% 精确命中！`;
+  }
+  ['pi05-total', 'pi05-keep'].forEach(id => $(id).addEventListener('input', run));
+  run();
+})();
+</script>
+</body>
+</html>

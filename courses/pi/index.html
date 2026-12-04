@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="深入拆解 earendil-works/pi（原 badlogic/pi-mono）：剖析四包分层 monorepo、小于 1000 Token 系统提示词、read/write/edit/bash 四原子工具、单向树状 DAG 会话、进程内扩展钩子与 /reload 现场自修改机制。">
+  <title>01-B · Pi · 极简微内核与自扩展 Harness · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../assets/style.css">
+  <link rel="stylesheet" href="course.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../index.html">工作台</a>
+      <a href="../harness/index.html" class="active">Agent Harness</a>
+      <a href="../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/earendil-works/pi" target="_blank" rel="noreferrer">Pi 源码 ↗</a>
+    </nav>
+  </header>
+  <main>
+    <section class="course-hero">
+      <div class="eyebrow"><i></i> COURSE 01-B / AGENT HARNESS SUB-TRACK <span><a href="../harness/index.html" style="color:inherit;text-decoration:underline;">↖ 返回 Agent Harness 七大开源产品总览</a></span></div>
+      <div class="course-hero-grid">
+        <div>
+          <div class="course-label">MINIMALIST MICROKERNEL HARNESS</div>
+          <h1>Pi · 极简微内核<br><em>与自扩展 Harness</em>。</h1>
+          <p>当主流编程 Agent 往系统提示词里塞入上万 Token 规则、内置几十个专用工具时，<a href="https://github.com/earendil-works/pi" target="_blank" rel="noreferrer">Pi</a>（Mario Zechner 与 Armin Ronacher 团队主理，驱动 OpenClaw 等热门生态）反其道而行：<strong>不到 1000 Token 系统提示词 + 仅 4 个原子工具 + 单向 DAG 会话树 + 进程内热重载自扩展</strong>，在多项真实软件工程评测中以几分之一的成本击败重型黑盒产品。</p>
+          <div class="course-facts">
+            <span><b>8</b> 章源码拆解</span>
+            <span><b>s01→s06</b> 剥洋葱递进机制</span>
+            <span><b>nano-pi</b> 可运行微缩实战</span>
+          </div>
+          <div class="course-hero-actions">
+            <a class="primary" href="chapters/00-philosophy-and-monorepo.html">从第 00 章架构全景开始 →</a>
+            <a class="btn-secondary" href="../../reader.html?doc=courses/pi/labs/nano-pi/README.md">查看 nano-pi 实战指南</a>
+          </div>
+        </div>
+        <div class="course-stamp">
+          <div class="stamp-ring">01-B <small>PI CODING AGENT</small></div>
+          <div class="stamp-copy">4 Tools.<br>Sub-1k Prompt.<br>Self-Extending.<span>— earendil-works/pi</span></div>
+          <div class="wb-progress-wrap" data-track-progress="pi">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="course-disclaimer">本子课程基于上游仓库 <a href="https://github.com/earendil-works/pi" target="_blank" rel="noreferrer">earendil-works/pi</a>（MIT License）公开架构与源码剖析整理，并融合 <a href="https://github.com/shareAI-lab/learn-claude-code" target="_blank" rel="noreferrer">learn-claude-code</a> 渐进式洋葱模型构建本机零依赖可验证实验。</div>
+    </section>
+
+    <section id="architecture" class="section course-map">
+      <div class="section-head">
+        <div><div class="kicker">SYSTEM ANATOMY / 源码骨架总图</div><h2>一句话看穿 Pi 的架构取舍</h2></div>
+        <a class="text-link" href="chapters/01-minimal-core-loop.html">直接进入 s01 最小循环 →</a>
+      </div>
+      <div class="map-grid">
+        <div class="map-sidebar"><span>PACKAGE 01</span><b>packages/ai (pi-ai)</b><small>统一 15+ 模型流协议与中途切模型</small><span>PACKAGE 02</span><b>packages/agent (pi-agent-core)</b><small>极简循环、工具派发与拦截钩子</small><span>PACKAGE 03</span><b>packages/tui (pi-tui)</b><small>终端差分渲染与分支会话树导航</small><span>PACKAGE 04</span><b>packages/coding-agent</b><small>4 原子工具、DAG JSONL、扩展与 4 模式</small></div>
+        <div class="map-diagram">
+          <div class="map-label">PI 4-PACKAGE MONOREPO STACK</div>
+          <div class="pipeline-visual"><div class="pipe-node">CLI / Interactive / Print JSON / RPC / SDK 四接入面<small>packages/coding-agent 统一入口，支持做人类终端或后台引擎</small></div><i>↓</i><div class="pipe-node">In-Process TypeScript Extensions (/reload)<small>不改核心循环，拦截工具前后生命周期，甚至现场写代码热更新自己</small></div><i>↓</i><div class="pipe-node">pi-agent-core Loop + DAG JSONL Session Tree<small>单向父指针事件树支持任意节点 /branch 原地分叉与显式压缩</small></div><i>↓</i><div class="pipe-node pipe-final">pi-ai Unified Streaming + 4 Atomic Tools<small>read · write · edit · bash —— 把组合自由度彻底交还给模型</small></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section"><div class="section-head"><div><div class="kicker">ARCHITECTURE &amp; CORE / 极简微内核基石</div><h2>减法哲学、四包拆解与最小可运行闭环</h2></div><span class="section-index">00 — 02</span></div><div class="chapter-list"><a class="chapter" href="chapters/00-philosophy-and-monorepo.html"><span class="chapter-no">00</span><div><small>ARCHITECTURE OVERVIEW</small><b>减法的艺术：四包分层架构与“小于 1k Token”哲学</b><p>剖析 Pi 刻意不内置 MCP、Plan 模式与权限弹窗的原因，拆解 ai / agent / tui / coding-agent 四包职责边界。</p></div><span class="chapter-meta">约 30 分钟 · 源码全景 ↗</span></a><a class="chapter" href="chapters/01-minimal-core-loop.html"><span class="chapter-no">01</span><div><small>LAYER S01 · CORE LOOP</small><b>s01 · 最小核心循环：pi-ai 统一流协议与 pi-agent-core</b><p>拆解 pi-ai 如何抹平 15+ 模型厂商的流式工具调用与中途切模型难题，写出永不重写的 30 行主循环。</p></div><span class="chapter-meta">约 35 分钟 · 含流状态模拟 ↗</span></a><a class="chapter" href="chapters/02-four-atomic-tools.html"><span class="chapter-no">02</span><div><small>LAYER S02 · FOUR ATOMIC TOOLS</small><b>s02 · 四个原子工具够用吗：read / write / edit / bash 的完备性边界</b><p>深入剖析 Pi 为何只保留 4 个内置工具，以及每个工具在行号切片、唯一匹配替换和终端输出防爆上的工程细节。</p></div><span class="chapter-meta">约 35 分钟 · 含工具边界实验 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">STATE, GUARD &amp; BUDGET / 会话树、护栏与压缩</div><h2>不改主循环，逐层长出分叉会话、安全拦截与透明预算</h2></div><span class="section-index">03 — 05</span></div><div class="chapter-list"><a class="chapter" href="chapters/03-dag-session-tree.html"><span class="chapter-no">03</span><div><small>LAYER S03 · DAG SESSION TREE</small><b>s03 · 单向树状会话（DAG JSONL）：原地分叉、回溯与断点续跑</b><p>拆解 Pi 的单文件树状 JSONL 存储结构，实现零拷贝会话分叉（Branching）、叶节点回溯投影与跨重启恢复。</p></div><span class="chapter-meta">约 40 分钟 · 含会话分叉实验 ↗</span></a><a class="chapter" href="chapters/04-in-process-extensions.html"><span class="chapter-no">04</span><div><small>LAYER S04 · EXTENSION HOOKS &amp; GUARDS</small><b>s04 · 进程内 TypeScript 扩展与拦截钩子：不弹窗如何守住边界</b><p>详解 Pi 的 Extension API 生命周期事件，实战编写高危命令拦截护栏（Guard Extension）与输出脱敏插件。</p></div><span class="chapter-meta">约 35 分钟 · 含拦截策略实验 ↗</span></a><a class="chapter" href="chapters/05-transparent-compaction.html"><span class="chapter-no">05</span><div><small>LAYER S05 · TRANSPARENT COMPACTION</small><b>s05 · 透明上下文预算与显式 Compaction：看清每一个 Token 去向</b><p>剖析 Pi 拒绝黑盒暗中截断的设计原因，实战在 DAG 会话树上插入可审计、可回退的 Compaction 摘要节点。</p></div><span class="chapter-meta">约 35 分钟 · 含压缩水位模拟器 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">ECOSYSTEM &amp; CAPSTONE / 热重载自进化与全栈合体</div><h2>现场自修改、RPC/SDK 多模式与 nano-pi 五脏俱全复刻</h2></div><span class="section-index">06 — 07</span></div><div class="chapter-list"><a class="chapter" href="chapters/06-hot-reload-and-rpc.html"><span class="chapter-no">06</span><div><small>LAYER S06 · SELF-EXTENSION &amp; RPC</small><b>s06 · /reload 现场自修改、RPC/SDK 四运行模式与文件交接子智能体</b><p>拆解 Pi 现场自编程热重载闭环、Interactive/Print/RPC/SDK 四运行模式与无上下文污染的子智能体协同。</p></div><span class="chapter-meta">约 40 分钟 · 含自扩展流模拟 ↗</span></a><a class="chapter" href="chapters/07-nano-pi-capstone.html"><span class="chapter-no">07</span><div><small>CAPSTONE &amp; COMPARISON</small><b>从 0 到 1 复刻 nano-pi：六层合体实战与对照 DSH</b><p>汇总 s01→s06 六层机制如何在零依赖 Python 中完整跑通，深入对比 Pi 微内核派与 DSH 插件容器派的适用边界。</p></div><span class="chapter-meta">约 45 分钟 · 完整复刻实验 ↗</span></a></div></section>
+
+    <section class="course-bottom">
+      <div><div class="kicker">BUILD TO UNDERSTAND</div><h2>光看源码不够，<br><em>亲手点亮 s01→s06 才算真正吃透。</em></h2></div>
+      <div><p>每一章都对应 <code>courses/pi/labs/nano-pi/</code> 中的一层真实增量机制——核心循环始终只有几十行，所有工程复杂度都被正交隔离在外围壳层中。</p><a href="chapters/07-nano-pi-capstone.html">直达第 07 章五脏俱全合体复盘 →</a></div>
+    </section>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> 01-B Pi · 极简微内核与自扩展 Harness</span>
+    <span><a href="../harness/index.html">↖ Agent Harness 大专题</a> · <a href="../../index.html">工作台首页 ↑</a></span>
+  </footer>
+  <script src="../../assets/catalog.js"></script>
+  <script src="../../assets/workbench.js"></script>
+</body>
+</html>

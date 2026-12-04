@@ -13,13 +13,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Run Python Labs & Fault-Injection Benchmark Tests
+      - name: Run All 10 Python Labs & Harness Suites
         run: |
           python3 -m unittest discover -s courses/dsh/comparisons -v
+          python3 -m unittest discover -s courses/pi/labs/nano-pi -v
+          python3 -m unittest discover -s courses/opencode/labs/nano-opencode -v
+          python3 -m unittest discover -s courses/cline/labs/nano-cline -v
+          python3 -m unittest discover -s courses/codex/labs/nano-codex -v
+          python3 -m unittest discover -s courses/goose/labs/nano-goose -v
+          python3 -m unittest discover -s courses/openhands/labs/nano-openhands -v
           python3 -m unittest discover -s courses/knowledge-base/labs/hybrid-rag-eval -v
           python3 -m unittest discover -s courses/agent-platforms/labs/minimal-mcp-server -v
           python3 -m unittest discover -s courses/model-deployment/labs/flash-deploy-kit -v
           bash -n courses/model-deployment/labs/flash-deploy-kit/configs/*.sh
+          for id in pi opencode cline codex goose openhands; do
+            python3 "courses/$id/labs/nano-$id/nano_${id}.py" --stage all > /dev/null
+            python3 "courses/$id/labs/nano-$id/nano_${id}.py" --stage s03 > /dev/null
+          done
 
       - name: Verify catalog, internal links, and rendered diagrams
         run: |
@@ -41,6 +51,12 @@ jobs:
           for d in [
               "foundations",
               "courses/dsh/chapters",
+              "courses/pi/chapters",
+              "courses/opencode/chapters",
+              "courses/cline/chapters",
+              "courses/codex/chapters",
+              "courses/goose/chapters",
+              "courses/openhands/chapters",
               "courses/knowledge-base/chapters",
               "courses/agent-platforms/chapters",
               "courses/model-deployment/chapters",
@@ -77,5 +93,5 @@ jobs:
           if errors:
               print("\n".join(errors))
               sys.exit(1)
-          print("All catalog, link, and diagram integrity checks passed.")
+          print(f"All catalog ({len(catalog_paths)} items), link, and diagram integrity checks passed.")
           PY

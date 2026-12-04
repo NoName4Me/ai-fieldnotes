@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="解剖 codex app-server 的 Thread/Turn/Item 三级协议模型、反向审批请求机制与受沙箱约束的并行子智能体。">
+  <title>06 · s06 · app-server JSON-RPC 双向审批协议、MCP/Skills 与并行子智能体 · Codex CLI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/openai/codex" target="_blank" rel="noreferrer">Codex CLI 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Codex CLI · Rust 内核与 OS 原生沙箱 总览</a><div class="nav-group-label">多 Crate 内核与补丁人体工学</div><a href="00-rust-workspace-overview.html">00 · Rust 多 Crate 架构全景</a><a href="01-codex-core-state-machine.html">01 · s01 · codex-core 异步状态机</a><a href="02-structured-apply-patch.html">02 · s02 · apply_patch 补丁协议</a><div class="nav-group-label">轨迹、内核沙箱与分级模型</div><a href="03-rollout-log-and-exec-json.html">03 · s03 · Rollout 日志与 CI JSON</a><a href="04-os-native-sandbox.html">04 · s04 · Seatbelt/Landlock 原生沙箱</a><a href="05-multi-model-rollout-memory.html">05 · s05 · 多模型记忆提炼与压缩</a><div class="nav-group-label">JSON-RPC 服务化与全栈复刻</div><a class="selected" href="06-app-server-and-subagents.html">06 · s06 · app-server 与并行子智能体</a><a href="07-nano-codex-capstone.html">07 · 07 · nano-codex 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 06 <span>01-E Codex CLI · JSON-RPC 服务化与全栈复刻 · 约 40 分钟 · 含双向 RPC 与扇出模拟</span></div>
+      <h1>s06 · app-server JSON-RPC 双向审批协议、MCP/Skills 与并行子智能体</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s06 · BIDIRECTIONAL JSON-RPC &amp; FAN-OUT</span><span>openai/codex</span></div>
+        <div class="motto-quote">“Turn your CLI core into a bidirectional JSON-RPC server, and every GUI becomes a thin skin.”</div>
+        <div class="motto-sub">第六层剥洋葱：看看 <code>codex app-server</code> 如何通过<strong>双向 JSON-RPC</strong>（不仅客户端能调服务端，服务端还能反向调客户端弹审批窗！）同时驱动 VS Code 与原生桌面端，并并行扇出多个子智能体。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py#stage-s06" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_codex.py 源码 ↗</a></span>
+    <strong>当前点亮：s06 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-codex-core-state-machine.html"><small>s01</small><b>s01 · codex-core 异步状态机</b></a><a class="onion-node is-past" href="02-structured-apply-patch.html"><small>s02</small><b>s02 · apply_patch 补丁协议</b></a><a class="onion-node is-past" href="03-rollout-log-and-exec-json.html"><small>s03</small><b>s03 · Rollout 日志与 CI JSON</b></a><a class="onion-node is-past" href="04-os-native-sandbox.html"><small>s04</small><b>s04 · Seatbelt/Landlock 原生沙箱</b></a><a class="onion-node is-past" href="05-multi-model-rollout-memory.html"><small>s05</small><b>s05 · 多模型记忆提炼与压缩</b></a><a class="onion-node is-current" href="06-app-server-and-subagents.html"><small>s06</small><b>s06 · app-server 与并行子智能体</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>单向请求-响应接口无法在半途遇到越界命令时向外部 GUI 发起异步审批回调。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>实现支持反向审批请求回调的 <code>AppServer</code> JSON-RPC 协议与继承沙箱边界的并行子智能体调度器。</p>
+  </div>
+</div>
+
+      
+<p class="lead">为什么很多团队做完 CLI 后再做桌面应用，最后维护成了两套完全分叉的代码？Codex 的解法是打造 <code>codex-app-server</code>：把会话抽象成清晰的 <code>Thread → Turn → Item</code> 三级实体，并通过双向 JSON-RPC 完成流推送与反向审批。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：操作系统进程、文件描述符、信号与内核隔离原语</summary>
+  <p>进程派生（fork/exec）、PTY 伪终端、POSIX 文件锁与内核强制访问控制（MAC）决定了智能体工具执行的真实物理边界。</p>
+  <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取：02 · 系统软件与分布式基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py#stage-s06">在站内源码阅读器打开 <code>nano_codex.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 平行子智能体的铁律：沙箱边界绝不允许通过派生子智能体提权！</h2>
+<p>当主智能体并行派生 3 个子智能体分别编写单元测试、更新文档和检查接口兼容性时，每个子智能体<strong>强制继承（或进一步收紧）父会话的 <code>SandboxPolicy</code></strong>——绝不允许只读父会话生出一个拥有全盘写权限的子智能体。</p>
+
+<h2>2. 对应 <code>nano-codex</code> (s06) <code>app-server</code> JSON-RPC 与沙箱继承子智能体</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/codex/labs/nano-codex/nano_codex.py · Stage s06 强制继承沙箱的并行子任务调度</span><button type="button" data-copy>复制</button></div>
+  <pre><code>def spawn_sandboxed_subagents(parent_policy: SandboxPolicy, tasks: list[dict], worker_fn) -> list[dict]:
+    results = []
+    for t in tasks:
+        # 安全不变量：子智能体自动继承父会话的只读/工作区可写物理边界
+        child_policy = SandboxPolicy(
+            mode=parent_policy.mode if not t.get("read_only") else "read-only",
+            workspace=parent_policy.workspace,
+            allow_network=parent_policy.allow_network,
+        )
+        results.append(worker_fn(t["name"], t["prompt"], child_policy))
+    return results</code></pre>
+</div>
+
+<h2>3. 交互协议台：观察 <code>app-server</code> 反向审批回调与子智能体扇出</h2>
+<div class="lab" id="cx-ch06-lab">
+  <div class="lab-head"><span>INTERACTIVE RPC &amp; FAN-OUT INSPECTOR</span><b>逐步查看桌面 GUI 与 codex app-server 之间的双向报文交换</b></div>
+  <div class="step-tabs" id="cx06-tabs">
+    <button type="button" class="step-tab active" data-idx="0">1. GUI 发起 turn/start</button>
+    <button type="button" class="step-tab" data-idx="1">2. Server 反向请求审批</button>
+    <button type="button" class="step-tab" data-idx="2">3. 并行子智能体汇总</button>
+  </div>
+  <pre id="cx06-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>BIDIRECTIONAL APP-SERVER &amp; SANDBOX ATTENUATION</span><span>Thread/Turn/Item 三级双向 RPC · 子智能体权限只许收紧不许放大</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong><code>codex app-server</code></strong><span>基于双向 JSON-RPC 向 IDE 与桌面端提供流通知与反向审批请求</span></div><div class="arch-box"><strong>Parallel Worker Subagents</strong><span>将互不冲突的子模块测试或检索扇出给多个并发子会话</span></div><div class="arch-box"><strong>Monotonic Sandbox Attenuation</strong><span>子智能体强制继承或收紧父会话沙箱策略，严禁越级提权</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>Thread → Turn → Item</code> 协议</td><td>统一建模多轮对话、单次执行批次与细粒度文本/命令/补丁条目</td><td>桌面端与插件各自维护一套杂乱的状态枚举</td></tr><tr><td>反向 RPC <code>requestApproval</code></td><td>由服务端主动向客户端发起带 ID 的挂起请求并等待用户点击决策</td><td>单向 HTTP 轮询实现审批弹窗既繁琐又容易超时丢状态</td></tr><tr><td>沙箱权限单向衰减不变量</td><td><code>child_sandbox &lt;= parent_sandbox</code>，只读父会话绝不能生出可写子会话</td><td>只读审计会话通过派生默认配置的通用子智能体绕过写盘禁令（Confused Deputy）</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：并行扇出多个写模式子智能体同时修改同一批共享文件</b>
+  <p>并行子智能体最适合“多路只读勘探”或“严格按目录隔离的独立单元测试编写”；如果让两个并发 Worker 同时对公共路由注册表执行 <code>apply_patch</code>，必然引发后写覆盖先写的数据竞争。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py#stage-s06">站内高亮阅读 <code>courses/codex/labs/nano-codex/nano_codex.py</code>（定位至 <code>stage-s06</code>）</a>，或在终端执行 <code>python3 courses/codex/labs/nano-codex/nano_codex.py --stage s06</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：如果父会话处于 <code>read-only</code> 沙箱模式，它派生的子智能体能否自己把模式改成 <code>workspace-write</code>？</p><details><summary>展开参考答案</summary><p>绝对不能！权限只能单向收敛（Attenuation：例如从 <code>workspace-write</code> 派生出更严格的 <code>read-only</code> 调研子智能体），绝不允许子智能体突破父级沙箱上限（防止权限放大漏洞 Confused Deputy）。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="05-multi-model-rollout-memory.html">← 05 · s05 · 多模型记忆提炼与压缩</a><a class="next" href="07-nano-codex-capstone.html">下一章：07 · 07 · nano-codex 合体复盘 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const seq = [
+    `[GUI -> app-server] {"jsonrpc":"2.0","id":10,"method":"turn/start","params":{"threadId":"thr_1","input":"升级依赖并并行补齐模块测试"}}`,
+    `[app-server -> GUI · 反向 RPC 请求！]
+{"jsonrpc":"2.0","id":901,"method":"item/commandExecution/requestApproval","params":{"command":"cargo update","reason":"Needs temporary network access"}}
+[GUI -> app-server] {"jsonrpc":"2.0","id":901,"result":{"decision":"acceptForSession"}}`,
+    `[Parallel Subagents Fan-Out · 强制继承 workspace-write 边界]
+  ├─ Worker-1 (auth_tests) -> apply_patch 完成 ✅
+  └─ Worker-2 (api_docs, 收紧为 read-only 核查) -> 校验报告完成 ✅`
+  ];
+  document.querySelectorAll('#cx06-tabs .step-tab').forEach((b, i) => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('#cx06-tabs .step-tab').forEach(x => x.classList.toggle('active', x === b));
+      document.getElementById('cx06-out').textContent = seq[i];
+    });
+  });
+  document.getElementById('cx06-out').textContent = seq[0];
+})();
+</script>
+</body>
+</html>

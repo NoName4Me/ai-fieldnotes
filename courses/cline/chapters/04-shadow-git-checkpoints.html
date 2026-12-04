@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="详解 Cline 如何利用 GIT_DIR 与 GIT_WORK_TREE 分离实现零侵入 Shadow Git 快照、大目录保护与多粒度恢复。">
+  <title>04 · s04 · 后悔药是怎么炼成的：Shadow Git 隐藏仓库快照与任意步回滚 · Cline · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/cline/cline" target="_blank" rel="noreferrer">Cline 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Cline · IDE 实时自愈与 Checkpoint 回滚 总览</a><div class="nav-group-label">一核多端与流式 Diff 交互</div><a href="00-multi-surface-core.html">00 · 一核多端架构全景</a><a href="01-task-controller-loop.html">01 · s01 · Task 人机协同状态机</a><a href="02-diff-view-and-terminal-watch.html">02 · s02 · 流式 Diff 与终端监听</a><div class="nav-group-label">双模型协同、时光机与编译自愈</div><a href="03-dual-model-plan-act.html">03 · s03 · 异构双模型 Plan / Act</a><a class="selected" href="04-shadow-git-checkpoints.html">04 · s04 · Shadow Git 快照回滚</a><a href="05-linter-diagnostic-self-heal.html">05 · s05 · Linter 实时诊断自愈环</a><div class="nav-group-label">渐进式规则技能与全栈复刻</div><a href="06-clinerules-skills-mcp.html">06 · s06 · .clinerules 与按需 Skills</a><a href="07-nano-cline-capstone.html">07 · 07 · nano-cline 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 04 <span>01-D Cline · 双模型协同、时光机与编译自愈 · 约 40 分钟 · 含时光机回滚模拟</span></div>
+      <h1>s04 · 后悔药是怎么炼成的：Shadow Git 隐藏仓库快照与任意步回滚</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s04 · WORKSPACE TIME MACHINE</span><span>cline/cline</span></div>
+        <div class="motto-quote">“Never pollute the user&#x27;s .git history — track every agent step in an out-of-tree Shadow Git.”</div>
+        <div class="motto-sub">通过将隐藏快照库的 <code>GIT_DIR</code> 与用户项目的 <code>GIT_WORK_TREE</code> 分离，Cline 在完全不触碰原仓库 <code>.git</code> 的前提下实现了任意步骤一键对比与时光倒流。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py#stage-s04" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_cline.py 源码 ↗</a></span>
+    <strong>当前点亮：s04 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-task-controller-loop.html"><small>s01</small><b>s01 · Task 人机协同状态机</b></a><a class="onion-node is-past" href="02-diff-view-and-terminal-watch.html"><small>s02</small><b>s02 · 流式 Diff 与终端监听</b></a><a class="onion-node is-past" href="03-dual-model-plan-act.html"><small>s03</small><b>s03 · 异构双模型 Plan / Act</b></a><a class="onion-node is-current" href="04-shadow-git-checkpoints.html"><small>s04</small><b>s04 · Shadow Git 快照回滚</b></a><a class="onion-node" href="05-linter-diagnostic-self-heal.html"><small>s05</small><b>s05 · Linter 实时诊断自愈环</b></a><a class="onion-node" href="06-clinerules-skills-mcp.html"><small>s06</small><b>s06 · .clinerules 与按需 Skills</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>聊天记录回退无法清理磁盘上已经被改乱的源码文件与新增临时文件。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>引入零污染的 <code>ShadowCheckpointTracker</code>，支持“仅恢复工作区文件”、“仅回退对话”或“文件与对话双回滚”。</p>
+  </div>
+</div>
+
+      
+<p class="lead">Cline 把快照仓库的元数据存放在任务私有目录，执行快照时传入 <code>GIT_DIR=&lt;shadow&gt; GIT_WORK_TREE=&lt;workspace&gt;</code>，让用户主仓库的 <code>git status</code> 全程纤尘不染。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：追加写日志（Append-Only Log）、WAL 事务与状态投影</summary>
+  <p>无论是单文件 JSONL DAG 还是 SQLite WAL，核心思想都是用不可变顺序追加写换取崩溃原子性，再按需向上层投影只读视图。</p>
+  <a href="../../../foundations/data-and-retrieval.html" target="_blank" rel="noreferrer">向下钻取：05 · 数据存储与检索基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py#stage-s04">在站内源码阅读器打开 <code>nano_cline.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 对应 <code>nano-cline</code> (s04) 无侵入工作区快照管理器</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/cline/labs/nano-cline/nano_cline.py · Stage s04 工作区完整快照与还原</span><button type="button" data-copy>复制</button></div>
+  <pre><code>class ShadowCheckpointTracker:
+    def capture(self, label: str) -> str:
+        snap_id = f"chk_{len(self.snapshots) + 1:02d}_{label}"
+        files = {}
+        for p in sorted(self.workspace.rglob("*")):
+            if p.is_file() and ".git" not in p.parts and "node_modules" not in p.parts:
+                files[str(p.relative_to(self.workspace))] = p.read_bytes()
+        self.snapshots[snap_id] = files
+        return snap_id</code></pre>
+</div>
+
+<h2>2. 交互时光机：体验三种 Restore 模式的精细差别</h2>
+<div class="lab" id="cl-ch04-lab">
+  <div class="lab-head"><span>INTERACTIVE TIME MACHINE · CHECKPOINT RESTORE</span><b>假设第 3 步改坏了路由且新建了临时文件，选择回滚粒度</b></div>
+  <div class="lab-grid-inputs">
+    <label>选择回退到 <code>chk_02</code> 时的恢复策略
+      <select id="cl04-mode">
+        <option value="both">Restore Task and Workspace（文件与聊天记录双回滚）</option>
+        <option value="ws">Restore Workspace Only（把磁盘还原干净，保留第 3 步踩坑记忆）</option>
+        <option value="diff">Compare Diff Only（对比 chk_02 到当前的全项目文件差异）</option>
+      </select>
+    </label>
+  </div>
+  <pre id="cl04-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>OUT-OF-TREE SHADOW GIT TIME MACHINE</span><span>GIT_DIR 与 GIT_WORK_TREE 物理分离 · 原项目 .git 零污染</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Isolated Shadow <code>GIT_DIR</code></strong><span>快照库元数据藏在全局任务私有目录，绝不触碰用户 <code>.git</code></span></div><div class="arch-box"><strong>Stepwise Tree Snapshot</strong><span>每次副作用工具执行前后自动捕获工作区文件树精确状态</span></div><div class="arch-box"><strong>Tri-Mode Restore</strong><span>支持仅还原磁盘文件、仅截断对话，或磁盘与对话同步时光倒流</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>GIT_DIR</code> + <code>GIT_WORK_TREE</code></td><td>利用 Git 原生分离机制追踪工作区，原项目分支/暂存区纹丝不动</td><td>直接在用户仓库自动建临时提交，把开发者的 Git 提交树和未暂存改动彻底搞乱</td></tr><tr><td>大目录熔断与排除表</td><td>自动跳过 <code>node_modules / dist / .git</code> 并在桌面/家目录根禁用</td><td>在含几十 GB 数据的目录初始化快照导致磁盘狂转卡死宿主机</td></tr><tr><td><code>Restore Workspace Only</code></td><td>将物理文件彻底还原干净，同时在会话中保留刚刚踩坑失败的教训</td><td>连同失败记忆一起删光，结果模型重跑一遍又一模一样地再踩一次同一个坑</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：回滚时只恢复被修改的旧文件，却忘了清理模型中途新建的文件</b>
+  <p>假设模型在第 3 步新建了一个冲突路由文件 <code>temp_route.py</code> 导致框架启动报错，若回滚函数只用旧备份覆盖已有文件而不清理快照之后多出来的新增文件，回滚完项目照样启动失败！</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py#stage-s04">站内高亮阅读 <code>courses/cline/labs/nano-cline/nano_cline.py</code>（定位至 <code>stage-s04</code>）</a>，或在终端执行 <code>python3 courses/cline/labs/nano-cline/nano_cline.py --stage s04</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么“仅恢复工作区文件（Restore Workspace Only）”在复杂排障时特别实用？</p><details><summary>展开参考答案</summary><p>磁盘瞬间回到干净状态，同时刚才失败的对话教训仍保留在模型上下文中，避免模型重来一次时再次重复同一条错误路线。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="03-dual-model-plan-act.html">← 03 · s03 · 异构双模型 Plan / Act</a><a class="next" href="05-linter-diagnostic-self-heal.html">下一章：05 · s05 · Linter 实时诊断自愈环 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const modes = {
+    both: `[Restore Task + Workspace -> chk_02] 磁盘还原 + 多余新建文件自动删除 + 对话截断，原项目 .git 零污染 ✅`,
+    ws: `[Restore Workspace Only -> chk_02] 磁盘文件还原干净，同时保留第 3 步失败原因记忆，下一步直接换正确方案改对 ✅`,
+    diff: `[Shadow Git Diff] M src/router.ts (-8/+19) · A src/temp_helper.ts (+42)`
+  };
+  const sel = document.getElementById('cl04-mode');
+  const out = document.getElementById('cl04-out');
+  sel.addEventListener('change', () => { out.textContent = modes[sel.value]; });
+  out.textContent = modes.both;
+})();
+</script>
+</body>
+</html>

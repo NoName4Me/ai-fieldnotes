@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="解剖 codex-core 的 Submission Queue 与 Event Queue 双通道契约、Turn 生命周期及精确中断传播。">
+  <title>01 · s01 · codex-core 异步状态机：流聚合、结构化事件与取消传播 · Codex CLI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/openai/codex" target="_blank" rel="noreferrer">Codex CLI 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Codex CLI · Rust 内核与 OS 原生沙箱 总览</a><div class="nav-group-label">多 Crate 内核与补丁人体工学</div><a href="00-rust-workspace-overview.html">00 · Rust 多 Crate 架构全景</a><a class="selected" href="01-codex-core-state-machine.html">01 · s01 · codex-core 异步状态机</a><a href="02-structured-apply-patch.html">02 · s02 · apply_patch 补丁协议</a><div class="nav-group-label">轨迹、内核沙箱与分级模型</div><a href="03-rollout-log-and-exec-json.html">03 · s03 · Rollout 日志与 CI JSON</a><a href="04-os-native-sandbox.html">04 · s04 · Seatbelt/Landlock 原生沙箱</a><a href="05-multi-model-rollout-memory.html">05 · s05 · 多模型记忆提炼与压缩</a><div class="nav-group-label">JSON-RPC 服务化与全栈复刻</div><a href="06-app-server-and-subagents.html">06 · s06 · app-server 与并行子智能体</a><a href="07-nano-codex-capstone.html">07 · 07 · nano-codex 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 01 <span>01-E Codex CLI · 多 Crate 内核与补丁人体工学 · 约 35 分钟 · 含双队列状态模拟</span></div>
+      <h1>s01 · codex-core 异步状态机：流聚合、结构化事件与取消传播</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s01 · SUBMISSION &amp; EVENT CHANNELS</span><span>openai/codex</span></div>
+        <div class="motto-quote">“Communicate with the core exclusively through typed Submission and Event queues.”</div>
+        <div class="motto-sub">第一层剥洋葱：<code>codex-core</code> 之所以能无缝挂接 TUI、桌面端和 JSON-RPC，全靠它经典的 <strong>SQ/EQ（Submission Queue / Event Queue）双异步通道设计</strong>。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py#stage-s01" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_codex.py 源码 ↗</a></span>
+    <strong>当前点亮：s01 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-current" href="01-codex-core-state-machine.html"><small>s01</small><b>s01 · codex-core 异步状态机</b></a><a class="onion-node" href="02-structured-apply-patch.html"><small>s02</small><b>s02 · apply_patch 补丁协议</b></a><a class="onion-node" href="03-rollout-log-and-exec-json.html"><small>s03</small><b>s03 · Rollout 日志与 CI JSON</b></a><a class="onion-node" href="04-os-native-sandbox.html"><small>s04</small><b>s04 · Seatbelt/Landlock 原生沙箱</b></a><a class="onion-node" href="05-multi-model-rollout-memory.html"><small>s05</small><b>s05 · 多模型记忆提炼与压缩</b></a><a class="onion-node" href="06-app-server-and-subagents.html"><small>s06</small><b>s06 · app-server 与并行子智能体</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>直接函数调用阻塞主线程，用户中途按 Esc 取消或提交审批结果时容易产生竞态死锁。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>将内核封装为接收 <code>Op</code> 指令（<code>UserInput / ExecApproval / Interrupt</code>）并吐出强类型 <code>EventMsg</code> 的异步状态机。</p>
+  </div>
+</div>
+
+      
+<p class="lead">在 Rust 的所有权模型下，如果让 UI 线程直接持有 Agent 状态对象的可变引用，一旦异步流还在等待网络响应，UI 就连个取消按钮都点不动。因此 <code>codex-core</code> 把整个智能体抽象成了一个纯消息驱动的 Actor：<strong>上行只发 <code>Submission(Op)</code>，下行只收 <code>Event</code>。</strong></p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：操作系统进程、文件描述符、信号与内核隔离原语</summary>
+  <p>进程派生（fork/exec）、PTY 伪终端、POSIX 文件锁与内核强制访问控制（MAC）决定了智能体工具执行的真实物理边界。</p>
+  <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取：02 · 系统软件与分布式基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py#stage-s01">在站内源码阅读器打开 <code>nano_codex.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. SQ / EQ 双通道通信模型</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>SUBMISSION QUEUE (SQ) ↔ CODEX-CORE ↔ EVENT QUEUE (EQ)</span><span>无共享可变锁 · 天然支持本地 TUI 与跨进程 RPC</span></div>
+  <div class="pipeline">
+    <div><b>Submission Queue (SQ)</b><small><code>Op::UserTurn</code> · <code>Op::Approve</code> · <code>Op::Interrupt</code></small></div>
+    <i>→</i>
+    <div><b><code>codex-core</code> Session Actor</b><small>驱动流式请求、挂起审批、传播 CancellationToken</small></div>
+    <i>→</i>
+    <div class="pipeline-final"><b>Event Queue (EQ)</b><small><code>TaskStarted</code> · <code>AgentMessageDelta</code> · <code>ApprovalRequest</code> · <code>TaskComplete</code></small></div>
+  </div>
+</div>
+
+<h2>2. 对应 <code>nano-codex</code> (s01) 双队列状态机内核</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/codex/labs/nano-codex/nano_codex.py · Stage s01 Submission / Event 驱动内核</span><button type="button" data-copy>复制</button></div>
+  <pre><code>class CodexCoreEngine:
+    def __init__(self, model, tools):
+        self.model = model
+        self.tools = tools
+        self.events: list[dict] = []
+        self.interrupted = False
+
+    def submit(self, op: dict) -> list[dict]:
+        op_type = op["type"]
+        if op_type == "interrupt":
+            self.interrupted = True
+            self._emit("turn.aborted", {"reason": "user_interrupt"})
+            return self.drain_events()
+        if op_type == "user_turn":
+            self.interrupted = False
+            self._run_turn(op["prompt"])
+            return self.drain_events()</code></pre>
+</div>
+
+<h2>3. 交互模拟器：向 SQ 投递指令并观察 EQ 事件序列</h2>
+<div class="lab" id="cx-ch01-lab">
+  <div class="lab-head"><span>INTERACTIVE ACTOR INSPECTOR · SQ / EQ TRACE</span><b>模拟正常完成与运行中途投递 Op::Interrupt 取消信号的状态收敛</b></div>
+  <div class="step-tabs" id="cx01-tabs">
+    <button type="button" class="step-tab active" data-mode="ok">投递 Op::UserTurn（正常闭环）</button>
+    <button type="button" class="step-tab" data-mode="abort">运行中投递 Op::Interrupt（毫秒级安全取消）</button>
+  </div>
+  <pre id="cx01-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>Submission { id, op }</code></td><td>每个外部动作绑定唯一关联 ID，所有派生事件均回带该 ID</td><td>并发流式刷新时客户端分不清当前收到的报错属于刚刚取消的旧轮次还是新轮次</td></tr><tr><td><code>Op::Interrupt</code> 取消树</td><td>一键级联中断活跃网络流并杀干净受控 PTY 进程组</td><td>表面上界面停止了转圈，后台脱离控制的测试编译进程仍在疯狂占满 CPU</td></tr><tr><td>无共享可变状态 Actor</td><td>核心引擎无需暴露任何带锁内部字段即可安全跨线程/跨进程挂载</td><td>多线程共享会话结构体引发死锁或界面渲染卡顿</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：取消任务时只停掉前端渲染，不清理后台子进程与未闭合状态</b>
+  <p>真正的取消（Cancellation）必须沿着执行树向下传播到底：断开 HTTP SSE 连接、向受控终端进程组发送终止信号，并在会话历史中写入明确的 <code>TurnAborted</code> 结算标记。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py#stage-s01">站内高亮阅读 <code>courses/codex/labs/nano-codex/nano_codex.py</code>（定位至 <code>stage-s01</code>）</a>，或在终端执行 <code>python3 courses/codex/labs/nano-codex/nano_codex.py --stage s01</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么 SQ / EQ 双队列设计让后期增加 <code>codex-app-server</code>（JSON-RPC 服务）变得几乎不费吹灰之力？</p><details><summary>展开参考答案</summary><p>因为 <code>Submission</code> 和 <code>Event</code> 本身就是可序列化的纯数据结构（Rust <code>serde</code> 结构体）！只需在队列外包一层薄薄的 stdin/stdout JSON-RPC 序列化器，跨进程 IDE 插件就能获得与进程内 TUI 100% 对等的控制粒度。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="00-rust-workspace-overview.html">← 00 · Rust 多 Crate 架构全景</a><a class="next" href="02-structured-apply-patch.html">下一章：02 · s02 · apply_patch 补丁协议 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const traces = {
+    ok: `[SQ -> Core] Submission { id: "sub_1", op: Op::UserTurn { items: ["修复连接池泄漏"] } }
+[Core -> EQ] Event { id: "sub_1", msg: TaskStarted }
+[Core -> EQ] Event { id: "sub_1", msg: PatchApplyBegin { files: ["src/pool.rs"] } }
+[Core -> EQ] Event { id: "sub_1", msg: PatchApplyEnd { success: true } }
+[Core -> EQ] Event { id: "sub_1", msg: TaskComplete } ✅`,
+    abort: `[SQ -> Core] Submission { id: "sub_2", op: Op::Interrupt }
+[Core 内部动作] 触发 CancellationToken -> 终止活跃 HTTP SSE 流 & 回收受控 PTY 子进程组
+[Core -> EQ] Event { id: "sub_2", msg: TurnAborted { reason: Interrupted } }（状态干净归位，无僵尸子进程残留）✅`
+  };
+  document.querySelectorAll('#cx01-tabs .step-tab').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('#cx01-tabs .step-tab').forEach(x => x.classList.toggle('active', x === b));
+      document.getElementById('cx01-out').textContent = traces[b.dataset.mode];
+    });
+  });
+  document.getElementById('cx01-out').textContent = traces.ok;
+})();
+</script>
+</body>
+</html>

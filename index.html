@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f8f7f4">
-  <meta name="description" content="AI Fieldnotes：个人 AI 工程学习工作台，涵盖 Agent Harness、知识库与 RAG、智能体平台架构、DeepSeek Flash 开源大模型部署与计算机底层基础。">
+  <meta name="description" content="AI Fieldnotes：个人 AI 工程学习工作台，涵盖 Agent Harness 七大开源代表产品（DSH / Pi / OpenCode / Cline / Codex CLI / Goose / OpenHands）、知识库与 RAG、智能体平台架构、DeepSeek Flash 原理与部署及计算机底层基础。">
   <title>AI Fieldnotes · 个人 AI 工程学习工作台</title>
   <link rel="stylesheet" href="assets/style.css">
 </head>
@@ -16,6 +16,7 @@
     </a>
     <nav>
       <a class="active" href="#tracks">专题</a>
+      <a href="courses/harness/index.html" class="hide-mobile">Agent Harness</a>
       <a href="#atlas" class="hide-mobile">全栈地图</a>
       <a href="foundations/index.html" class="hide-mobile">基础知识</a>
       <a href="#queue" class="hide-mobile">待学队列</a>
@@ -24,29 +25,27 @@
   </header>
 
   <main class="wb-main">
-    <!-- Hero: Compact Personal Learning Workbench + Full-Stack Interactive Map -->
     <section class="wb-hero">
       <div>
         <h1>以源码与机制，<br>拆解 <em>AI 系统工程</em>。</h1>
         <p class="wb-hero-sub">
-          个人 AI 深度学习工作台。沿着真实开源项目的架构、边界与执行路径，把 Agent 运行时、知识库与 RAG、智能体平台、开源大模型部署及底层计算机基础，整理成可验证的心智模型与速查手册。
+          个人 AI 深度学习工作台。沿着真实开源项目的架构、边界与执行路径，把 <strong>Agent Harness 七大代表流派</strong>、知识库与 RAG、智能体平台、开源大模型原理与部署及底层计算机基础，整理成可验证的心智模型与从 0 到 1 可运行微缩实战。
         </p>
         <div class="wb-hero-actions">
-          <a class="btn-primary" href="#tracks">进入核心专题 →</a>
+          <a class="btn-primary" href="courses/harness/index.html">进入 Agent Harness 大专题 →</a>
           <button type="button" class="btn-secondary" onclick="window.AIWorkbench?.openCommandPalette()">
             快速搜索全部讲义（⌘K）
           </button>
         </div>
         <div class="wb-hero-stats">
-          <span><strong>5</strong> 个活跃专题</span>
-          <span><strong>76</strong> 篇深度讲义</span>
-          <span><strong>47</strong> 个交互实验与代码套件</span>
-          <span><strong>3</strong> 个待展开新主题</span>
+          <span><strong>5</strong> 大工程域 · <strong>11</strong> 门独立课</span>
+          <span><strong>124</strong> 篇源码级深度讲义</span>
+          <span><strong>100+</strong> 个交互实验与可运行套件</span>
+          <span><strong>s01→s06</strong> 渐进剥洋葱实战</span>
         </div>
         <div id="wb-resume-slot"></div>
       </div>
 
-      <!-- Interactive Whole-Site Stack Map -->
       <div class="wb-map-panel" aria-label="全站知识结构图">
         <div class="wb-map-head">
           <span>全站知识结构</span>
@@ -54,11 +53,11 @@
         </div>
 
         <div class="wb-map-tier">
-          <div class="wb-tier-label">四大工程专题 · 纵深拆解与广度覆盖</div>
+          <div class="wb-tier-label">四大工程专题域 · 纵深源码拆解与从 0 到 1 复刻</div>
           <div class="wb-tier-grid">
-            <a class="wb-map-node" href="courses/dsh/index.html">
-              <strong>01 · DeepSeek Harness</strong>
-              <small>插件内核、Agent Loop、工具安全与生产运行时（23 章）</small>
+            <a class="wb-map-node" href="courses/harness/index.html">
+              <strong>01 · Agent Harness 工程体系</strong>
+              <small>DSH · Pi · OpenCode · Cline · Codex · Goose · OpenHands（7 门子课 / 71 章）</small>
             </a>
             <a class="wb-map-node" href="courses/knowledge-base/index.html">
               <strong>02 · Knowledge Systems</strong>
@@ -76,14 +75,15 @@
         </div>
 
         <div class="wb-map-tier">
-          <div class="wb-tier-label">高频实用工具与核心机制 · 快捷入口</div>
+          <div class="wb-tier-label">Agent Harness 七大独立产品子课 · 一键直达</div>
           <div class="wb-seams-strip">
-            <a href="courses/model-deployment/chapters/01-ced-and-csa2.html">CED &amp; CSA2</a>
-            <a href="courses/model-deployment/chapters/04-production-deploy-vllm-sglang.html">部署拓扑图</a>
-            <a href="courses/agent-platforms/chapters/03-tools-mcp-skills.html">MCP / A2A</a>
-            <a href="courses/dsh/chapters/03-agent-loop.html">Agent Loop</a>
-            <a href="courses/knowledge-base/chapters/08-advanced-retrieval.html">Hybrid &amp; RRF</a>
-            <a href="courses/knowledge-base/chapters/11-evaluation.html">RAG Eval</a>
+            <a href="courses/pi/index.html">01-B Pi 微内核</a>
+            <a href="courses/opencode/index.html">01-C OpenCode</a>
+            <a href="courses/cline/index.html">01-D Cline</a>
+            <a href="courses/codex/index.html">01-E Codex CLI</a>
+            <a href="courses/goose/index.html">01-F Goose</a>
+            <a href="courses/openhands/index.html">01-G OpenHands</a>
+            <a href="courses/dsh/index.html">01-A DSH</a>
           </div>
         </div>
 
@@ -97,47 +97,50 @@
       </div>
     </section>
 
-    <!-- Active Tracks (Scalable 2x2 Grid) -->
     <section id="tracks" class="wb-section">
       <div class="wb-section-head">
         <div>
           <h2>核心学习专题</h2>
-          <p>每个专题按需求兼顾全局视野与实战深度；阅读进度自动保存在本地浏览器。</p>
+          <p>每个专题兼顾全局架构视野、上游源码证据与本地零依赖可验证实验；阅读进度自动保存在本地浏览器。</p>
         </div>
       </div>
 
       <div class="wb-tracks-grid">
-        <!-- Track 01: DSH -->
+        <!-- Track 01: Upgraded Agent Harness Domain Hub -->
         <article class="wb-track-card">
           <div class="wb-track-top">
-            <span class="wb-track-code">TRACK 01</span>
-            <span class="badge accent">23 章 · 含交互实验</span>
+            <span class="wb-track-code">TRACK 01 · DOMAIN HUB</span>
+            <span class="badge accent">7 门独立子课 · 71 章 + 7 套实战</span>
           </div>
           <div>
-            <h3><a href="courses/dsh/index.html">DeepSeek Harness · Agent 运行时</a></h3>
+            <h3><a href="courses/harness/index.html">Agent Harness 工程体系大专题</a></h3>
             <p class="wb-track-desc">
-              Everything is a Plugin. 从 Cordis 插件内核出发，拆解 Agent Loop、工具流水线、Session Event Sourcing、上下文准入、权限安全、并发取消与 Mini Harness 实战。
+              模型是引擎，Harness 才是整车。独立精讲七大主流开源产品（<strong>Pi、OpenCode、Cline、Codex CLI、Goose、OpenHands、DSH</strong>），每门均采用 <code>s01 → s06</code> 渐进剥洋葱交互法并配套五脏俱全的 <code>nano-*</code> 从 0 到 1 复刻代码。
             </p>
           </div>
           <div class="wb-track-modules">
-            <span><strong>00–10</strong>源码与交互机制</span>
-            <span><strong>11–15</strong>端到端工程化</span>
-            <span><strong>16–18</strong>上下文与多 Agent</span>
-            <span><strong>19–22</strong>并发与持久深挖</span>
+            <span><strong>01-B/C/D</strong>Pi · OpenCode · Cline (TS 三杰)</span>
+            <span><strong>01-E/F</strong>Codex · Goose (Rust 沙箱与状态机)</span>
+            <span><strong>01-G</strong>OpenHands (重容器与 ACI)</span>
+            <span><strong>01-A</strong>DeepSeek Harness (23 章基石)</span>
           </div>
-          <div class="wb-progress-wrap" data-track-progress="dsh">
+          <div class="wb-progress-wrap" data-domain-progress="harness">
             <div class="wb-progress-meta">
-              <span data-progress-count>已掌握 0 / 23</span>
+              <span data-progress-count>已掌握 0 / 71 篇（覆盖 7 个独立产品子专题）</span>
               <span data-progress-pct>0%</span>
             </div>
             <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
           </div>
           <div class="wb-track-foot">
-            <a class="btn-primary" href="courses/dsh/index.html">打开专题 →</a>
+            <a class="btn-primary" href="courses/harness/index.html">进入大专题中枢 →</a>
             <div class="wb-quick-links">
-              <a href="courses/dsh/chapters/07-source-lab.html">源码实战</a>
-              <a href="reader.html?doc=courses/dsh/comparisons/README.md">框架对比</a>
-              <a href="reader.html?doc=courses/dsh/labs/README.md">Mini Harness</a>
+              <a href="courses/pi/index.html">Pi</a>
+              <a href="courses/opencode/index.html">OpenCode</a>
+              <a href="courses/cline/index.html">Cline</a>
+              <a href="courses/codex/index.html">Codex</a>
+              <a href="courses/goose/index.html">Goose</a>
+              <a href="courses/openhands/index.html">OpenHands</a>
+              <a href="courses/dsh/index.html">DSH</a>
             </div>
           </div>
         </article>
@@ -248,7 +251,6 @@
         </article>
       </div>
 
-      <!-- Cross-cutting Foundations Base Strip -->
       <div class="wb-foundations-strip">
         <div>
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
@@ -292,7 +294,6 @@
       </div>
     </section>
 
-    <!-- Full-Stack Clickable AI Engineering Atlas -->
     <section id="atlas" class="wb-section">
       <div class="wb-section-head">
         <div>
@@ -313,22 +314,22 @@
         </div>
         <div class="wb-atlas-row">
           <span class="wb-atlas-layer">L4</span>
-          <span class="wb-atlas-name">智能体运行时、编排与协议</span>
-          <span class="wb-atlas-topics">Cordis 插件、Agent Loop、DAG/循环图编排、MCP/Skills/A2A、安全沙箱与持久恢复</span>
+          <span class="wb-atlas-name">Agent Harness 运行时、沙箱与协议</span>
+          <span class="wb-atlas-topics">七大开源 Harness（Pi / OpenCode / Cline / Codex / Goose / OpenHands / DSH）、ACI、Seatbelt 沙箱、MCP/ACP</span>
           <div class="wb-atlas-links">
-            <a href="courses/dsh/chapters/03-agent-loop.html">Agent Loop</a>
-            <a href="courses/agent-platforms/chapters/02-workflow-engine.html">编排引擎</a>
-            <a href="courses/agent-platforms/chapters/03-tools-mcp-skills.html">MCP / A2A</a>
+            <a href="courses/harness/index.html">Harness 七流派</a>
+            <a href="courses/codex/chapters/04-os-native-sandbox.html">内核沙箱</a>
+            <a href="courses/openhands/chapters/07-nano-openhands-capstone.html">终极横评总表</a>
           </div>
         </div>
         <div class="wb-atlas-row">
           <span class="wb-atlas-layer">L3</span>
           <span class="wb-atlas-name">知识、检索与上下文工程</span>
-          <span class="wb-atlas-topics">文档解析、切分、向量与混合检索、GraphRAG、Prompt 准入与预算治理</span>
+          <span class="wb-atlas-topics">文档解析、切分、向量与混合检索、GraphRAG、分层缓存与摊销 Condenser</span>
           <div class="wb-atlas-links">
             <a href="courses/knowledge-base/chapters/08-advanced-retrieval.html">高级检索</a>
-            <a href="courses/dsh/chapters/10-prompt-context-admission.html">Context 准入</a>
-            <a href="courses/dsh/chapters/16-context-engineering.html">上下文工程</a>
+            <a href="courses/opencode/chapters/05-layered-prompt-cache.html">缓存分段隔离</a>
+            <a href="courses/openhands/chapters/05-condenser-pipeline.html">Condenser 压缩</a>
           </div>
         </div>
         <div class="wb-atlas-row">
@@ -354,12 +355,11 @@
       </div>
     </section>
 
-    <!-- Upcoming Personal Learning Queue + Research Docs -->
     <section id="queue" class="wb-section">
       <div class="wb-section-head">
         <div>
           <h2>后续待学队列与研究资料</h2>
-          <p>按个人兴趣随时新增的专题候选池，以及可直接在站内阅读的深度 Markdown 笔记。</p>
+          <p>按个人兴趣随时新增的专题候选池，以及可直接在站内阅读的深度 Markdown 笔记与实战说明。</p>
         </div>
       </div>
 
@@ -392,34 +392,34 @@
         </div>
 
         <aside class="wb-docs-box">
-          <h3>站内深度研究文档</h3>
-          <a href="reader.html?doc=courses/dsh/engineering-next.md">
-            DSH 工程化进阶总纲（11–15）
+          <h3>站内深度研究与 0→1 实战手册</h3>
+          <a href="reader.html?doc=courses/harness/README.md">
+            Agent Harness 七大开源代表作总纲
             <span>MD →</span>
           </a>
-          <a href="reader.html?doc=courses/dsh/architecture-and-practice.md">
-            DSH 高级架构与框架横向对比（16–18）
-            <span>MD →</span>
+          <a href="reader.html?doc=courses/pi/labs/nano-pi/README.md">
+            nano-pi 六层微内核实战指南 (s01→s06)
+            <span>Lab →</span>
           </a>
-          <a href="reader.html?doc=courses/dsh/labs/README.md">
-            Mini Harness TypeScript 实战路线
-            <span>MD →</span>
+          <a href="reader.html?doc=courses/opencode/labs/nano-opencode/README.md">
+            nano-opencode 九级容错与守护进程实战
+            <span>Lab →</span>
           </a>
-          <a href="reader.html?doc=docs/dsh-source-analysis.md">
-            DSH 源码深度分析与证据索引
-            <span>MD →</span>
+          <a href="reader.html?doc=courses/cline/labs/nano-cline/README.md">
+            nano-cline 自愈诊断与快照时光机实战
+            <span>Lab →</span>
           </a>
-          <a href="reader.html?doc=docs/ai-foundations-map.md">
-            AI Foundations 概念映射表
-            <span>MD →</span>
+          <a href="reader.html?doc=courses/codex/labs/nano-codex/README.md">
+            nano-codex 补丁协议与原生沙箱实战
+            <span>Lab →</span>
           </a>
-          <a href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">
-            上游仓库：deepseek-harness
-            <span>GitHub ↗</span>
+          <a href="reader.html?doc=courses/goose/labs/nano-goose/README.md">
+            nano-goose oi-kit 状态机与 Recipes 实战
+            <span>Lab →</span>
           </a>
-          <a href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">
-            上游仓库：Tencent/WeKnora
-            <span>GitHub ↗</span>
+          <a href="reader.html?doc=courses/openhands/labs/nano-openhands/README.md">
+            nano-openhands CodeAct/ACI 与容器实战
+            <span>Lab →</span>
           </a>
         </aside>
       </div>

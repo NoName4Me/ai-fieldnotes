@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="深入拆解 openai/codex（97%+ Rust 多 Crate 架构）：掌握 codex-core 共享状态机、apply_patch 结构化补丁协议、零 Docker 依赖的 macOS Seatbelt 与 Linux Landlock 内核级无容器沙箱、Guardian 风险评估模型、Rollout 记忆提炼与 app-server JSON-RPC 协议。">
+  <title>01-E · Codex CLI · Rust 内核与 OS 原生沙箱 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../assets/style.css">
+  <link rel="stylesheet" href="course.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../index.html">工作台</a>
+      <a href="../harness/index.html" class="active">Agent Harness</a>
+      <a href="../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/openai/codex" target="_blank" rel="noreferrer">Codex CLI 源码 ↗</a>
+    </nav>
+  </header>
+  <main>
+    <section class="course-hero">
+      <div class="eyebrow"><i></i> COURSE 01-E / AGENT HARNESS SUB-TRACK <span><a href="../harness/index.html" style="color:inherit;text-decoration:underline;">↖ 返回 Agent Harness 七大开源产品总览</a></span></div>
+      <div class="course-hero-grid">
+        <div>
+          <div class="course-label">RUST CORE &amp; OS-NATIVE SANDBOX HARNESS</div>
+          <h1>Codex CLI · Rust 内核<br><em>与 OS 原生沙箱</em>。</h1>
+          <p>为什么 <a href="https://github.com/openai/codex" target="_blank" rel="noreferrer">openai/codex</a> 会彻底抛弃早期 Node.js 原型，转向 <strong>97.6% 纯 Rust 多 Crate 工作区</strong>？因为它解决了一个困扰所有本地 Agent 的终极难题：<strong>如何不装笨重的 Docker 虚拟机，直接在开发者的 macOS 与 Linux 内核层给子进程套上物理级的目录只读锁与禁网铁笼！</strong></p>
+          <div class="course-facts">
+            <span><b>8</b> 章源码拆解</span>
+            <span><b>s01→s06</b> 剥洋葱递进机制</span>
+            <span><b>nano-codex</b> 可运行微缩实战</span>
+          </div>
+          <div class="course-hero-actions">
+            <a class="primary" href="chapters/00-rust-workspace-overview.html">从第 00 章架构全景开始 →</a>
+            <a class="btn-secondary" href="../../reader.html?doc=courses/codex/labs/nano-codex/README.md">查看 nano-codex 实战指南</a>
+          </div>
+        </div>
+        <div class="course-stamp">
+          <div class="stamp-ring">01-E <small>OPENAI / CODEX RUST</small></div>
+          <div class="stamp-copy">97% Rust Core.<br>Kernel Sandbox.<br>Guardian Gated.<span>— openai/codex</span></div>
+          <div class="wb-progress-wrap" data-track-progress="codex">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="course-disclaimer">本子课程基于上游仓库 <a href="https://github.com/openai/codex" target="_blank" rel="noreferrer">openai/codex</a>（Apache-2.0 License）公开架构与源码剖析整理，并融合 <a href="https://github.com/shareAI-lab/learn-claude-code" target="_blank" rel="noreferrer">learn-claude-code</a> 渐进式洋葱模型构建本机零依赖可验证实验。</div>
+    </section>
+
+    <section id="architecture" class="section course-map">
+      <div class="section-head">
+        <div><div class="kicker">SYSTEM ANATOMY / 源码骨架总图</div><h2>一句话看穿 Codex CLI 的架构取舍</h2></div>
+        <a class="text-link" href="chapters/01-codex-core-state-machine.html">直接进入 s01 最小循环 →</a>
+      </div>
+      <div class="map-grid">
+        <div class="map-sidebar"><span>RUST CORE</span><b>codex-core Workspace</b><small>统一驱动 TUI、IDE、Desktop、SDK 与 CI 模式</small><span>PATCH ACI</span><b>apply_patch Grammar</b><small>面向模型优化的增删改移动一体化补丁协议</small><span>KERNEL BOX</span><b>Seatbelt &amp; Landlock</b><small>零容器开销锁死 Writable Roots 与网络出站</small><span>MULTI-MODEL</span><b>Coder + Guardian + Mini</b><small>主模型写码 · Guardian 审风险 · Mini 提炼记忆</small></div>
+        <div class="map-diagram">
+          <div class="map-label">CODEX MULTI-CRATE RUST &amp; KERNEL SANDBOX STACK</div>
+          <div class="pipeline-visual"><div class="pipe-node">TUI / Desktop / IDE / codex --json / app-server JSON-RPC<small>多前端共用单一强类型 Rust codex-core 会话引擎</small></div><i>↓</i><div class="pipe-node">Approval Policy (Read-Only / Workspace-Write / Full) + Guardian<small>策略矩阵预筛 + 独立安全模型复核可疑高危调用</small></div><i>↓</i><div class="pipe-node">OS-Native Kernel Sandbox (macOS Seatbelt / Linux Landlock)<small>进程启动瞬间由操作系统内核强制拦截越界写入与未授权联网</small></div><i>↓</i><div class="pipe-node pipe-final">apply_patch Engine + Controlled PTY + Rollout Memory<small>高命中率结构化补丁 · 交互式终端 · 跨会话经验提炼</small></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section"><div class="section-head"><div><div class="kicker">RUST CORE &amp; PATCH ACI / 多 Crate 内核与补丁人体工学</div><h2>从 TypeScript 重写为 Rust 的工程账本与 apply_patch 协议</h2></div><span class="section-index">00 — 02</span></div><div class="chapter-list"><a class="chapter" href="chapters/00-rust-workspace-overview.html"><span class="chapter-no">00</span><div><small>ARCHITECTURE OVERVIEW</small><b>为什么重写为 97% Rust：多 Crate 架构与 codex-core 共享内核</b><p>剖析 Codex 从 TypeScript 全面转向 Rust 的三大工程原因，梳理 codex-core、linux-sandbox、seatbelt 与 app-server 的职责边界。</p></div><span class="chapter-meta">约 30 分钟 · 源码全景 ↗</span></a><a class="chapter" href="chapters/01-codex-core-state-machine.html"><span class="chapter-no">01</span><div><small>LAYER S01 · SUBMISSION / EVENT QUEUE LOOP</small><b>s01 · codex-core 异步状态机：流聚合、结构化事件与取消传播</b><p>解剖 codex-core 的 Submission Queue 与 Event Queue 双通道契约、Turn 生命周期及精确中断传播。</p></div><span class="chapter-meta">约 35 分钟 · 含双队列状态模拟 ↗</span></a><a class="chapter" href="chapters/02-structured-apply-patch.html"><span class="chapter-no">02</span><div><small>LAYER S02 · APPLY_PATCH GRAMMAR</small><b>s02 · 结构化 apply_patch 补丁协议与受控 PTY 交互终端</b><p>深入剖析 Codex 专有 apply_patch DSL 的语法设计动机、上下文模糊寻址与多文件事务原子回滚机制。</p></div><span class="chapter-meta">约 40 分钟 · 含补丁解析实验 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">ROLLOUT, KERNEL SANDBOX &amp; MULTI-MODEL / 轨迹、内核沙箱与分级模型</div><h2>无容器内核态沙箱（Seatbelt/Landlock）、Guardian 护栏与记忆提炼</h2></div><span class="section-index">03 — 05</span></div><div class="chapter-list"><a class="chapter" href="chapters/03-rollout-log-and-exec-json.html"><span class="chapter-no">03</span><div><small>LAYER S03 · ROLLOUT LOG &amp; STRUCTURED CI OUTPUT</small><b>s03 · Rollout 轨迹日志、codex exec --json CI Schema 与云端交接</b><p>拆解 Codex 的本地 Rollout JSONL 持久化恢复机制，以及 codex exec --json --output-schema 在自动化流水线中的工程价值。</p></div><span class="chapter-meta">约 35 分钟 · 含结构化 Schema 校验实验 ↗</span></a><a class="chapter" href="chapters/04-os-native-sandbox.html"><span class="chapter-no">04</span><div><small>LAYER S04 · KERNEL SANDBOX &amp; GUARDIAN</small><b>s04 · 零容器隔离：macOS Seatbelt 与 Linux Landlock 内核沙箱及 Guardian 复核</b><p>彻底讲透 macOS Seatbelt (SBPL) 与 Linux Landlock + seccomp 的隔离机制、.git 目录只读保护细节及 Guardian 审批模型。</p></div><span class="chapter-meta">约 45 分钟 · 含沙箱策略模拟器 ↗</span></a><a class="chapter" href="chapters/05-multi-model-rollout-memory.html"><span class="chapter-no">05</span><div><small>LAYER S05 · ROLLOUT MEMORY &amp; COMPACTION</small><b>s05 · 多模型分级协同：主模型编码、Guardian 审计与 Mini 模型记忆提炼</b><p>剖析 Codex 的多模型职责矩阵、从历史 Rollout 轨迹异步提炼结构化仓库记忆，以及长程任务自动压缩。</p></div><span class="chapter-meta">约 35 分钟 · 含记忆提炼模拟 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">APP-SERVER &amp; CAPSTONE / JSON-RPC 服务化与全栈复刻</div><h2>app-server 双向协议、并行子智能体与 nano-codex 实战</h2></div><span class="section-index">06 — 07</span></div><div class="chapter-list"><a class="chapter" href="chapters/06-app-server-and-subagents.html"><span class="chapter-no">06</span><div><small>LAYER S06 · APP-SERVER &amp; PARALLEL SUBAGENTS</small><b>s06 · app-server JSON-RPC 双向审批协议、MCP/Skills 与并行子智能体</b><p>解剖 codex app-server 的 Thread/Turn/Item 三级协议模型、反向审批请求机制与受沙箱约束的并行子智能体。</p></div><span class="chapter-meta">约 40 分钟 · 含双向 RPC 与扇出模拟 ↗</span></a><a class="chapter" href="chapters/07-nano-codex-capstone.html"><span class="chapter-no">07</span><div><small>CAPSTONE &amp; SECURITY REVIEW</small><b>从 0 到 1 复刻 nano-codex：六层合体实战与系统级安全复盘</b><p>本地跑通 nano-codex 全量单元测试，复盘系统级原生沙箱与纯应用层钩子拦截的本质安全代差。</p></div><span class="chapter-meta">约 45 分钟 · 完整复刻实验 ↗</span></a></div></section>
+
+    <section class="course-bottom">
+      <div><div class="kicker">BUILD TO UNDERSTAND</div><h2>光看源码不够，<br><em>亲手点亮 s01→s06 才算真正吃透。</em></h2></div>
+      <div><p>每一章都对应 <code>courses/codex/labs/nano-codex/</code> 中的一层真实增量机制——核心循环始终只有几十行，所有工程复杂度都被正交隔离在外围壳层中。</p><a href="chapters/07-nano-codex-capstone.html">直达第 07 章五脏俱全合体复盘 →</a></div>
+    </section>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> 01-E Codex CLI · Rust 内核与 OS 原生沙箱</span>
+    <span><a href="../harness/index.html">↖ Agent Harness 大专题</a> · <a href="../../index.html">工作台首页 ↑</a></span>
+  </footer>
+  <script src="../../assets/catalog.js"></script>
+  <script src="../../assets/workbench.js"></script>
+</body>
+</html>

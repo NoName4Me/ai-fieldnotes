@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="解剖 OpenCode llm.ts 的双段式 System Prompt 缓存工程与长程工具输出修剪（Pruning）+ 压缩流水线。">
+  <title>05 · s05 · system[0] / system[1] 分层缓存隔离与长会话自动压缩 · OpenCode · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/anomalyco/opencode" target="_blank" rel="noreferrer">OpenCode 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← OpenCode · C/S 守护进程与工程化终端 总览</a><div class="nav-group-label">C/S 架构与九级编辑容错</div><a href="00-client-server-architecture.html">00 · C/S 守护进程架构全景</a><a href="01-daemon-session-processor.html">01 · s01 · HTTP/SSE 守护循环</a><a href="02-nine-stage-fuzzy-edit.html">02 · s02 · 九级容错 Edit 替换器</a><div class="nav-group-label">会话重连、双模式护栏与缓存隔离</div><a href="03-sqlite-session-attach.html">03 · s03 · SQLite 持久化与 Attach</a><a href="04-plan-build-and-loop-guard.html">04 · s04 · Plan/Build 与防死循环</a><a class="selected" href="05-layered-prompt-cache.html">05 · s05 · 分层缓存与上下文压缩</a><div class="nav-group-label">子智能体、ACP 协议与全栈复刻</div><a href="06-task-subagent-and-acp.html">06 · s06 · @general 子智能体与 ACP</a><a href="07-nano-opencode-capstone.html">07 · 07 · nano-opencode 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 05 <span>01-C OpenCode · 会话重连、双模式护栏与缓存隔离 · 约 35 分钟 · 含缓存账单测算</span></div>
+      <h1>s05 · system[0] / system[1] 分层缓存隔离与长会话自动压缩</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s05 · CACHE-FRIENDLY PROMPT LAYOUT</span><span>anomalyco/opencode</span></div>
+        <div class="motto-quote">“Pin stable instructions at index zero; quarantine volatile plugin state downstream.”</div>
+        <div class="motto-sub">剖析 OpenCode <code>llm.ts</code> 如何将静态底座（<code>system[0]</code>）与易变插件提示词（<code>system[1]</code>）分段隔离以榨干 Prefix Cache 折扣。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/nano_opencode.py#stage-s05" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_opencode.py 源码 ↗</a></span>
+    <strong>当前点亮：s05 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-daemon-session-processor.html"><small>s01</small><b>s01 · HTTP/SSE 守护循环</b></a><a class="onion-node is-past" href="02-nine-stage-fuzzy-edit.html"><small>s02</small><b>s02 · 九级容错 Edit 替换器</b></a><a class="onion-node is-past" href="03-sqlite-session-attach.html"><small>s03</small><b>s03 · SQLite 持久化与 Attach</b></a><a class="onion-node is-past" href="04-plan-build-and-loop-guard.html"><small>s04</small><b>s04 · Plan/Build 与防死循环</b></a><a class="onion-node is-current" href="05-layered-prompt-cache.html"><small>s05</small><b>s05 · 分层缓存与上下文压缩</b></a><a class="onion-node" href="06-task-subagent-and-acp.html"><small>s06</small><b>s06 · @general 子智能体与 ACP</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>把静态指令与每步变化的插件提示混拼在一起，导致整段前缀缓存每步失效重算。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>拆分为 <code>system[0]</code>（纯静态底座 + <code>AGENTS.md</code> 缓存锚点）与 <code>system[1]</code>（动态隔离段），配合旧工具大输出修剪与自动摘要。</p>
+  </div>
+</div>
+
+      
+<p class="lead">推理引擎的前缀缓存要求从第 0 个 Token 起字节严格一致。OpenCode 在 <code>llm.ts</code> 中把不变的底座与 <code>AGENTS.md</code> 焊死在 <code>system[0]</code>，把所有动态插件内容关进下游的 <code>system[1]</code>。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：自回归解码、KV Prefix Cache 与注意力信噪比</summary>
+  <p>Transformer 推理引擎按前缀 Token 块严格匹配复用 KV Cache；任何头部动态抖动或冗长无效工具输出都会放大 Prefill 延迟并稀释有效注意力权重。</p>
+  <a href="../../../foundations/llm-and-inference.html" target="_blank" rel="noreferrer">向下钻取：04 · 大模型与推理系统基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/nano_opencode.py#stage-s05">在站内源码阅读器打开 <code>nano_opencode.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. <code>system[0]</code> 与 <code>system[1]</code> 黄金分割蓝图</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>TWO-PART SYSTEM PROMPT ISOLATION IN LLM.TS</span><span>把易变因素关在缓存断点之后</span></div>
+  <div class="arch-zone highlight">
+    <div class="arch-zone-label"><span><code>system[0]</code> · 不可变黄金缓存段</span><small>整场会话字节恒定，严禁塞秒级时间戳</small></div>
+    <div class="arch-grid two">
+      <div class="arch-box"><strong>模型家族专属底座 Prompt</strong><span>固定系统规范与工具使用准则</span></div>
+      <div class="arch-box"><strong>项目级 <code>AGENTS.md</code></strong><span>仓库构建测试约定与目录说明</span></div>
+    </div>
+  </div>
+  <div class="arch-connector">↓ Cache Checkpoint（稳享 ~90% 缓存读取折扣） ↓</div>
+  <div class="arch-zone warn">
+    <div class="arch-zone-label"><span><code>system[1]</code> · 插件动态隔离段 + 远期大输出修剪（Pruning）</span><small>局部更新不连累上游</small></div>
+    <div class="arch-box"><strong>先 Prune 旧工具巨型输出，超水位再启动 Compaction 摘要</strong><span>双阶段控制上下文体积与推理延迟</span></div>
+  </div>
+</div>
+
+<h2>2. 对应 <code>nano-opencode</code> (s05) 前缀缓存分段代码</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/opencode/labs/nano-opencode/nano_opencode.py · Stage s05 缓存友好型提示词构建</span><button type="button" data-copy>复制</button></div>
+  <pre><code>def build_layered_system_blocks(base_prompt: str, agents_md: str, plugin_hints: list[str]) -> list[dict]:
+    blocks = [{"text": f"{base_prompt}\n\n{agents_md}".strip(), "cache_control": "ephemeral"}]
+    if plugin_hints:
+        blocks.append({"text": "\n".join(plugin_hints), "cache_control": None})
+    return blocks</code></pre>
+</div>
+
+<h2>3. 交互计算器：<code>system[0]</code> 污染前后的 40 步账单对比</h2>
+<div class="lab" id="oc-ch05-lab">
+  <div class="lab-head"><span>INTERACTIVE CALCULATOR · PREFIX CACHE DISCIPLINE</span><b>对比分段缓存隔离 vs 顶部混入秒级动态时间戳的成本差距</b></div>
+  <div class="lab-grid-inputs">
+    <label>静态底座 + AGENTS.md 大小（Tokens）<input type="range" id="oc05-base" min="4000" max="24000" step="2000" value="12000"></label>
+    <label>布局方式
+      <select id="oc05-layout">
+        <option value="isolated">OpenCode 分段隔离（system[0] 纯静态）</option>
+        <option value="polluted">反例：在 system[0] 第一行拼入秒级当前时间戳</option>
+      </select>
+    </label>
+  </div>
+  <pre id="oc05-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>llm.ts</code> 双段 System 数组</td><td>在静态段末尾显式打上 <code>cache_control</code> 缓存锚点</td><td>把动态分支名、秒级时间或实时统计拼在第一行，导致缓存命中率归零</td></tr><tr><td><code>prune_old_tool_outputs()</code></td><td>保留近期 K 轮完整输出，将更早轮次巨型输出替换为简短占位说明</td><td>第 3 步读过一次 40KB 日志文件，后面连续 40 步每步都跟着重传这 40KB</td></tr><tr><td>专用 Compaction Pass</td><td>接近上下文硬上限时生成交接摘要开启新窗口段</td><td>硬截断丢弃早期对话导致前文敲定的架构约束全部丢失</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：在历史中间原地删除某几条大消息来腾空间</b>
+  <p>如果在第 50 步时去修改第 10 步的消息内容，那么从第 10 步往后的 40 步历史 KV Cache 也会失效！因此修剪（Pruning）应当像摊销压缩一样达到水位阈值时批量执行，平时保持已发送前缀完全不可变。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/nano_opencode.py#stage-s05">站内高亮阅读 <code>courses/opencode/labs/nano-opencode/nano_opencode.py</code>（定位至 <code>stage-s05</code>）</a>，或在终端执行 <code>python3 courses/opencode/labs/nano-opencode/nano_opencode.py --stage s05</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么给 Agent 提供日期信息时，只传“年月日”远优于传入精确到秒的时间戳？</p><details><summary>展开参考答案</summary><p>前缀缓存按顺序逐块比对 Token，若首部含秒级变化字符，后面上万 Token 的静态规则与历史消息每一步都会全部 Cache Miss。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="04-plan-build-and-loop-guard.html">← 04 · s04 · Plan/Build 与防死循环</a><a class="next" href="06-task-subagent-and-acp.html">下一章：06 · s06 · @general 子智能体与 ACP →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function calc() {
+    const base = parseInt($('oc05-base').value, 10);
+    const isolated = $('oc05-layout').value === 'isolated';
+    const steps = 40;
+    const fullCost = (base * steps / 1e6) * 3.0;
+    const optCost = (base / 1e6) * 3.0 + (base * (steps - 1) / 1e6) * 0.30;
+    $('oc05-out').textContent = isolated
+      ? `[OpenCode 分段隔离 · 40 步测算] 第 2~40 步连续 39 次命中 Prefix Cache！固定前缀总成本：$${optCost.toFixed(4)} ✅`
+      : `[顶部时间戳污染 · 40 步测算] 每步前缀全部失效重算！固定前缀总成本飙升至：$${fullCost.toFixed(4)}（贵了 ${(fullCost / optCost).toFixed(1)} 倍）❌`;
+  }
+  ['oc05-base', 'oc05-layout'].forEach(id => $(id).addEventListener('input', calc));
+  calc();
+})();
+</script>
+</body>
+</html>

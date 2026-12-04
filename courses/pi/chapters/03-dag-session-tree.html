@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="拆解 Pi 的单文件树状 JSONL 存储结构，实现零拷贝会话分叉（Branching）、叶节点回溯投影与跨重启恢复。">
+  <title>03 · s03 · 单向树状会话（DAG JSONL）：原地分叉、回溯与断点续跑 · Pi · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/earendil-works/pi" target="_blank" rel="noreferrer">Pi 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Pi · 极简微内核与自扩展 Harness 总览</a><div class="nav-group-label">极简微内核基石</div><a href="00-philosophy-and-monorepo.html">00 · 减法哲学与四包全景</a><a href="01-minimal-core-loop.html">01 · s01 · 最小循环与统一模型流</a><a href="02-four-atomic-tools.html">02 · s02 · 四个原子工具设计</a><div class="nav-group-label">会话树、护栏与压缩</div><a class="selected" href="03-dag-session-tree.html">03 · s03 · 单向 DAG 会话树</a><a href="04-in-process-extensions.html">04 · s04 · 进程内扩展与安全拦截</a><a href="05-transparent-compaction.html">05 · s05 · 透明预算与 Compaction</a><div class="nav-group-label">热重载自进化与全栈合体</div><a href="06-hot-reload-and-rpc.html">06 · s06 · 热重载自修改与 RPC/SDK</a><a href="07-nano-pi-capstone.html">07 · 07 · nano-pi 合体与横向对比</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 03 <span>01-B Pi · 会话树、护栏与压缩 · 约 40 分钟 · 含会话分叉实验</span></div>
+      <h1>s03 · 单向树状会话（DAG JSONL）：原地分叉、回溯与断点续跑</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s03 · APPEND-ONLY SESSION TREE</span><span>earendil-works/pi</span></div>
+        <div class="motto-quote">“Conversations are trees, not flat arrays — link every entry to its parentId and branching comes for free.”</div>
+        <div class="motto-sub">这是 <a href="https://github.com/earendil-works/pi" target="_blank" rel="noreferrer">Pi</a> 最具辨识度的设计之一（参见 <a href="https://gist.github.com/snaga/68356c082c33e920b9dd9c337777bc7d" target="_blank" rel="noreferrer">Pi 会话存储架构解析</a>）：只用一个单文件 JSONL，同时实现崩溃安全、任意历史节点原地分叉与无损复盘。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-s03" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_pi.py 源码 ↗</a></span>
+    <strong>当前点亮：s03 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-minimal-core-loop.html"><small>s01</small><b>s01 · 最小循环与统一模型流</b></a><a class="onion-node is-past" href="02-four-atomic-tools.html"><small>s02</small><b>s02 · 四个原子工具设计</b></a><a class="onion-node is-current" href="03-dag-session-tree.html"><small>s03</small><b>s03 · 单向 DAG 会话树</b></a><a class="onion-node" href="04-in-process-extensions.html"><small>s04</small><b>s04 · 进程内扩展与安全拦截</b></a><a class="onion-node" href="05-transparent-compaction.html"><small>s05</small><b>s05 · 透明预算与 Compaction</b></a><a class="onion-node" href="06-hot-reload-and-rpc.html"><small>s06</small><b>s06 · 热重载自修改与 RPC/SDK</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>s02 用扁平列表存对话：一旦方案 A 走了 15 步死胡同，错误尝试会一直留在上下文里污染后续推理。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>把会话升级为每条记录带 <code>id</code> 与 <code>parentId</code> 的追加式 JSONL 树，移动 <code>leafId</code> 游标即可从任意历史节点分叉出方案 B。</p>
+  </div>
+</div>
+
+      
+<p class="lead">做复杂架构重构时，前 6 步定位根因非常准确，但第 7 步尝试某种改法走进了死胡同。在 Pi 里，你只需打开 <code>/tree</code> 把指针移回第 6 步直接提问新方向——死胡同分支瞬间从模型视野里彻底消失，同时仍完好保存在同一个 JSONL 文件中供日后对比。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：追加写日志（Append-Only Log）、WAL 事务与状态投影</summary>
+  <p>无论是单文件 JSONL DAG 还是 SQLite WAL，核心思想都是用不可变顺序追加写换取崩溃原子性，再按需向上层投影只读视图。</p>
+  <a href="../../../foundations/data-and-retrieval.html" target="_blank" rel="noreferrer">向下钻取：05 · 数据存储与检索基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-s03">在站内源码阅读器打开 <code>nano_pi.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 单文件追加式 DAG 树与逆向投影算法</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>UNIDIRECTIONAL TREE IN APPEND-ONLY JSONL</span><span>追加写磁盘 · 逆向沿 parentId 投影当前活跃分支</span></div>
+  <div class="arch-grid three">
+    <div class="arch-box">
+      <strong>共同主干（Root → e3）</strong>
+      <span><code>e1 (parent: null)</code> 用户提出重构目标<br><code>e2 (parent: e1)</code> read 核心模块<br><code>e3 (parent: e2)</code> 定位到并发竞态根因</span>
+    </div>
+    <div class="arch-box">
+      <strong>探索死胡同分支 A（e4 → e5）</strong>
+      <span><code>e4 (parent: e3)</code> 尝试加全局粗锁<br><code>e5 (parent: e4)</code> 压测吞吐暴跌 70%（放弃）</span>
+    </div>
+    <div class="arch-box">
+      <strong>原地分叉新主线 B（e6 → e7 ★ leaf）</strong>
+      <span>将游标切回 <code>e3</code> 继续提问：<br><code>e6 (parent: e3)</code> 改用条件原子更新<br><code>e7 (parent: e6)</code> 压测全绿通过！</span>
+    </div>
+  </div>
+  <div class="arch-bus">投影算法：从当前活跃叶节点 leafId="e7" 顺着 parentId 向上回溯到 Root → 得到纯净序列 [e1, e2, e3, e6, e7]，旁路 [e4, e5] 零污染！</div>
+</div>
+
+<h2>2. 对应 <code>nano-pi</code> (s03) 树状会话核心代码</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/pi/labs/nano-pi/nano_pi.py · Stage s03 DAG 会话树追加与回溯投影</span><button type="button" data-copy>复制</button></div>
+  <pre><code>class DagSessionTree:
+    def append(self, kind: str, payload: dict) -> str:
+        node_id = f"n{len(self.nodes) + 1:03d}"
+        entry = {"id": node_id, "parent_id": self.leaf_id, "kind": kind, **payload}
+        self.nodes[node_id] = entry
+        self.leaf_id = node_id
+        with self.path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        return node_id
+
+    def checkout(self, target_node_id: str) -> None:
+        if target_node_id not in self.nodes:
+            raise KeyError(target_node_id)
+        self.leaf_id = target_node_id
+
+    def project_branch(self, leaf_id: str | None = None) -> list[dict]:
+        cur = leaf_id or self.leaf_id
+        chain = []
+        while cur is not None:
+            node = self.nodes[cur]
+            chain.append(node)
+            cur = node["parent_id"]
+        chain.reverse()
+        return chain</code></pre>
+</div>
+
+<h2>3. 交互模拟器：切换活跃叶节点观察模型可见上下文</h2>
+<div class="lab" id="pi-ch03-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · DAG SESSION BRANCHING</span><b>切换活跃叶节点（Leaf Pointer），实时观察发给模型的消息投影变化</b></div>
+  <div class="step-tabs" id="pi03-tabs">
+    <button type="button" class="step-tab" data-leaf="e3">切回分叉点 e3（根因已定位）</button>
+    <button type="button" class="step-tab" data-leaf="e5">查看废弃分支 A 叶节点 e5（全局锁失败）</button>
+    <button type="button" class="step-tab active" data-leaf="e7">查看成功分支 B 叶节点 e7（原子更新通过）</button>
+  </div>
+  <pre id="pi03-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>SessionEntry { id, parentId }</code></td><td>所有消息、模型切换、压缩摘要均共享统一树节点头</td><td>用多文件复制实现分支导致几十 MB 会话目录迅速膨胀且难以溯源</td></tr><tr><td><code>checkout(targetNodeId)</code></td><td>不删除、不覆盖任何历史行，新写入自动以目标节点为父节点</td><td>使用数组原地截断导致探索失败分支的报错线索永久灭失</td></tr><tr><td><code>project_branch(leafId)</code></td><td>时间复杂度 O(depth) 逆向提取唯一祖先链，旁路分支 0 泄漏</td><td>把整棵树所有行全读进数组发给模型，导致新旧两个冲突方案同时混进上下文</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：口头让模型“忘掉刚才那 10 步错误尝试”</b>
+  <p>大模型注意力机制没有真正的“遗忘指令”——只要那 10 步失败代码还留在消息数组里，自回归采样就会持续受到错误命名和破损结构的引力干扰。用树游标物理隔离废弃分支，才是根治上下文污染的干净解法。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-s03">站内高亮阅读 <code>courses/pi/labs/nano-pi/nano_pi.py</code>（定位至 <code>stage-s03</code>）</a>，或在终端执行 <code>python3 courses/pi/labs/nano-pi/nano_pi.py --stage s03</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：把会话设计成带 <code>parentId</code> 的追加式 JSONL，相比直接截断覆盖原数组有哪两个关键工程收益？</p><details><summary>展开参考答案</summary><p>1) <strong>零数据丢失与可对比复盘</strong>：废弃分支仍保存在同一文件中，可随时切回对照或导出强化学习正负偏好对（DPO 数据）；2) <strong>追加写崩溃安全</strong>：每次只向文件末尾追加一行，不会因中途断电写坏已有历史。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="02-four-atomic-tools.html">← 02 · s02 · 四个原子工具设计</a><a class="next" href="04-in-process-extensions.html">下一章：04 · s04 · 进程内扩展与安全拦截 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const nodes = {
+    e1: { id: 'e1', parent: null, text: 'User: 修复库存高并发扣减竞态' },
+    e2: { id: 'e2', parent: 'e1', text: 'Tool(read): 读取 inventory_service.py 定位非原子先查后扣' },
+    e3: { id: 'e3', parent: 'e2', text: 'Assistant: 根因确认，准备选择并发方案（★ 分叉锚点）' },
+    e4: { id: 'e4', parent: 'e3', text: 'Assistant [Branch A]: 尝试包裹进程级粗粒度锁' },
+    e5: { id: 'e5', parent: 'e4', text: 'Tool(bash) [Branch A]: 多进程下失效且吞吐暴跌 ❌' },
+    e6: { id: 'e6', parent: 'e3', text: 'Assistant [Branch B]: 改用 SQL 条件原子扣减' },
+    e7: { id: 'e7', parent: 'e6', text: 'Tool(bash) [Branch B]: 500 并发压测全绿通过 ✅' }
+  };
+  function show(leaf) {
+    document.querySelectorAll('#pi03-tabs .step-tab').forEach(b => b.classList.toggle('active', b.dataset.leaf === leaf));
+    const chain = [];
+    let cur = leaf;
+    while (cur) { chain.unshift(nodes[cur]); cur = nodes[cur].parent; }
+    const hidden = Object.keys(nodes).filter(k => !chain.some(c => c.id === k));
+    document.getElementById('pi03-out').textContent =
+`物理磁盘文件 session.jsonl 总记录数：7 条（追加只写） · 当前活跃游标 leafId = "${leaf}"
+→ 逆向回溯投影出的纯净模型可见上下文（共 ${chain.length} 条）：
+` + chain.map((c, i) => `  ${i + 1}. [${c.id} <- ${c.parent || 'ROOT'}] ${c.text}`).join('\n') +
+`
+→ 对当前模型完全隔离的旁路节点：[${hidden.join(', ') || '无'}]`;
+  }
+  document.querySelectorAll('#pi03-tabs .step-tab').forEach(b => b.addEventListener('click', () => show(b.dataset.leaf)));
+  show('e7');
+})();
+</script>
+</body>
+</html>

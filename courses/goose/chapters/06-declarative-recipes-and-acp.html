@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="详解 Goose Recipes 的结构规范（参数校验、依赖扩展声明、子配方组合）以及 goose acp 跨客户端后端协议。">
+  <title>06 · s06 · 把经验打包成代码：参数化 Recipes 配方分发与 goose acp 子进程服务 · Goose · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/aaif-goose/goose" target="_blank" rel="noreferrer">Goose 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Goose · oi-kit 状态机与 MCP 原生底座 总览</a><div class="nav-group-label">可嵌入状态机与全 MCP 架构</div><a href="00-aaif-and-oikit-architecture.html">00 · Goose 与 oi-kit 双层全景</a><a href="01-oikit-state-machine.html">01 · s01 · oi-kit 可组合状态机</a><a href="02-mcp-native-tool-router.html">02 · s02 · 原生 MCP 扩展工具网格</a><div class="nav-group-label">外部化持久、可挂起审批与压缩</div><a href="03-host-supplied-storage.html">03 · s03 · 存储控制反转（BYO Storage）</a><a href="04-composable-approval-ops.html">04 · s04 · 可挂起 Approval 权限算子</a><a href="05-watermark-compaction.html">05 · s05 · 水位线上下文压缩算子</a><div class="nav-group-label">声明式配方包与全栈复刻</div><a class="selected" href="06-declarative-recipes-and-acp.html">06 · s06 · 参数化 Recipes 与 ACP</a><a href="07-nano-goose-capstone.html">07 · 07 · nano-goose 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 06 <span>01-F Goose · 声明式配方包与全栈复刻 · 约 40 分钟 · 含 Recipe 渲染实验</span></div>
+      <h1>s06 · 把经验打包成代码：参数化 Recipes 配方分发与 goose acp 子进程服务</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s06 · REUSABLE AGENT RECIPES</span><span>aaif-goose/goose</span></div>
+        <div class="motto-quote">“Turn tribal prompt craft into version-controlled, parameterized Recipes bundled with their MCP dependencies.”</div>
+        <div class="motto-sub">第六层剥洋葱：这是 <a href="https://github.com/aaif-goose/goose" target="_blank" rel="noreferrer">Goose</a> 在企业团队落地中最受欢迎的杀手级功能——<strong>Recipes（声明式智能体配方）</strong>：把“角色指令 + 必需挂载的 MCP Server 清单 + 入参校验模板 + 重试验收条件”打包成一个 YAML 文件一键分享执行！</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-s06" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_goose.py 源码 ↗</a></span>
+    <strong>当前点亮：s06 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-oikit-state-machine.html"><small>s01</small><b>s01 · oi-kit 可组合状态机</b></a><a class="onion-node is-past" href="02-mcp-native-tool-router.html"><small>s02</small><b>s02 · 原生 MCP 扩展工具网格</b></a><a class="onion-node is-past" href="03-host-supplied-storage.html"><small>s03</small><b>s03 · 存储控制反转（BYO Storage）</b></a><a class="onion-node is-past" href="04-composable-approval-ops.html"><small>s04</small><b>s04 · 可挂起 Approval 权限算子</b></a><a class="onion-node is-past" href="05-watermark-compaction.html"><small>s05</small><b>s05 · 水位线上下文压缩算子</b></a><a class="onion-node is-current" href="06-declarative-recipes-and-acp.html"><small>s06</small><b>s06 · 参数化 Recipes 与 ACP</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>资深同事调通了一套复杂的线上值班排障工作流，别人想复用还得手动抄提示词、逐个配 MCP 插件，漏装一个工具就跑不通。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>引入带强类型入参校验、模板插值、依赖 MCP 自动挂载与结构化输出契约的 <code>RecipeRunner</code>，并暴露 <code>goose acp</code> 接口。</p>
+  </div>
+</div>
+
+      
+<p class="lead">如果说 Dockerfile 把“零散的装机命令”变成了可复现的容器镜像，那么 Goose 的 <strong>Recipe（<code>recipe.yaml</code>）</strong> 就是把“零散的聊天调教与插件配置”变成了<strong>可复现、可传参、可进 CI 调度的智能体镜像</strong>！</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：操作系统进程、文件描述符、信号与内核隔离原语</summary>
+  <p>进程派生（fork/exec）、PTY 伪终端、POSIX 文件锁与内核强制访问控制（MAC）决定了智能体工具执行的真实物理边界。</p>
+  <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取：02 · 系统软件与分布式基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-s06">在站内源码阅读器打开 <code>nano_goose.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 一个工业级 Goose Recipe 包含哪五大核心要素？</h2>
+<div class="code-card">
+  <div class="code-head"><span>Goose 声明式 Recipe 结构示例（incident-triage.recipe.yaml）</span><button type="button" data-copy>复制</button></div>
+  <pre><code>version: "1.0.0"
+title: "线上告警自动初筛与根因归档"
+parameters:
+  - key: service_name
+    input_type: string
+    requirement: required
+  - key: window_minutes
+    input_type: number
+    default: 30
+extensions:
+  - type: stdio
+    name: prometheus_mcp
+  - type: builtin
+    name: developer
+prompt: |
+  请检索服务 {{ service_name }} 最近 {{ window_minutes }} 分钟的错误率突增指标，
+  对照代码库最近变更定位可疑提交，并按给定 JSON 格式输出初筛报告。</code></pre>
+</div>
+
+<h2>2. 对应 <code>nano-goose</code> (s06) 参数化 Recipe 加载与依赖自检执行器</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/goose/labs/nano-goose/nano_goose.py · Stage s06 Recipe 参数绑定与扩展预检</span><button type="button" data-copy>复制</button></div>
+  <pre><code>def instantiate_recipe(recipe: dict, user_params: dict, available_servers: set[str]) -> str:
+    # 1. 启动前强制检查所依赖的 MCP 扩展是否全部就绪（Fail-Fast）
+    missing_ext = [ext for ext in recipe.get("extensions", []) if ext not in available_servers]
+    if missing_ext:
+        raise RuntimeError(f"Missing required MCP extensions: {missing_ext}")
+    # 2. 校验必填参数并填充默认值
+    bound = {}
+    for p in recipe.get("parameters", []):
+        key = p["key"]
+        if key in user_params:
+            bound[key] = user_params[key]
+        elif "default" in p:
+            bound[key] = p["default"]
+        elif p.get("required", False):
+            raise ValueError(f"Missing required recipe parameter: {key}")
+    # 3. 渲染确定性任务提示词送入 oi-kit 状态机
+    prompt = recipe["prompt"]
+    for k, v in bound.items():
+        prompt = prompt.replace("{{ " + k + " }}", str(v))
+    return prompt</code></pre>
+</div>
+
+<h2>3. 交互试验台：测试 Recipe 启动前预检（Fail-Fast）与模板实例化</h2>
+<div class="lab" id="gs-ch06-lab">
+  <div class="lab-head"><span>INTERACTIVE RECIPE RUNNER</span><b>调整传入参数与已挂载的 MCP 扩展，观察 Recipe 的确定性校验过程</b></div>
+  <div class="lab-grid-inputs">
+    <label>传入参数与环境状态
+      <select id="gs06-case">
+        <option value="ok">完整传入 service_name="checkout-api"，且所需 MCP 已就绪</option>
+        <option value="no_ext">漏装了 prometheus_mcp 扩展时尝试运行配方</option>
+        <option value="no_param">未传必填参数 service_name 时尝试运行配方</option>
+      </select>
+    </label>
+  </div>
+  <pre id="gs06-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>DECLARATIVE PARAMETERIZED RECIPES &amp; ACP</span><span>启动前强校验 MCP 依赖与必填入参 · 把个人调教经验变成团队标准件</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Fail-Fast Dependency Check</strong><span>运行第 0 秒先核对配方声明的所有 MCP Server 是否已挂载就绪</span></div><div class="arch-box"><strong>Typed Parameter Binding</strong><span>校验必填项、注入默认值并渲染确定性的工作流初始指令</span></div><div class="arch-box"><strong>Portable Execution &amp; ACP</strong><span>既可通过 CLI/URL 一键分享运行，也可经由 <code>goose acp</code> 嵌入编辑器</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>recipe.extensions[]</code> 预检</td><td>缺任何必需扩展立即在启动前报错提示安装，消耗 0 Token</td><td>跑了 8 步花掉几万 Token 后模型才尴尬地汇报“我好像没有查监控的工具”</td></tr><tr><td><code>recipe.parameters[]</code> 契约</td><td>强约束输入键名与默认值，让非算法背景同事也能像调函数一样复用 Agent</td><td>靠手改提示词里的占位符传参，漏改一处就把测试环境脚本跑到了生产名下</td></tr><tr><td><code>goose acp</code> 标准后端</td><td>将整套状态机、MCP 网格与配方能力通过 JSON-RPC 暴露给外部客户端</td><td>每个团队内部平台都要重复写一遍 MCP 进程池管理代码</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：把强依赖特定外部工具的自动化流程只存成一段纯文本 Prompt</b>
+  <p>没有绑定工具依赖清单（MCP Extensions）和入参契约的裸 Prompt 在别人电脑上十有八九跑不通；<code>Recipe = Prompt 模板 + 强类型入参 + 必需 MCP 声明 + 验收规则</code>，才是真正可工程化交付的智能体资产。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-s06">站内高亮阅读 <code>courses/goose/labs/nano-goose/nano_goose.py</code>（定位至 <code>stage-s06</code>）</a>，或在终端执行 <code>python3 courses/goose/labs/nano-goose/nano_goose.py --stage s06</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：对比前面学过的 Cline <code>Skills</code>（按需把 Markdown 手册读进当前对话）与 Goose <code>Recipes</code>，两者的定位有什么互补区别？</p><details><summary>展开参考答案</summary><p><code>Skills</code> 是在<strong>开放式自由对话途中</strong>按需查阅的知识/SOP 参考书；而 <code>Recipes</code> 是<strong>面向特定重复任务封装好的独立可执行入口</strong>（自带强类型入参校验、强制挂载专属 MCP 清单与结果结构校验），可直接绑定定时任务、Webhook 或一键运行链接。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="05-watermark-compaction.html">← 05 · s05 · 水位线上下文压缩算子</a><a class="next" href="07-nano-goose-capstone.html">下一章：07 · 07 · nano-goose 合体复盘 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const m = {
+    ok: `[1. MCP 依赖预检] prometheus_mcp ✓ · developer ✓
+[2. 参数绑定] service_name="checkout-api", window_minutes=30 (default)
+[3. 启动 oi-kit 状态机] 渲染生成确定性任务指令并进入 ready_for_model ✅`,
+    no_ext: `[Fail-Fast 启动前秒级拦截！]
+RuntimeError: Missing required MCP extensions: ['prometheus_mcp']
+→ 0 Token 浪费！避免模型跑到一半才发现没有监控查询工具可用 ✅`,
+    no_param: `[Fail-Fast 参数门禁拦截！]
+ValueError: Missing required recipe parameter: service_name`
+  };
+  const sel = document.getElementById('gs06-case');
+  const out = document.getElementById('gs06-out');
+  sel.addEventListener('change', () => { out.textContent = m[sel.value]; });
+  out.textContent = m.ok;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="剖析 oi-kit 宿主提供存储（Host-Supplied Storage）的契约设计，演示一次对话横跨两个不同工作节点的无缝漂移。">
+  <title>03 · s03 · 存储控制反转（BYO Storage）：无状态恢复与 WASM / 多语言绑定 · Goose · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/aaif-goose/goose" target="_blank" rel="noreferrer">Goose 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Goose · oi-kit 状态机与 MCP 原生底座 总览</a><div class="nav-group-label">可嵌入状态机与全 MCP 架构</div><a href="00-aaif-and-oikit-architecture.html">00 · Goose 与 oi-kit 双层全景</a><a href="01-oikit-state-machine.html">01 · s01 · oi-kit 可组合状态机</a><a href="02-mcp-native-tool-router.html">02 · s02 · 原生 MCP 扩展工具网格</a><div class="nav-group-label">外部化持久、可挂起审批与压缩</div><a class="selected" href="03-host-supplied-storage.html">03 · s03 · 存储控制反转（BYO Storage）</a><a href="04-composable-approval-ops.html">04 · s04 · 可挂起 Approval 权限算子</a><a href="05-watermark-compaction.html">05 · s05 · 水位线上下文压缩算子</a><div class="nav-group-label">声明式配方包与全栈复刻</div><a href="06-declarative-recipes-and-acp.html">06 · s06 · 参数化 Recipes 与 ACP</a><a href="07-nano-goose-capstone.html">07 · 07 · nano-goose 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 03 <span>01-F Goose · 外部化持久、可挂起审批与压缩 · 约 35 分钟 · 含跨节点迁移模拟</span></div>
+      <h1>s03 · 存储控制反转（BYO Storage）：无状态恢复与 WASM / 多语言绑定</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s03 · STORAGE INVERSION OF CONTROL</span><span>aaif-goose/goose</span></div>
+        <div class="motto-quote">“Let the host own the database; let the engine own pure state transitions.”</div>
+        <div class="motto-sub">第三层剥洋葱：看看 <code>oi-kit</code> 如何通过 <code>StorageAdapter</code> 协议实现“引擎零状态残留”——哪怕每一步换一台服务器跑也能严丝合缝。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-s03" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_goose.py 源码 ↗</a></span>
+    <strong>当前点亮：s03 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-oikit-state-machine.html"><small>s01</small><b>s01 · oi-kit 可组合状态机</b></a><a class="onion-node is-past" href="02-mcp-native-tool-router.html"><small>s02</small><b>s02 · 原生 MCP 扩展工具网格</b></a><a class="onion-node is-current" href="03-host-supplied-storage.html"><small>s03</small><b>s03 · 存储控制反转（BYO Storage）</b></a><a class="onion-node" href="04-composable-approval-ops.html"><small>s04</small><b>s04 · 可挂起 Approval 权限算子</b></a><a class="onion-node" href="05-watermark-compaction.html"><small>s05</small><b>s05 · 水位线上下文压缩算子</b></a><a class="onion-node" href="06-declarative-recipes-and-acp.html"><small>s06</small><b>s06 · 参数化 Recipes 与 ACP</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>引擎内部偷偷写死本地文件路径，宿主想做多租户云数据库加密存储或跨机负载均衡时束手无策。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>抽象纯 JSON 快照导入/导出（<code>dump_checkpoint / resume_from_checkpoint</code>），实现跨实例无状态恢复。</p>
+  </div>
+</div>
+
+      
+<p class="lead">在企业生产环境中，合规团队往往要求所有对话与工具输入输出统一写入公司带审计加密的 PostgreSQL 集群，而不是散落在容器本地文件里。<code>oi-kit</code> 的<strong>存储控制反转（BYO Storage）</strong>让接入方无需 fork 引擎一行代码就能满足合规要求。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：追加写日志（Append-Only Log）、WAL 事务与状态投影</summary>
+  <p>无论是单文件 JSONL DAG 还是 SQLite WAL，核心思想都是用不可变顺序追加写换取崩溃原子性，再按需向上层投影只读视图。</p>
+  <a href="../../../foundations/data-and-retrieval.html" target="_blank" rel="noreferrer">向下钻取：05 · 数据存储与检索基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-s03">在站内源码阅读器打开 <code>nano_goose.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 对应 <code>nano-goose</code> (s03) 快照序列化与跨宿主恢复实现</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/goose/labs/nano-goose/nano_goose.py · Stage s03 纯快照保存与任意实例恢复</span><button type="button" data-copy>复制</button></div>
+  <pre><code>class HostStorageProtocol:
+    def save(self, session_id: str, snapshot: dict) -> None: ...
+    def load(self, session_id: str) -> dict: ...
+
+def run_until_yield(engine: OiKitStateMachine, storage: HostStorageProtocol, session_id: str) -> dict:
+    state = storage.load(session_id)
+    while state["phase"] not in ("completed", "pending_approval", "failed"):
+        state = engine.step(state)
+        storage.save(session_id, state)  # 每步纯数据快照交回宿主持久化
+    return state</code></pre>
+</div>
+
+<h2>2. 交互演示：模拟会话从“桌面本地离线缓存”无缝漂移至“云端集群节点”</h2>
+<div class="lab" id="gs-ch03-lab">
+  <div class="lab-head"><span>INTERACTIVE SESSION MIGRATION LAB</span><b>验证纯快照契约如何支撑会话在不同存储后端之间自由流转</b></div>
+  <div class="lab-grid-inputs">
+    <label>选择宿主存储实现后端
+      <select id="gs03-store">
+        <option value="mem">单元测试宿主：InMemoryDictStore（毫秒级并发千次断言）</option>
+        <option value="pg">企业云宿主：EncryptedPostgresStore（跨 K8s Pod 无状态漂移）</option>
+      </select>
+    </label>
+  </div>
+  <pre id="gs03-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>HOST-OWNED STORAGE &amp; STATELESS WORKER DRIFT</span><span>存储控制反转（IoC） · Worker-A 挂起落库 → Worker-B 无缝接棒</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Bring Your Own Storage</strong><span>宿主自由选择内存字典、SQLite、PostgreSQL、Redis 或浏览器 IndexedDB</span></div><div class="arch-box"><strong>Atomic Step Checkpointing</strong><span>每完成一次 <code>step()</code> 即可由宿主按自身事务规范加密落盘</span></div><div class="arch-box"><strong>Cross-Worker Resume</strong><span>任意无状态计算节点加载快照即可零偏差恢复执行现场</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>HostStorageProtocol</code></td><td>仅依赖极简的 <code>load(id) / save(id, state)</code> 快照接口</td><td>核心库绑死特定 ORM 或本地路径，无法运行在无文件系统的 WASM 沙箱中</td></tr><tr><td>深拷贝纯函数步进</td><td><code>step(raw_state)</code> 不原地破坏输入快照，保证失败重试幂等安全</td><td>步骤中途抛错导致内存里的状态字典处于改了一半的脏状态</td></tr><tr><td>挂起态与运行态同构存储</td><td>无论正常推进还是停在 <code>pending_approval</code>，均为同一套快照结构</td><td>为审批挂起专门另建一套复杂的临时缓存表，恢复时两套数据对不上账</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：跨节点恢复时重复执行已经跑过一半的非幂等工具调用</b>
+  <p>当一个单轮包含 <code>[只读查询 A, 写操作 B]</code> 的批次在 B 挂起等待审批时，必须明确记录各自的审批与执行进展，恢复后确保不会把包含副作用的动作无意重放两遍。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-s03">站内高亮阅读 <code>courses/goose/labs/nano-goose/nano_goose.py</code>（定位至 <code>stage-s03</code>）</a>，或在终端执行 <code>python3 courses/goose/labs/nano-goose/nano_goose.py --stage s03</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：要让会话快照真正做到“换一台新机器就能继续下一步”，快照里除了历史消息列表之外还必须保存什么？</p><details><summary>展开参考答案</summary><p>还必须保存当前所处的精确状态机阶段（<code>phase</code>）、尚未执行或正等待审批的工具调用列表（<code>pending_calls</code>）、已激活的 Recipe 参数与累计 Token 水位元数据。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="02-mcp-native-tool-router.html">← 02 · s02 · 原生 MCP 扩展工具网格</a><a class="next" href="04-composable-approval-ops.html">下一章：04 · s04 · 可挂起 Approval 权限算子 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const m = {
+    mem: `[InMemoryDictStore] 零磁盘垃圾文件，单测直接检查 snapshot["phase"] 与消息列表，10ms 跑完百组边界用例 ✅`,
+    pg: `[EncryptedPostgresStore] Worker-1 执行前 2 步后挂起释放内存；审批回调到达网关路由至全新的 Worker-7 → load(session_id) 完整还原上下文接着执行第 3 步 ✅`
+  };
+  const sel = document.getElementById('gs03-store');
+  const out = document.getElementById('gs03-out');
+  sel.addEventListener('change', () => { out.textContent = m[sel.value]; });
+  out.textContent = m.mem;
+})();
+</script>
+</body>
+</html>

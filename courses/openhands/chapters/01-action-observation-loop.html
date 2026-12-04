@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="剖析 OpenHands 的核心事件分类学（CmdRun / IPythonRun / FileEdit / Browse / Finish）与 V1 会话驱动循环。">
+  <title>01 · s01 · (Action, Observation) 严格时序契约与 V1 同步会话回调循环 · OpenHands · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/OpenHands/OpenHands" target="_blank" rel="noreferrer">OpenHands 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← OpenHands · 事件流总线与重容器沙箱 总览</a><div class="nav-group-label">架构代际演进与人机/机机界面设计</div><a href="00-v0-eventstream-to-v1-sdk.html">00 · V0 到 V1 SDK 架构演进</a><a class="selected" href="01-action-observation-loop.html">01 · s01 · Action/Observation 契约</a><a href="02-codeact-and-aci.html">02 · s02 · CodeAct 与 SWE-agent ACI</a><div class="nav-group-label">轨迹回放、重容器沙箱与百步压缩</div><a href="03-eventstore-replay-trajectory.html">03 · s03 · EventStore 与训练轨迹导出</a><a href="04-docker-runtime-and-security.html">04 · s04 · 容器远程沙箱与安全分析器</a><a href="05-condenser-pipeline.html">05 · s05 · Condenser 轨迹压缩流水线</a><div class="nav-group-label">专家委派与七大开源流派终极总表</div><a href="06-agent-delegation-and-scale.html">06 · s06 · 专家子智能体委派与集群</a><a href="07-nano-openhands-capstone.html">07 · 07 · 七大流派终极对照与合体</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 01 <span>01-G OpenHands · 架构代际演进与人机/机机界面设计 · 约 35 分钟 · 含时序事件流模拟</span></div>
+      <h1>s01 · (Action, Observation) 严格时序契约与 V1 同步会话回调循环</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s01 · CHRONOLOGICAL ACTION-OBSERVATION STREAM</span><span>OpenHands/OpenHands</span></div>
+        <div class="motto-quote">“Model the entire world interaction as a typed sequence of Actions and Observations.”</div>
+        <div class="motto-sub">第一层剥洋葱：把千变万化的软件工程活动（敲命令、跑 Python 分析、改文件、点网页、结束汇报）统一抽象为强类型的 <code>Action → Observation</code> 对偶序列。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-s01" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_openhands.py 源码 ↗</a></span>
+    <strong>当前点亮：s01 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-current" href="01-action-observation-loop.html"><small>s01</small><b>s01 · Action/Observation 契约</b></a><a class="onion-node" href="02-codeact-and-aci.html"><small>s02</small><b>s02 · CodeAct 与 SWE-agent ACI</b></a><a class="onion-node" href="03-eventstore-replay-trajectory.html"><small>s03</small><b>s03 · EventStore 与训练轨迹导出</b></a><a class="onion-node" href="04-docker-runtime-and-security.html"><small>s04</small><b>s04 · 容器远程沙箱与安全分析器</b></a><a class="onion-node" href="05-condenser-pipeline.html"><small>s05</small><b>s05 · Condenser 轨迹压缩流水线</b></a><a class="onion-node" href="06-agent-delegation-and-scale.html"><small>s06</small><b>s06 · 专家子智能体委派与集群</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>自由格式的字符串拼接无法区分一条消息究竟是终端退出码、文件编辑差异还是浏览器 DOM 快照。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>建立强类型 <code>Action</code> / <code>Observation</code> 事件信封、<code>Conversation</code> 主循环与单向只读观测回调（<code>register_event_callback</code>）。</p>
+  </div>
+</div>
+
+      
+<p class="lead">在 <a href="https://github.com/OpenHands/OpenHands" target="_blank" rel="noreferrer">OpenHands</a> 中，模型与沙箱世界之间只通过严格配对的 <strong><code>Action</code>（意图）</strong> 与 <strong><code>Observation</code>（环境客观反馈）</strong> 对话。每个 Observation 都携带机器可读的元数据（如 <code>exit_code</code>、当前工作目录 <code>cwd</code>、Python 变量状态或 HTTP 状态码）。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：追加写日志（Append-Only Log）、WAL 事务与状态投影</summary>
+  <p>无论是单文件 JSONL DAG 还是 SQLite WAL，核心思想都是用不可变顺序追加写换取崩溃原子性，再按需向上层投影只读视图。</p>
+  <a href="../../../foundations/data-and-retrieval.html" target="_blank" rel="noreferrer">向下钻取：05 · 数据存储与检索基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-s01">在站内源码阅读器打开 <code>nano_openhands.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 对应 <code>nano-openhands</code> (s01) Action/Observation 会话内核</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/openhands/labs/nano-openhands/nano_openhands.py · Stage s01 强类型事件与单向回调会话</span><button type="button" data-copy>复制</button></div>
+  <pre><code>@dataclass
+class ActionEvent:
+    id: str
+    kind: str       # "bash" | "ipython" | "aci_edit" | "delegate" | "finish"
+    args: dict
+
+@dataclass
+class ObservationEvent:
+    action_id: str
+    kind: str
+    content: str
+    exit_code: int = 0
+    metadata: dict = field(default_factory=dict)</code></pre>
+</div>
+
+<h2>2. 交互模拟器：追踪一段真实 Bug 修复的 <code>Action ↔ Observation</code> 对偶流</h2>
+<div class="lab" id="oh-ch01-lab">
+  <div class="lab-head"><span>INTERACTIVE EVENT LEDGER · ACTION / OBSERVATION</span><b>点击不同动作类型，查看环境返回的富元数据 Observation 结构</b></div>
+  <div class="step-tabs" id="oh01-tabs">
+    <button type="button" class="step-tab active" data-k="cmd">CmdRunAction (Bash)</button>
+    <button type="button" class="step-tab" data-k="ipy">IPythonRunCellAction</button>
+    <button type="button" class="step-tab" data-k="fin">FinishAction</button>
+  </div>
+  <pre id="oh01-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>TYPED ACTION ↔ OBSERVATION LEDGER</span><span>每一个意图与每一次环境回响都具备精确类型与机器可读元数据</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Typed Action Envelope</strong><span>明确区分 Bash 命令、持久 IPython 单元、ACI 编辑、浏览器动作与委派</span></div><div class="arch-box"><strong>Rich Metadata Observation</strong><span>不仅返回文本输出，还携带精确 <code>exit_code</code>、最新 <code>cwd</code> 与差异摘要</span></div><div class="arch-box"><strong>Read-Only Event Stream</strong><span>每对交互按严格时序追加归档并实时驱动前端工作台回放</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>ActionEvent / ObservationEvent</code></td><td>强类型字段约束，杜绝把退出码和正文混成一团非结构化文本</td><td>命令静默失败（无文本输出但 <code>exit_code=137</code> OOM 被杀）被模型误判为执行成功</td></tr><tr><td><code>metadata.cwd</code> 实时回传</td><td>每次 Shell 命令后同步当前真实工作目录给状态栏与模型提示</td><td>前一步执行了 <code>cd subdir</code>，下一步模型忘了目录已变导致相对路径全部写错</td></tr><tr><td><code>FinishAction</code> 显式终态</td><td>由模型显式提交完结动作与交付摘要，触发外部评测或 PR 创建钩子</td><td>靠猜测模型没调工具就算做完，分不清是真修好了还是中途放弃报错了</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：吞掉非零退出码只把空 stdout 原样返回给模型</b>
+  <p>很多编译、迁移或容器进程因内存不足（SIGKILL, exit 137）或段错误崩溃时标准输出是空的！观测事件必须显式渲染非零 <code>exit_code</code>，否则模型会以为命令完美成功而继续往下瞎改。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-s01">站内高亮阅读 <code>courses/openhands/labs/nano-openhands/nano_openhands.py</code>（定位至 <code>stage-s01</code>）</a>，或在终端执行 <code>python3 courses/openhands/labs/nano-openhands/nano_openhands.py --stage s01</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么 <code>CmdOutputObservation</code> 除了返回标准输出文本外，还会自动附带执行完该命令后的最新工作目录（<code>cwd</code>）与退出码（<code>exit_code</code>）？</p><details><summary>展开参考答案</summary><p>在持久化的 Bash 会话中，如果上一步执行了 <code>cd subproject && pytest</code>，模型若看不到最新的 <code>cwd</code> 元数据就很容易在下一步写出错误的相对路径；显式附带 <code>exit_code</code> 则防止静默失败的命令（无输出但退出码非 0）被误判为成功。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="00-v0-eventstream-to-v1-sdk.html">← 00 · V0 到 V1 SDK 架构演进</a><a class="next" href="02-codeact-and-aci.html">下一章：02 · s02 · CodeAct 与 SWE-agent ACI →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const m = {
+    cmd: `Action      : CmdRunAction(id="act_01", command="cd backend && pytest -q")
+Observation : CmdOutputObservation(action_id="act_01", exit_code=1, metadata={"cwd":"/workspace/backend"}, content="1 failed: test_tax.py")`,
+    ipy: `Action      : IPythonRunCellAction(id="act_02", code="import pandas as pd; df = pd.read_csv('rates.csv'); df.isna().sum()")
+Observation : IPythonCellObservation(action_id="act_02", content="region    2\nrate      0\ndtype: int64")  // 变量 df 继续驻留在内核内存中供下一步直接复用！`,
+    fin: `Action      : FinishAction(id="act_03", message="已修复空地区税率默认回退逻辑并通过全部测试。")
+Conversation: 状态切换为 FINISHED，触发归档回调 ✅`
+  };
+  document.querySelectorAll('#oh01-tabs .step-tab').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('#oh01-tabs .step-tab').forEach(x => x.classList.toggle('active', x === b));
+      document.getElementById('oh01-out').textContent = m[b.dataset.k];
+    });
+  });
+  document.getElementById('oh01-out').textContent = m.cmd;
+})();
+</script>
+</body>
+</html>

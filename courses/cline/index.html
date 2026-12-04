@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="深入拆解 cline/cline：剖析跨 VS Code / CLI / Tauri Desktop / @cline/sdk 的统一内核、异构双模型 Plan/Act 切换、写文件后实时采集 IDE Linter/编译器报错的毫秒级自愈环、Shadow Git 隐藏仓库快照回滚与按需加载 Skills。">
+  <title>01-D · Cline · IDE 实时自愈与 Checkpoint 回滚 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../assets/style.css">
+  <link rel="stylesheet" href="course.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../index.html">工作台</a>
+      <a href="../harness/index.html" class="active">Agent Harness</a>
+      <a href="../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/cline/cline" target="_blank" rel="noreferrer">Cline 源码 ↗</a>
+    </nav>
+  </header>
+  <main>
+    <section class="course-hero">
+      <div class="eyebrow"><i></i> COURSE 01-D / AGENT HARNESS SUB-TRACK <span><a href="../harness/index.html" style="color:inherit;text-decoration:underline;">↖ 返回 Agent Harness 七大开源产品总览</a></span></div>
+      <div class="course-hero-grid">
+        <div>
+          <div class="course-label">IDE SELF-HEALING &amp; CHECKPOINT HARNESS</div>
+          <h1>Cline · IDE 实时自愈<br><em>与 Checkpoint 回滚</em>。</h1>
+          <p><a href="https://github.com/cline/cline" target="_blank" rel="noreferrer">Cline</a> 给出了 IDE 人机协同流派的代表性解法：<strong>支持为 Plan 与 Act 独立绑定异构双模型，把语言服务器诊断（Linter/Compiler）焊进每一次写文件返回闭环，再用隐藏的 Shadow Git 仓库为每一步操作提供零污染时光倒流。</strong></p>
+          <div class="course-facts">
+            <span><b>8</b> 章源码拆解</span>
+            <span><b>s01→s06</b> 剥洋葱递进机制</span>
+            <span><b>nano-cline</b> 可运行微缩实战</span>
+          </div>
+          <div class="course-hero-actions">
+            <a class="primary" href="chapters/00-multi-surface-core.html">从第 00 章架构全景开始 →</a>
+            <a class="btn-secondary" href="../../reader.html?doc=courses/cline/labs/nano-cline/README.md">查看 nano-cline 实战指南</a>
+          </div>
+        </div>
+        <div class="course-stamp">
+          <div class="stamp-ring">01-D <small>CLINE MULTI-SURFACE</small></div>
+          <div class="stamp-copy">Dual-Model Plan/Act.<br>Linter Closed-Loop.<br>Shadow Git Undo.<span>— cline/cline</span></div>
+          <div class="wb-progress-wrap" data-track-progress="cline">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="course-disclaimer">本子课程基于上游仓库 <a href="https://github.com/cline/cline" target="_blank" rel="noreferrer">cline/cline</a>（Apache-2.0 License）公开架构与源码剖析整理，并融合 <a href="https://github.com/shareAI-lab/learn-claude-code" target="_blank" rel="noreferrer">learn-claude-code</a> 渐进式洋葱模型构建本机零依赖可验证实验。</div>
+    </section>
+
+    <section id="architecture" class="section course-map">
+      <div class="section-head">
+        <div><div class="kicker">SYSTEM ANATOMY / 源码骨架总图</div><h2>一句话看穿 Cline 的架构取舍</h2></div>
+        <a class="text-link" href="chapters/01-task-controller-loop.html">直接进入 s01 最小循环 →</a>
+      </div>
+      <div class="map-grid">
+        <div class="map-sidebar"><span>SHARED CORE</span><b>@cline/sdk + Controller / Task</b><small>一套内核同时驱动 VS Code、CLI、Tauri 桌面端</small><span>DUAL MODEL</span><b>Heterogeneous Plan / Act</b><small>深推理模型做架构规划 · 高速编码模型落地执行</small><span>SAFETY NET</span><b>Shadow Git Checkpoints</b><small>独立 GIT_DIR 隐藏仓库每步自动快照，一键对比与回滚</small><span>SELF-HEAL</span><b>Linter &amp; Terminal Diagnostics</b><small>每次写盘自动抓取新增编译红线塞回工具结果闭环自愈</small></div>
+        <div class="map-diagram">
+          <div class="map-label">CLINE MULTI-SURFACE SDK &amp; SELF-HEALING STACK</div>
+          <div class="pipeline-visual"><div class="pipe-node">VS Code Extension / apps/cli / Tauri Desktop / SDK Host<small>通过统一 HostBridge 驱动共享 Controller 与独立 Task 实例</small></div><i>↓</i><div class="pipe-node">Plan Mode (Architect Model) ↔ Act Mode (Coder Model)<small>模型可通过专用工具请求切换模式，各自绑定高性价比模型</small></div><i>↓</i><div class="pipe-node">Shadow Git Snapshot BEFORE/AFTER Every Mutating Step<small>不污染项目自身 .git 历史，支持任意步骤一键 Compare &amp; Restore</small></div><i>↓</i><div class="pipe-node pipe-final">Diff Editor Write → IDE Linter Delta → ToolResult Loop<small>毫秒级发现新增语法/类型错误并在下一步当场修好</small></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section"><div class="section-head"><div><div class="kicker">SHARED CORE &amp; IDE ACI / 一核多端与流式 Diff 交互</div><h2>从 VS Code 插件蜕变为 @cline/sdk 多端共享内核</h2></div><span class="section-index">00 — 02</span></div><div class="chapter-list"><a class="chapter" href="chapters/00-multi-surface-core.html"><span class="chapter-no">00</span><div><small>ARCHITECTURE OVERVIEW</small><b>一核多端：从 VS Code 插件到 @cline/sdk、CLI 与 Tauri 桌面架构</b><p>梳理 Cline 仓库的多端分层结构，理解 Controller、Task 与宿主环境适配器（HostBridge）的解耦设计。</p></div><span class="chapter-meta">约 30 分钟 · 源码全景 ↗</span></a><a class="chapter" href="chapters/01-task-controller-loop.html"><span class="chapter-no">01</span><div><small>LAYER S01 · TASK LOOP &amp; ASK/SAY BRIDGE</small><b>s01 · Controller 与 Task 执行状态机：人机协同流式交互内幕</b><p>拆解 Cline Task 类的流式请求循环、ask/say 双向交互协议与分级自动审批矩阵。</p></div><span class="chapter-meta">约 35 分钟 · 含挂起恢复模拟 ↗</span></a><a class="chapter" href="chapters/02-diff-view-and-terminal-watch.html"><span class="chapter-no">02</span><div><small>LAYER S02 · SEARCH/REPLACE DIFF &amp; TERMINAL WATCH</small><b>s02 · 流式 Diff 编辑器与后台终端异步输出监听机制</b><p>解剖 Cline 的 replace_in_file 多块顺序解析算法，以及常驻开发服务器异步日志监控设计。</p></div><span class="chapter-meta">约 35 分钟 · 含多块补丁实验 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">PLAN/ACT, UNDO &amp; SELF-HEAL / 双模型协同、时光机与编译自愈</div><h2>异构双模型切换、Shadow Git 无感快照与 Linter 实时诊断闭环</h2></div><span class="section-index">03 — 05</span></div><div class="chapter-list"><a class="chapter" href="chapters/03-dual-model-plan-act.html"><span class="chapter-no">03</span><div><small>LAYER S03 · DUAL-MODEL PLAN / ACT</small><b>s03 · 异构双模型 Plan / Act 架构：工具驱动切换与推理账单优化</b><p>拆解 Cline 为 Plan 和 Act 分别配置异构模型的工程机制、专用规划响应工具与推理成本最优配比。</p></div><span class="chapter-meta">约 35 分钟 · 含双模型成本模拟器 ↗</span></a><a class="chapter" href="chapters/04-shadow-git-checkpoints.html"><span class="chapter-no">04</span><div><small>LAYER S04 · SHADOW GIT CHECKPOINTS</small><b>s04 · 后悔药是怎么炼成的：Shadow Git 隐藏仓库快照与任意步回滚</b><p>详解 Cline 如何利用 GIT_DIR 与 GIT_WORK_TREE 分离实现零侵入 Shadow Git 快照、大目录保护与多粒度恢复。</p></div><span class="chapter-meta">约 40 分钟 · 含时光机回滚模拟 ↗</span></a><a class="chapter" href="chapters/05-linter-diagnostic-self-heal.html"><span class="chapter-no">05</span><div><small>LAYER S05 · LINTER SELF-HEALING LOOP</small><b>s05 · 写完即验：实时采集 IDE Linter / 编译器报错构建毫秒级自愈环</b><p>解剖 Cline 编辑工具如何精准提取新增语法/类型错误，实现零额外命令往返的当场自愈。</p></div><span class="chapter-meta">约 35 分钟 · 含自愈闭环模拟 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">RULES, SKILLS &amp; CAPSTONE / 渐进式规则技能与全栈复刻</div><h2>.clinerules、按需加载 Skills/MCP 与 nano-cline 从 0 到 1 合体</h2></div><span class="section-index">06 — 07</span></div><div class="chapter-list"><a class="chapter" href="chapters/06-clinerules-skills-mcp.html"><span class="chapter-no">06</span><div><small>LAYER S06 · CLINERULES, SKILLS &amp; MCP</small><b>s06 · .clinerules、按需渐进加载 Skills 与 MCP 生态桥接</b><p>拆解 Cline 的目录级 .clinerules 合并策略、Skills 两阶段按需加载与 MCP 桥接机制。</p></div><span class="chapter-meta">约 35 分钟 · 含渐进披露模拟 ↗</span></a><a class="chapter" href="chapters/07-nano-cline-capstone.html"><span class="chapter-no">07</span><div><small>CAPSTONE &amp; COMPARISON</small><b>从 0 到 1 复刻 nano-cline：六层合体实战与 IDE 范式总结</b><p>跑通 nano-cline 全量自动化测试，横向总结 Pi、OpenCode、Cline 三大 TypeScript 开源 Harness 的核心差异与融合借鉴。</p></div><span class="chapter-meta">约 45 分钟 · 完整复刻实验 ↗</span></a></div></section>
+
+    <section class="course-bottom">
+      <div><div class="kicker">BUILD TO UNDERSTAND</div><h2>光看源码不够，<br><em>亲手点亮 s01→s06 才算真正吃透。</em></h2></div>
+      <div><p>每一章都对应 <code>courses/cline/labs/nano-cline/</code> 中的一层真实增量机制——核心循环始终只有几十行，所有工程复杂度都被正交隔离在外围壳层中。</p><a href="chapters/07-nano-cline-capstone.html">直达第 07 章五脏俱全合体复盘 →</a></div>
+    </section>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> 01-D Cline · IDE 实时自愈与 Checkpoint 回滚</span>
+    <span><a href="../harness/index.html">↖ Agent Harness 大专题</a> · <a href="../../index.html">工作台首页 ↑</a></span>
+  </footer>
+  <script src="../../assets/catalog.js"></script>
+  <script src="../../assets/workbench.js"></script>
+</body>
+</html>

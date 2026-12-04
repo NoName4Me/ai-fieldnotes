@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="剖析 OpenCode 服务端如何用结构化 Part 模型驱动流式执行与多客户端实时同步。">
+  <title>01 · s01 · 服务端 processor.process() 循环与多端 SSE 实时广播 · OpenCode · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/anomalyco/opencode" target="_blank" rel="noreferrer">OpenCode 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← OpenCode · C/S 守护进程与工程化终端 总览</a><div class="nav-group-label">C/S 架构与九级编辑容错</div><a href="00-client-server-architecture.html">00 · C/S 守护进程架构全景</a><a class="selected" href="01-daemon-session-processor.html">01 · s01 · HTTP/SSE 守护循环</a><a href="02-nine-stage-fuzzy-edit.html">02 · s02 · 九级容错 Edit 替换器</a><div class="nav-group-label">会话重连、双模式护栏与缓存隔离</div><a href="03-sqlite-session-attach.html">03 · s03 · SQLite 持久化与 Attach</a><a href="04-plan-build-and-loop-guard.html">04 · s04 · Plan/Build 与防死循环</a><a href="05-layered-prompt-cache.html">05 · s05 · 分层缓存与上下文压缩</a><div class="nav-group-label">子智能体、ACP 协议与全栈复刻</div><a href="06-task-subagent-and-acp.html">06 · s06 · @general 子智能体与 ACP</a><a href="07-nano-opencode-capstone.html">07 · 07 · nano-opencode 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 01 <span>01-C OpenCode · C/S 架构与九级编辑容错 · 约 35 分钟 · 含事件流模拟器</span></div>
+      <h1>s01 · 服务端 processor.process() 循环与多端 SSE 实时广播</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s01 · SERVER LOOP &amp; EVENT BUS</span><span>anomalyco/opencode</span></div>
+        <div class="motto-quote">“Never print directly to stdout from the agent loop — publish structured events to a bus.”</div>
+        <div class="motto-sub">第一层剥洋葱：把最小 Agent 循环放进服务端 <code>SessionProcessor</code>，所有思考增量、工具启停和完成信号一律通过 <code>EventBus</code> 向外广播。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/nano_opencode.py#stage-s01" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_opencode.py 源码 ↗</a></span>
+    <strong>当前点亮：s01 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-current" href="01-daemon-session-processor.html"><small>s01</small><b>s01 · HTTP/SSE 守护循环</b></a><a class="onion-node" href="02-nine-stage-fuzzy-edit.html"><small>s02</small><b>s02 · 九级容错 Edit 替换器</b></a><a class="onion-node" href="03-sqlite-session-attach.html"><small>s03</small><b>s03 · SQLite 持久化与 Attach</b></a><a class="onion-node" href="04-plan-build-and-loop-guard.html"><small>s04</small><b>s04 · Plan/Build 与防死循环</b></a><a class="onion-node" href="05-layered-prompt-cache.html"><small>s05</small><b>s05 · 分层缓存与上下文压缩</b></a><a class="onion-node" href="06-task-subagent-and-acp.html"><small>s06</small><b>s06 · @general 子智能体与 ACP</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>传统脚本把终端打印散落在循环各处，一旦要接 Web 界面或后台运行就必须大改。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>建立 <code>EventBus</code> 发布/订阅中心 + 结构化 <code>Message Part</code> 状态跃迁（<code>pending → running → completed</code>）。</p>
+  </div>
+</div>
+
+      
+<p class="lead">在 <a href="https://github.com/anomalyco/opencode" target="_blank" rel="noreferrer">OpenCode</a> 内部，一条助手消息由多个带状态的<strong>结构化分片（Message Parts）</strong>组成，每个工具分片都是独立跃迁的状态机。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：操作系统进程、文件描述符、信号与内核隔离原语</summary>
+  <p>进程派生（fork/exec）、PTY 伪终端、POSIX 文件锁与内核强制访问控制（MAC）决定了智能体工具执行的真实物理边界。</p>
+  <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取：02 · 系统软件与分布式基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/nano_opencode.py#stage-s01">在站内源码阅读器打开 <code>nano_opencode.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 消息分片状态机（<code>ToolPart</code> 从 <code>pending</code> 到 <code>completed</code>）</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>MESSAGE PART LIFECYCLE OVER SSE</span><span>每个工具调用都是可观测状态机</span></div>
+  <div class="pipeline">
+    <div><b><code>step-start</code></b><small>开启新一轮模型推理快照</small></div>
+    <i>→</i>
+    <div><b><code>text-delta</code></b><small>流式追加解释说明</small></div>
+    <i>→</i>
+    <div><b><code>tool: pending → running</code></b><small>解析出工具参数并启动执行</small></div>
+    <i>→</i>
+    <div class="pipeline-final"><b><code>tool: completed | error</code></b><small>回填输出与耗时，发射 <code>step-finish</code></small></div>
+  </div>
+</div>
+
+<h2>2. 对应 <code>nano-opencode</code> (s01) 事件总线与守护处理器</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/opencode/labs/nano-opencode/nano_opencode.py · Stage s01 EventBus 与 DaemonProcessor</span><button type="button" data-copy>复制</button></div>
+  <pre><code>class EventBus:
+    def __init__(self):
+        self.subscribers = []
+
+    def subscribe(self, callback):
+        self.subscribers.append(callback)
+
+    def publish(self, event_type: str, payload: dict):
+        evt = {"type": event_type, "payload": payload}
+        for sub in list(self.subscribers):
+            sub(evt)</code></pre>
+</div>
+
+<h2>3. 交互模拟器：双客户端并发订阅同一 SSE 事件流</h2>
+<div class="lab" id="oc-ch01-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · SSE EVENT BUS INSPECTOR</span><b>点击推进一个完整 Step，对比服务端内部状态与多端收到的 SSE 帧</b></div>
+  <div class="step-tabs" id="oc01-tabs">
+    <button type="button" class="step-tab active" data-idx="0">1. POST /session/msg</button>
+    <button type="button" class="step-tab" data-idx="1">2. ToolPart: running</button>
+    <button type="button" class="step-tab" data-idx="2">3. ToolPart: completed</button>
+    <button type="button" class="step-tab" data-idx="3">4. Step Finish &amp; Idle</button>
+  </div>
+  <pre id="oc01-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>EventBus.publish()</code></td><td>全局类型化事件分发，支持任意数量 SSE 客户端同时订阅</td><td>硬编码单客户端回调，打开第二个监控窗口时抢占丢失事件帧</td></tr><tr><td><code>ToolPart.state</code></td><td>显式区分参数流式接收中（pending）、执行中（running）与已结算</td><td>客户端分不清模型是还在生成 JSON 参数还是卡在了外部命令执行</td></tr><tr><td><code>session.busy / session.idle</code></td><td>明确广播会话忙闲锁状态，防止并发撞车提交</td><td>用户在上一轮工具未结算时连敲回车导致历史消息交错错乱</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：只广播纯文本字符流而不广播结构化工具状态跃迁</b>
+  <p>如果服务端只往外推拼接好的 Markdown 字符串，Web 端和 IDE 插件就不得不写脆弱的正则表达式去反猜“现在是不是开始调工具了”，稍微换个输出格式界面就会渲染崩坏。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/nano_opencode.py#stage-s01">站内高亮阅读 <code>courses/opencode/labs/nano-opencode/nano_opencode.py</code>（定位至 <code>stage-s01</code>）</a>，或在终端执行 <code>python3 courses/opencode/labs/nano-opencode/nano_opencode.py --stage s01</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么要把单条 Assistant 消息拆成独立的 <code>TextPart</code>、<code>ToolPart</code> 分别广播更新？</p><details><summary>展开参考答案</summary><p>工具执行可能持续数秒至数十秒。按 Part 粒度实时广播状态跃迁，客户端才能立刻渲染“正在执行哪条查询、哪一步挂起等待审批”，并支持针对单个工具精准取消。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="00-client-server-architecture.html">← 00 · C/S 守护进程架构全景</a><a class="next" href="02-nine-stage-fuzzy-edit.html">下一章：02 · s02 · 九级容错 Edit 替换器 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const frames = [
+    `[HTTP Client -> Server] POST /session/ses_01/message {"text": "查找并修复端口硬编码"}
+[SSE Broadcast -> TUI & Web]
+  event: session.status  data: {"sessionID":"ses_01","status":"busy"}`,
+    `[SSE Broadcast -> TUI & Web]
+  event: part.updated    data: {"part":{"type":"tool","id":"call_1","tool":"grep","state":{"status":"running","input":{"pattern":"8080"}}}}`,
+    `[SSE Broadcast -> TUI & Web]
+  event: part.updated    data: {"part":{"type":"tool","id":"call_1","tool":"grep","state":{"status":"completed","output":"src/config.ts:12"}}}`,
+    `[SSE Broadcast -> TUI & Web]
+  event: part.updated    data: {"part":{"type":"step-finish","tokens":{"input":2140,"output":96,"cacheRead":1800}}}
+  event: session.status  data: {"sessionID":"ses_01","status":"idle"}`
+  ];
+  function show(i) {
+    document.querySelectorAll('#oc01-tabs .step-tab').forEach((b, idx) => b.classList.toggle('active', idx === i));
+    document.getElementById('oc01-out').textContent = frames[i];
+  }
+  document.querySelectorAll('#oc01-tabs .step-tab').forEach(b => b.addEventListener('click', () => show(parseInt(b.dataset.idx, 10))));
+  show(0);
+})();
+</script>
+</body>
+</html>

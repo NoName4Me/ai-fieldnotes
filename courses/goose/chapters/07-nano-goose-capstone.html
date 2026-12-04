@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="跑通 nano-goose 全量单元测试，深度对比 Codex CLI 与 Goose 两套 Rust 架构的设计重心差异。">
+  <title>07 · 从 0 到 1 复刻 nano-goose：六层合体实战与嵌入式选型总结 · Goose · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/aaif-goose/goose" target="_blank" rel="noreferrer">Goose 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Goose · oi-kit 状态机与 MCP 原生底座 总览</a><div class="nav-group-label">可嵌入状态机与全 MCP 架构</div><a href="00-aaif-and-oikit-architecture.html">00 · Goose 与 oi-kit 双层全景</a><a href="01-oikit-state-machine.html">01 · s01 · oi-kit 可组合状态机</a><a href="02-mcp-native-tool-router.html">02 · s02 · 原生 MCP 扩展工具网格</a><div class="nav-group-label">外部化持久、可挂起审批与压缩</div><a href="03-host-supplied-storage.html">03 · s03 · 存储控制反转（BYO Storage）</a><a href="04-composable-approval-ops.html">04 · s04 · 可挂起 Approval 权限算子</a><a href="05-watermark-compaction.html">05 · s05 · 水位线上下文压缩算子</a><div class="nav-group-label">声明式配方包与全栈复刻</div><a href="06-declarative-recipes-and-acp.html">06 · s06 · 参数化 Recipes 与 ACP</a><a class="selected" href="07-nano-goose-capstone.html">07 · 07 · nano-goose 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 07 <span>01-F Goose · 声明式配方包与全栈复刻 · 约 45 分钟 · 完整复刻实验</span></div>
+      <h1>从 0 到 1 复刻 nano-goose：六层合体实战与嵌入式选型总结</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>CAPSTONE · NANO-GOOSE (S01 → S06 INTEGRATED)</span><span>aaif-goose/goose</span></div>
+        <div class="motto-quote">“Composable operations in, portable workflows out.”</div>
+        <div class="motto-sub">将显式步进状态机、MCP 命名空间路由、宿主外部化存储、分级挂起审批、工具对对齐压缩与参数化 <code>Recipes</code> 组装成完整的 <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/README.md"><code>nano-goose</code></a>。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-top" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_goose.py 源码 ↗</a></span>
+    <strong>s01 → s06 全层已点亮合体</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-oikit-state-machine.html"><small>s01</small><b>s01 · oi-kit 可组合状态机</b></a><a class="onion-node is-past" href="02-mcp-native-tool-router.html"><small>s02</small><b>s02 · 原生 MCP 扩展工具网格</b></a><a class="onion-node is-past" href="03-host-supplied-storage.html"><small>s03</small><b>s03 · 存储控制反转（BYO Storage）</b></a><a class="onion-node is-past" href="04-composable-approval-ops.html"><small>s04</small><b>s04 · 可挂起 Approval 权限算子</b></a><a class="onion-node is-past" href="05-watermark-compaction.html"><small>s05</small><b>s05 · 水位线上下文压缩算子</b></a><a class="onion-node is-past" href="06-declarative-recipes-and-acp.html"><small>s06</small><b>s06 · 参数化 Recipes 与 ACP</b></a>
+  </div>
+</div>
+
+      
+      
+<p class="lead">同样采用 Rust 打造核心，<a href="https://github.com/openai/codex" target="_blank" rel="noreferrer">Codex CLI</a> 与 <a href="https://github.com/aaif-goose/goose" target="_blank" rel="noreferrer">Goose</a> 却代表了两个截然不同又极具启发性的架构极点：前者深耕<strong>操作系统内核级本地编码沙箱</strong>，后者深耕<strong>可嵌入任意宿主的纯状态机与全 MCP 工作流生态</strong>。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：追加写日志（Append-Only Log）、WAL 事务与状态投影</summary>
+  <p>无论是单文件 JSONL DAG 还是 SQLite WAL，核心思想都是用不可变顺序追加写换取崩溃原子性，再按需向上层投影只读视图。</p>
+  <a href="../../../foundations/data-and-retrieval.html" target="_blank" rel="noreferrer">向下钻取：05 · 数据存储与检索基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-top">在站内源码阅读器打开 <code>nano_goose.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 本地运行 <code>nano-goose</code> 单元测试与跨实例恢复演示</h2>
+<div class="code-card">
+  <div class="code-head"><span>终端运行命令（零外部依赖 · Python 3 标准库）</span><button type="button" data-copy>复制</button></div>
+  <pre><code>python3 -m unittest discover -s courses/goose/labs/nano-goose -v
+python3 courses/goose/labs/nano-goose/nano_goose.py</code></pre>
+</div>
+
+<h2>2. 两大 Rust 开源 Harness 正面对比：Codex CLI vs Goose</h2>
+<table class="data-table">
+  <thead><tr><th>架构维度</th><th>01-E · Codex CLI (<code>openai/codex</code>)</th><th>01-F · Goose (<code>aaif-goose/goose</code>)</th></tr></thead>
+  <tbody>
+    <tr><td><strong>核心抽象形态</strong></td><td>SQ/EQ 异步 Actor + 内核沙箱执行器（<code>codex-core</code>）</td><td>可步进、宿主供存储的可嵌入状态机（<code>oi-kit</code>）</td></tr>
+    <tr><td><strong>扩展协议哲学</strong></td><td>精细优化的核心内建工具（<code>apply_patch</code>/PTY）+ 外部 MCP 补充</td><td><strong>万物皆 MCP</strong>（连内建能力都走统一 MCP 扩展路由，70+ 集成）</td></tr>
+    <tr><td><strong>工作流复用单元</strong></td><td><code>AGENTS.md</code> + Skills + <code>codex exec --output-schema</code></td><td>声明式可传参 <strong><code>Recipes</code></strong> + 自定义预打包企业发行版</td></tr>
+    <tr><td><strong>跨平台嵌入广度</strong></td><td>macOS / Linux / Windows 本地客户端与 <code>app-server</code></td><td>Native、Cloud Server、<strong>WebAssembly</strong> 及 Python/Kotlin 跨语言绑定</td></tr>
+  </tbody>
+</table>
+
+<h2>3. 交互诊断：检验你对嵌入式状态机三大不变量的掌握</h2>
+<div class="lab" id="gs-ch07-lab">
+  <div class="lab-head"><span>CAPSTONE INVARIANT CHECKER</span><b>选择嵌入式 Agent 上线前最容易踩中的架构坑点</b></div>
+  <div class="lab-grid-inputs">
+    <label>检查项
+      <select id="gs07-chk">
+        <option value="i1">不变量 1：挂载多个 MCP Server 时的工具命名冲突</option>
+        <option value="i2">不变量 2：在等待外部 Webhook 审批期间实例重启</option>
+        <option value="i3">不变量 3：长对话触发自动压缩时的切分点选择</option>
+      </select>
+    </label>
+  </div>
+  <pre id="gs07-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>NANO-GOOSE S01→S06 EMBEDDABLE ENGINE SUMMARY</span><span>步进让权状态机 · 万物皆 MCP 路由 · 配方化工作流交付</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Engine &amp; Mesh (s01–s02)</strong><span>可挂起 <code>OiKitEngine.step()</code> + 双下划线防冲突 <code>McpMeshRouter</code></span></div><div class="arch-box"><strong>IoC &amp; Safety (s03–s05)</strong><span>宿主外部化存储跨实例续跑 + Smart 分级审批 + 防孤儿工具对压缩</span></div><div class="arch-box"><strong>Workflow Packaging (s06)</strong><span>启动前 Fail-Fast 依赖与参数双预检的声明式 <code>Recipes</code></span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>nano_goose.py</code> (s01–s04)</td><td><code>OiKitEngine</code> + <code>InMemoryHostStorage</code> + <code>evaluate_permission</code></td><td>验证只读工具自动过、写工具挂起落库，并换用全新引擎实例无缝恢复完结</td></tr><tr><td><code>nano_goose.py</code> (s02, s05)</td><td><code>McpMeshRouter</code> + <code>compact_pair_safe</code></td><td>验证多扩展同名 <code>search</code> 零冲突路由与并行工具结果切分对齐</td></tr><tr><td><code>nano_goose.py</code> (s06)</td><td><code>instantiate_recipe</code></td><td>验证缺失 MCP 扩展或漏传必填参数时的零 Token 秒级拦截</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 架构师复盘：什么时候你最该借鉴 Goose 而不是纯终端 CLI？</b>
+  <p>只要你的目标不是再造一个纯命令行玩具，而是要把智能体能力嵌入现有的企业 Web 平台、桌面客户端、跨部门审批流或标准化运维 SOP 中心，Goose 的“控制反转状态机 + 全 MCP + Recipes”就是最契合的架构蓝图。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py#stage-top">站内高亮阅读 <code>courses/goose/labs/nano-goose/nano_goose.py</code>（定位至 <code>stage-top</code>）</a>，或在终端执行 <code>python3 courses/goose/labs/nano-goose/nano_goose.py --stage all</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>毕业思考题：如果你要把智能体能力嵌入公司现有的 SaaS Web 产品后端（使用 PostgreSQL + 多实例负载均衡 + 飞书审批卡片），为什么 <code>oi-kit</code> 的架构模型比传统 CLI 最容易落地？</p><details><summary>展开参考答案</summary><p>因为它原生不持有进程内死循环和本地文件锁：收到用户请求推进到审批点后将状态存入 PostgreSQL 即刻释放工作线程；等飞书审批 Webhook 回调打到任意后端实例时，反序列化快照即可无缝继续下一步。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="06-declarative-recipes-and-acp.html">← 06 · s06 · 参数化 Recipes 与 ACP</a><a class="next" href="../../harness/index.html">返回 Agent Harness 大专题总览 ↑</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const m = {
+    i1: `解法（s02）：强制统一编排为 "{server_name}__{tool_name}" 双下划线命名空间，杜绝同名工具静默覆盖。`,
+    i2: `解法（s01 + s03）：在 pending_approval 阶段将完整状态快照交由宿主持久化，重启后零上下文丢失恢复步进。`,
+    i3: `解法（s05）：切分游标遇到 role="tool" 时自动向前吸附至对应的 assistant(tool_calls)，严防 400 孤儿工具结果报错。`
+  };
+  const sel = document.getElementById('gs07-chk');
+  const out = document.getElementById('gs07-out');
+  sel.addEventListener('change', () => { out.textContent = m[sel.value]; });
+  out.textContent = m.i1;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="深入剖析 OpenCode 的 TaskTool (@general 子会话噪音隔离) 与 src/acp/ 编辑器互通标准协议。">
+  <title>06 · s06 · @general 子任务隔离与 opencode acp JSON-RPC 外部控制协议 · OpenCode · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/anomalyco/opencode" target="_blank" rel="noreferrer">OpenCode 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← OpenCode · C/S 守护进程与工程化终端 总览</a><div class="nav-group-label">C/S 架构与九级编辑容错</div><a href="00-client-server-architecture.html">00 · C/S 守护进程架构全景</a><a href="01-daemon-session-processor.html">01 · s01 · HTTP/SSE 守护循环</a><a href="02-nine-stage-fuzzy-edit.html">02 · s02 · 九级容错 Edit 替换器</a><div class="nav-group-label">会话重连、双模式护栏与缓存隔离</div><a href="03-sqlite-session-attach.html">03 · s03 · SQLite 持久化与 Attach</a><a href="04-plan-build-and-loop-guard.html">04 · s04 · Plan/Build 与防死循环</a><a href="05-layered-prompt-cache.html">05 · s05 · 分层缓存与上下文压缩</a><div class="nav-group-label">子智能体、ACP 协议与全栈复刻</div><a class="selected" href="06-task-subagent-and-acp.html">06 · s06 · @general 子智能体与 ACP</a><a href="07-nano-opencode-capstone.html">07 · 07 · nano-opencode 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 06 <span>01-C OpenCode · 子智能体、ACP 协议与全栈复刻 · 约 40 分钟 · 含 ACP 报文模拟</span></div>
+      <h1>s06 · @general 子任务隔离与 opencode acp JSON-RPC 外部控制协议</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s06 · SUBAGENT TASK &amp; ACP</span><span>anomalyco/opencode</span></div>
+        <div class="motto-quote">“Spawn child sessions for noisy reconnaissance; speak standard JSON-RPC to every editor.”</div>
+        <div class="motto-sub">第六层剥洋葱：对内用 <code>TaskTool</code> 派生隔离的 <code>@general</code> 子会话吸收搜索噪音，对外通过 <code>opencode acp</code> 接入任意支持 ACP 的现代编辑器。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/nano_opencode.py#stage-s06" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_opencode.py 源码 ↗</a></span>
+    <strong>当前点亮：s06 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-daemon-session-processor.html"><small>s01</small><b>s01 · HTTP/SSE 守护循环</b></a><a class="onion-node is-past" href="02-nine-stage-fuzzy-edit.html"><small>s02</small><b>s02 · 九级容错 Edit 替换器</b></a><a class="onion-node is-past" href="03-sqlite-session-attach.html"><small>s03</small><b>s03 · SQLite 持久化与 Attach</b></a><a class="onion-node is-past" href="04-plan-build-and-loop-guard.html"><small>s04</small><b>s04 · Plan/Build 与防死循环</b></a><a class="onion-node is-past" href="05-layered-prompt-cache.html"><small>s05</small><b>s05 · 分层缓存与上下文压缩</b></a><a class="onion-node is-current" href="06-task-subagent-and-acp.html"><small>s06</small><b>s06 · @general 子智能体与 ACP</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>主会话亲自翻找几十个文件会把大量无关源码永久留在上下文里；外部 IDE 接入缺乏统一标准。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>新增关联在 SQLite 父子表上的 <code>task</code> 子智能体派发器（禁用无限递归），以及 JSON-RPC 2.0 <code>acp</code> 协议处理器。</p>
+  </div>
+</div>
+
+      
+<p class="lead">正如 LSP 统一了语法服务，<strong>ACP（Agent Client Protocol，JSON-RPC 2.0 over stdio）</strong> 正在统一智能体与 IDE 的连接标准。<a href="https://github.com/anomalyco/opencode" target="_blank" rel="noreferrer">OpenCode</a> 在 <code>packages/opencode/src/acp/</code> 中提供了完整实现。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：操作系统进程、文件描述符、信号与内核隔离原语</summary>
+  <p>进程派生（fork/exec）、PTY 伪终端、POSIX 文件锁与内核强制访问控制（MAC）决定了智能体工具执行的真实物理边界。</p>
+  <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取：02 · 系统软件与分布式基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/nano_opencode.py#stage-s06">在站内源码阅读器打开 <code>nano_opencode.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. <code>TaskTool</code> 父子会话隔离与防套娃规则</h2>
+<ul>
+  <li><strong>噪音留在子表，结论回传父表</strong>：子会话在内部执行十几次 <code>grep / read</code> 的几万 Token 中间结果只存放在子会话记录中，向父会话只返回一段几百字的核实结论。</li>
+  <li><strong>禁绝递归扇出</strong>：子智能体的工具表移除 <code>task</code> 工具自身，防止多层指数级派生打爆配额。</li>
+</ul>
+
+<h2>2. 对应 <code>nano-opencode</code> (s06) 子任务与 ACP JSON-RPC 路由</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/opencode/labs/nano-opencode/nano_opencode.py · Stage s06 子会话委派与 ACP 协议处理</span><button type="button" data-copy>复制</button></div>
+  <pre><code>def handle_acp_rpc(daemon, raw_json_line: str) -> str:
+    req = json.loads(raw_json_line)
+    method, params, req_id = req["method"], req.get("params", {}), req.get("id")
+    if method == "session/new":
+        sid = daemon.create_session(mode=params.get("mode", "build"))
+        return json.dumps({"jsonrpc": "2.0", "id": req_id, "result": {"sessionId": sid}})
+    if method == "session/prompt":
+        reply = daemon.process_turn(params["sessionId"], params["prompt"])
+        return json.dumps({"jsonrpc": "2.0", "id": req_id, "result": {"stopReason": "end_turn", "reply": reply}})</code></pre>
+</div>
+
+<h2>3. 交互模拟器：观察 ACP JSON-RPC 握手与 <code>@general</code> 子任务分流</h2>
+<div class="lab" id="oc-ch06-lab">
+  <div class="lab-head"><span>INTERACTIVE PROTOCOL INSPECTOR · ACP &amp; SUBAGENT</span><b>查看编辑器通过 JSON-RPC 驱动 OpenCode 并派生隔离子会话的报文流</b></div>
+  <div class="step-tabs" id="oc06-tabs">
+    <button type="button" class="step-tab active" data-step="0">1. ACP session/new</button>
+    <button type="button" class="step-tab" data-step="1">2. 派生 @general 子会话</button>
+    <button type="button" class="step-tab" data-step="2">3. 蒸馏结果回填父会话</button>
+  </div>
+  <pre id="oc06-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>ISOLATED @GENERAL TASK &amp; ACP JSON-RPC BRIDGE</span><span>子会话吸收万吨搜索噪音 · 标准 ACP 一次对接全系编辑器</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Parent Coordinator Session</strong><span>主会话仅下达调研目标并接收几百字的最终核实报告</span></div><div class="arch-box"><strong>Child <code>@general</code> Session</strong><span>独立 SQLite 会话空间执行密集 <code>grep/read</code>，禁绝递归套娃</span></div><div class="arch-box"><strong><code>opencode acp</code> Stdio Server</strong><span>通过 JSON-RPC 2.0 标准方法对接 Zed / Neovim / JetBrains</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>src/tool/task.ts</code></td><td>创建带 <code>parent_id</code> 的隔离子会话，并剥离嵌套 <code>task</code> 工具</td><td>允许子智能体继续无限生孙智能体，触发并发请求风暴</td></tr><tr><td><code>src/acp/</code> (<code>session/new</code>, <code>session/prompt</code>)</td><td>遵循跨编辑器通用 Agent Client Protocol 标准报文规范</td><td>每支持一款新 IDE 都要单独维护一套私有 WebSocket 插件协议</td></tr><tr><td>子会话只读默认收敛</td><td>调研类子任务默认运行在受限权限集下，防止后台暗中乱改文件</td><td>多个并行子智能体同时修改同一个公共头文件引发写冲突</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：给子智能体传入完整父会话的全部历史上下文</b>
+  <p>派子智能体出去是为了“轻装上阵做专项深挖”。如果把父会话已经积累的 80k Token 历史全复制给子智能体，不仅首步成本翻倍，还会把父会话的无关噪音传染给子任务；应当只传自包含的明确子任务简报。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/opencode/labs/nano-opencode/nano_opencode.py#stage-s06">站内高亮阅读 <code>courses/opencode/labs/nano-opencode/nano_opencode.py</code>（定位至 <code>stage-s06</code>）</a>，或在终端执行 <code>python3 courses/opencode/labs/nano-opencode/nano_opencode.py --stage s06</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么给子智能体默认禁用嵌套 <code>task</code> 工具是生产级系统的铁律？</p><details><summary>展开参考答案</summary><p>防止树状递归扇出（1→4→16→64 并发请求）瞬间打爆模型网关速率限制并造成失控成本。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="05-layered-prompt-cache.html">← 05 · s05 · 分层缓存与上下文压缩</a><a class="next" href="07-nano-opencode-capstone.html">下一章：07 · 07 · nano-opencode 合体复盘 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const logs = [
+    `[Editor -> opencode acp] {"jsonrpc":"2.0","id":1,"method":"session/new","params":{"mode":"build"}}
+[opencode acp -> Editor] {"jsonrpc":"2.0","id":1,"result":{"sessionId":"ses_main_01"}}`,
+    `[Server 内部派发 TaskTool] 创建子会话 ses_sub_02 (parent_id="ses_main_01", 禁用嵌套 task)
+  → 子会话内部消化 28,400 tok 搜索中间输出`,
+    `[TaskTool 回填父会话] 仅返回 180 Token 精炼定位报告 → 父会话上下文保持极度清爽 ✅`
+  ];
+  function pick(i) {
+    document.querySelectorAll('#oc06-tabs .step-tab').forEach((b, idx) => b.classList.toggle('active', idx === i));
+    document.getElementById('oc06-out').textContent = logs[i];
+  }
+  document.querySelectorAll('#oc06-tabs .step-tab').forEach(b => b.addEventListener('click', () => pick(parseInt(b.dataset.step, 10))));
+  pick(0);
+})();
+</script>
+</body>
+</html>

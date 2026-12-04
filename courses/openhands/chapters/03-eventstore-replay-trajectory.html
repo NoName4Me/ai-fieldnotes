@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="解剖 OpenHands EventStore 的目录组织、会话恢复对账，以及如何将线上真实修复记录转化为后训练微调数据集。">
+  <title>03 · s03 · EventStore 审计日志、崩溃恢复与高质量 SFT/RL 轨迹导出 · OpenHands · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/OpenHands/OpenHands" target="_blank" rel="noreferrer">OpenHands 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← OpenHands · 事件流总线与重容器沙箱 总览</a><div class="nav-group-label">架构代际演进与人机/机机界面设计</div><a href="00-v0-eventstream-to-v1-sdk.html">00 · V0 到 V1 SDK 架构演进</a><a href="01-action-observation-loop.html">01 · s01 · Action/Observation 契约</a><a href="02-codeact-and-aci.html">02 · s02 · CodeAct 与 SWE-agent ACI</a><div class="nav-group-label">轨迹回放、重容器沙箱与百步压缩</div><a class="selected" href="03-eventstore-replay-trajectory.html">03 · s03 · EventStore 与训练轨迹导出</a><a href="04-docker-runtime-and-security.html">04 · s04 · 容器远程沙箱与安全分析器</a><a href="05-condenser-pipeline.html">05 · s05 · Condenser 轨迹压缩流水线</a><div class="nav-group-label">专家委派与七大开源流派终极总表</div><a href="06-agent-delegation-and-scale.html">06 · s06 · 专家子智能体委派与集群</a><a href="07-nano-openhands-capstone.html">07 · 07 · 七大流派终极对照与合体</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 03 <span>01-G OpenHands · 轨迹回放、重容器沙箱与百步压缩 · 约 35 分钟 · 含轨迹回放与导出模拟</span></div>
+      <h1>s03 · EventStore 审计日志、崩溃恢复与高质量 SFT/RL 轨迹导出</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s03 · REPLAYABLE TRAJECTORY LEDGER</span><span>OpenHands/OpenHands</span></div>
+        <div class="motto-quote">“Today&#x27;s runtime event log is tomorrow&#x27;s post-training dataset.”</div>
+        <div class="motto-sub">第三层剥洋葱：为什么全世界的开源代码大模型（如 SWE-bench 刷榜模型、DeepSeek / Qwen 后训练团队）都最喜欢用 OpenHands 跑评测和造数据？因为它的 <code>EventStore</code> 天生就是<strong>最标准的强化学习轨迹（Trajectory）生成器</strong>！</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-s03" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_openhands.py 源码 ↗</a></span>
+    <strong>当前点亮：s03 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-action-observation-loop.html"><small>s01</small><b>s01 · Action/Observation 契约</b></a><a class="onion-node is-past" href="02-codeact-and-aci.html"><small>s02</small><b>s02 · CodeAct 与 SWE-agent ACI</b></a><a class="onion-node is-current" href="03-eventstore-replay-trajectory.html"><small>s03</small><b>s03 · EventStore 与训练轨迹导出</b></a><a class="onion-node" href="04-docker-runtime-and-security.html"><small>s04</small><b>s04 · 容器远程沙箱与安全分析器</b></a><a class="onion-node" href="05-condenser-pipeline.html"><small>s05</small><b>s05 · Condenser 轨迹压缩流水线</b></a><a class="onion-node" href="06-agent-delegation-and-scale.html"><small>s06</small><b>s06 · 专家子智能体委派与集群</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>只存最终聊天文本，丢失了中间每一步工具退出码、耗时、Token 明细和沙箱环境元数据，既没法精准回放排障，也没法拿来微调自家模型。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>实现严格按单调 ID 落盘的 <code>EventStore</code>，支持崩溃断点续跑与一键导出标准 SFT / RL（成功 vs 失败过滤）训练轨迹。</p>
+  </div>
+</div>
+
+      
+<p class="lead">这正是连接“<strong>智能体运行时工程（Harness）</strong>”与“<strong>大模型后训练（SFT / GRPO）</strong>”的桥梁：当你的 Harness 把每一次 <code>(System, History, Action, Observation, FinalTestPass)</code> 干净地记录在 <code>EventStore</code> 中，每一次成功的线上任务都在为团队积累高价值的飞轮数据。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：追加写日志（Append-Only Log）、WAL 事务与状态投影</summary>
+  <p>无论是单文件 JSONL DAG 还是 SQLite WAL，核心思想都是用不可变顺序追加写换取崩溃原子性，再按需向上层投影只读视图。</p>
+  <a href="../../../foundations/data-and-retrieval.html" target="_blank" rel="noreferrer">向下钻取：05 · 数据存储与检索基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-s03">在站内源码阅读器打开 <code>nano_openhands.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 对应 <code>nano-openhands</code> (s03) EventStore 落盘恢复与 RL 轨迹导出器</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/openhands/labs/nano-openhands/nano_openhands.py · Stage s03 EventStore 与训练样本导出</span><button type="button" data-copy>复制</button></div>
+  <pre><code>class EventStore:
+    def append(self, record: dict) -> int:
+        seq = len(self.records)
+        entry = {"seq": seq, **record}
+        self.records.append(entry)
+        with self.log_path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        return seq
+
+    def export_sft_trajectory(self, reward: float) -> dict:
+        return {
+            "event_count": len(self.records),
+            "reward": reward,
+            "steps": self.records,
+        }</code></pre>
+</div>
+
+<h2>2. 交互实验室：查看同一份 EventStore 如何同时服务“故障回放”与“RL 数据筛选”</h2>
+<div class="lab" id="oh-ch03-lab">
+  <div class="lab-head"><span>INTERACTIVE TRAJECTORY INSPECTOR</span><b>切换视角查看 EventStore 的工程运维价值与算法训练价值</b></div>
+  <div class="step-tabs" id="oh03-tabs">
+    <button type="button" class="step-tab active" data-v="ops">视角 A：容器重启后的精确状态重建</button>
+    <button type="button" class="step-tab" data-v="rl">视角 B：导出带测试奖励信号（Reward=1.0）的微调轨迹</button>
+  </div>
+  <pre id="oh03-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>IMMUTABLE EVENTSTORE &amp; RL TRAJECTORY FLYWHEEL</span><span>一份追加式事件账本 · 同时驱动崩溃断点恢复与后训练数据飞轮</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Sequential Event Ledger</strong><span>按单调递增 <code>seq</code> 实时落盘每一步动作、风险评级与环境观测</span></div><div class="arch-box"><strong>Deterministic Crash Replay</strong><span>容器意外重启或迁移时重放已落盘事件序列重建精确状态</span></div><div class="arch-box"><strong>Reward-Labeled Export</strong><span>结合沙箱最终测试集通过率（Reward 0/1）一键导出 SFT/GRPO 训练样本</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>EventStore.append()</code></td><td>先落盘确定性事件序号再通知外部回调，保证审计账本永不丢帧</td><td>只在结束时一次性写文件，跑了 40 步超时崩溃后现场全丢无从排查</td></tr><tr><td><code>export_rl_trajectory()</code></td><td>完整保留中间碰壁与自愈过程并与最终单元测试客观指标绑定</td><td>只有聊天记录没有环境退出码与补丁真相，无法用于强化学习验证奖励（RLVR）</td></tr><tr><td>底层账本与 LLM 视图解耦</td><td><code>EventStore</code> 永远保存 100% 未删减真相，压缩仅作用于内存投影</td><td>为了省窗口直接删改底层历史文件，事后排查线上事故时死无对证</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：把“底层审计日志（EventStore）”和“发给大模型的上下文数组”混用同一个可变列表</b>
+  <p>这两者的生命周期诉求完全相反：审计与微调数据要求“一字不删、忠实记录全部原始输出”；而发给模型的上下文要求“精炼干净、折叠过时大日志”。坚持底层只追加、上层经 Condenser 动态投影，才能两全其美。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py#stage-s03">站内高亮阅读 <code>courses/openhands/labs/nano-openhands/nano_openhands.py</code>（定位至 <code>stage-s03</code>）</a>，或在终端执行 <code>python3 courses/openhands/labs/nano-openhands/nano_openhands.py --stage s03</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：用线上 Agent 的历史轨迹做模型微调（SFT）之前，除了要求最终单元测试通过（<code>Reward == 1.0</code>）外，还必须对轨迹做什么清洗？</p><details><summary>展开参考答案</summary><p>1) <strong>密钥与隐私脱敏</strong>（防止把业务仓库凭证训进模型权重）；2) <strong>剔除高步数无头苍蝇式轨迹</strong>（虽然最终蒙对了但中间有 30 步无效报错循环，直接拿来做 SFT 会教会模型养成啰嗦试错的坏习惯）。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="02-codeact-and-aci.html">← 02 · s02 · CodeAct 与 SWE-agent ACI</a><a class="next" href="04-docker-runtime-and-security.html">下一章：04 · s04 · 容器远程沙箱与安全分析器 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const m = {
+    ops: `[Crash Recovery] 扫描 events/00000.json .. 00014.json → 重建会话消息视图与最新工作目录元数据，从 seq=15 无缝续跑 ✅`,
+    rl: `[Trajectory Export · SWE-bench / GRPO 格式]
+{
+  "instance_id": "issue_402",
+  "reward": 1.0,  // 容器内验证测试集 100% 通过！
+  "turns": 6,
+  "messages": [System, User, Action(aci_view), Obs, Action(aci_edit), Obs(AST_OK), Action(pytest), Obs(exit=0)]
+} → 高信噪比黄金训练样本直接入库 ✅`
+  };
+  document.querySelectorAll('#oh03-tabs .step-tab').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('#oh03-tabs .step-tab').forEach(x => x.classList.toggle('active', x === b));
+      document.getElementById('oh03-out').textContent = m[b.dataset.v];
+    });
+  });
+  document.getElementById('oh03-out').textContent = m.ops;
+})();
+</script>
+</body>
+</html>

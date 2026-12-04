@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="深入拆解 anomalyco/opencode（原 sst/opencode）：涵盖 Bun 本地 HTTP/SSE 守护进程与 TUI/Web/IDE 分离架构、edit.ts 九级容错模糊替换器、SQLite 会话重连、plan/build 动态提醒注入、分层缓存系统提示词与 ACP 协议。">
+  <title>01-C · OpenCode · C/S 守护进程与工程化终端 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../assets/style.css">
+  <link rel="stylesheet" href="course.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../index.html">工作台</a>
+      <a href="../harness/index.html" class="active">Agent Harness</a>
+      <a href="../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/anomalyco/opencode" target="_blank" rel="noreferrer">OpenCode 源码 ↗</a>
+    </nav>
+  </header>
+  <main>
+    <section class="course-hero">
+      <div class="eyebrow"><i></i> COURSE 01-C / AGENT HARNESS SUB-TRACK <span><a href="../harness/index.html" style="color:inherit;text-decoration:underline;">↖ 返回 Agent Harness 七大开源产品总览</a></span></div>
+      <div class="course-hero-grid">
+        <div>
+          <div class="course-label">CLIENT-SERVER TERMINAL HARNESS</div>
+          <h1>OpenCode · C/S 守护进程<br><em>与工程化终端</em>。</h1>
+          <p>作为开源社区超 200k+ Stars 的现象级编程终端（<a href="https://github.com/anomalyco/opencode" target="_blank" rel="noreferrer">anomalyco/opencode</a>，支持 75+ 模型提供商），OpenCode 回答了一个极具工程含金量的问题：<strong>如何把一个终端 CLI 做成永不断线的本地微服务，并用工业级的容错机制把各路开源与商业模型的编辑成功率拉满？</strong></p>
+          <div class="course-facts">
+            <span><b>8</b> 章源码拆解</span>
+            <span><b>s01→s06</b> 剥洋葱递进机制</span>
+            <span><b>nano-opencode</b> 可运行微缩实战</span>
+          </div>
+          <div class="course-hero-actions">
+            <a class="primary" href="chapters/00-client-server-architecture.html">从第 00 章架构全景开始 →</a>
+            <a class="btn-secondary" href="../../reader.html?doc=courses/opencode/labs/nano-opencode/README.md">查看 nano-opencode 实战指南</a>
+          </div>
+        </div>
+        <div class="course-stamp">
+          <div class="stamp-ring">01-C <small>ANOMALY / OPENCODE</small></div>
+          <div class="stamp-copy">Server Inside.<br>9-Stage Edit.<br>Plan Then Build.<span>— anomalyco/opencode</span></div>
+          <div class="wb-progress-wrap" data-track-progress="opencode">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="course-disclaimer">本子课程基于上游仓库 <a href="https://github.com/anomalyco/opencode" target="_blank" rel="noreferrer">anomalyco/opencode</a>（MIT License）公开架构与源码剖析整理，并融合 <a href="https://github.com/shareAI-lab/learn-claude-code" target="_blank" rel="noreferrer">learn-claude-code</a> 渐进式洋葱模型构建本机零依赖可验证实验。</div>
+    </section>
+
+    <section id="architecture" class="section course-map">
+      <div class="section-head">
+        <div><div class="kicker">SYSTEM ANATOMY / 源码骨架总图</div><h2>一句话看穿 OpenCode 的架构取舍</h2></div>
+        <a class="text-link" href="chapters/01-daemon-session-processor.html">直接进入 s01 最小循环 →</a>
+      </div>
+      <div class="map-grid">
+        <div class="map-sidebar"><span>ARCHITECTURE</span><b>HTTP + SSE Daemon Server</b><small>TUI / Web / Desktop / IDE 多端共享同一服务端</small><span>ERGONOMICS</span><b>9-Stage Fallback Replacer</b><small>精确→去行尾空白→缩进归一化→块锚定容错编辑</small><span>GOVERNANCE</span><b>build / plan + Loop Breaker</b><small>insertReminders 动态注入模式约束 + 重复调用熔断</small><span>ECOSYSTEM</span><b>system[0/1] Cache + ACP</b><small>静态前缀缓存隔离、@general 子任务与 JSON-RPC ACP</small></div>
+        <div class="map-diagram">
+          <div class="map-label">OPENCODE CLIENT / SERVER &amp; 9-STAGE EDIT STACK</div>
+          <div class="pipeline-visual"><div class="pipe-node">TUI / opencode attach / opencode web / IDE Clients<small>全部只是轻量 HTTP 请求发送者与 SSE 事件流订阅端</small></div><i>↓</i><div class="pipe-node">Session Processor + build / plan Agent Router<small>packages/opencode/src/agent/agent.ts 动态注入提醒并检测死循环</small></div><i>↓</i><div class="pipe-node">Granular Tools (grep / glob / bash) + 9-Stage edit.ts<small>细粒度拆权 + 九级渐进容错匹配兜底缩进与空白偏差</small></div><i>↓</i><div class="pipe-node pipe-final">SQLite (1 Msg = 1 Row) + Layered Cache llm.ts<small>断网重连零丢失 · system[0] 稳吃 Prefix Cache</small></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section"><div class="section-head"><div><div class="kicker">DAEMON &amp; ERGONOMICS / C/S 架构与九级编辑容错</div><h2>为什么终端壳里藏着一个 HTTP 服务器，以及如何根治模型改不动文件</h2></div><span class="section-index">00 — 02</span></div><div class="chapter-list"><a class="chapter" href="chapters/00-client-server-architecture.html"><span class="chapter-no">00</span><div><small>ARCHITECTURE OVERVIEW</small><b>为什么终端 Agent 需要 C/S 架构：HTTP/SSE 守护进程全景</b><p>拆解 OpenCode 将 TUI 与本地 HTTP/SSE Server 彻底解耦的设计动机、Monorepo 目录布局与 75+ 模型生态。</p></div><span class="chapter-meta">约 30 分钟 · 源码全景 ↗</span></a><a class="chapter" href="chapters/01-daemon-session-processor.html"><span class="chapter-no">01</span><div><small>LAYER S01 · DAEMON LOOP &amp; SSE BUS</small><b>s01 · 服务端 processor.process() 循环与多端 SSE 实时广播</b><p>剖析 OpenCode 服务端如何用结构化 Part 模型驱动流式执行与多客户端实时同步。</p></div><span class="chapter-meta">约 35 分钟 · 含事件流模拟器 ↗</span></a><a class="chapter" href="chapters/02-nine-stage-fuzzy-edit.html"><span class="chapter-no">02</span><div><small>LAYER S02 · 9-STAGE FALLBACK EDIT</small><b>s02 · 拯救手抖模型：edit.ts 九级容错替换链与细粒度工具拆分</b><p>逐级解剖 OpenCode edit.ts 的 9 级回退匹配算法、文件级并发写锁，以及拆分 grep/glob/bash 的权限收益。</p></div><span class="chapter-meta">约 45 分钟 · 含模糊匹配实验 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">STATE, MODES &amp; CACHE / 会话重连、双模式护栏与缓存隔离</div><h2>SQLite 持久化、Plan/Build 提醒注入、防死循环与分层缓存</h2></div><span class="section-index">03 — 05</span></div><div class="chapter-list"><a class="chapter" href="chapters/03-sqlite-session-attach.html"><span class="chapter-no">03</span><div><small>LAYER S03 · SQLITE &amp; SESSION ATTACH</small><b>s03 · SQLite 单消息持久化与 opencode attach 断线无感重连</b><p>拆解 OpenCode 的 SQLite 单消息级事务存储模型，实现跨客户端断线补齐（Catch-up）与多会话管理。</p></div><span class="chapter-meta">约 35 分钟 · 含重连对账模拟 ↗</span></a><a class="chapter" href="chapters/04-plan-build-and-loop-guard.html"><span class="chapter-no">04</span><div><small>LAYER S04 · PLAN/BUILD &amp; LOOP BREAKER</small><b>s04 · plan / build 双模式动态提醒注入与重复调用熔断器</b><p>深入剖析 OpenCode agent.ts 的双内置角色权限矩阵、insertReminders() 模式过渡提示词注入与重复调用暂停机制。</p></div><span class="chapter-meta">约 35 分钟 · 含模式切换模拟 ↗</span></a><a class="chapter" href="chapters/05-layered-prompt-cache.html"><span class="chapter-no">05</span><div><small>LAYER S05 · PROMPT CACHE &amp; COMPACTION</small><b>s05 · system[0] / system[1] 分层缓存隔离与长会话自动压缩</b><p>解剖 OpenCode llm.ts 的双段式 System Prompt 缓存工程与长程工具输出修剪（Pruning）+ 压缩流水线。</p></div><span class="chapter-meta">约 35 分钟 · 含缓存账单测算 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">SUBAGENTS &amp; CAPSTONE / 子智能体、ACP 协议与全栈复刻</div><h2>@general 任务隔离、opencode acp 标准协议与 nano-opencode 实战</h2></div><span class="section-index">06 — 07</span></div><div class="chapter-list"><a class="chapter" href="chapters/06-task-subagent-and-acp.html"><span class="chapter-no">06</span><div><small>LAYER S06 · SUBAGENTS &amp; ACP PROTOCOL</small><b>s06 · @general 子任务隔离与 opencode acp JSON-RPC 外部控制协议</b><p>深入剖析 OpenCode 的 TaskTool (@general 子会话噪音隔离) 与 src/acp/ 编辑器互通标准协议。</p></div><span class="chapter-meta">约 40 分钟 · 含 ACP 报文模拟 ↗</span></a><a class="chapter" href="chapters/07-nano-opencode-capstone.html"><span class="chapter-no">07</span><div><small>CAPSTONE &amp; COMPARISON</small><b>从 0 到 1 复刻 nano-opencode：六层合体实战与架构复盘</b><p>完整走通 nano-opencode 六层可运行代码与测试套件，总结何时选 Pi 的极简微内核、何时选 OpenCode 的工程化守护进程。</p></div><span class="chapter-meta">约 45 分钟 · 完整复刻实验 ↗</span></a></div></section>
+
+    <section class="course-bottom">
+      <div><div class="kicker">BUILD TO UNDERSTAND</div><h2>光看源码不够，<br><em>亲手点亮 s01→s06 才算真正吃透。</em></h2></div>
+      <div><p>每一章都对应 <code>courses/opencode/labs/nano-opencode/</code> 中的一层真实增量机制——核心循环始终只有几十行，所有工程复杂度都被正交隔离在外围壳层中。</p><a href="chapters/07-nano-opencode-capstone.html">直达第 07 章五脏俱全合体复盘 →</a></div>
+    </section>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> 01-C OpenCode · C/S 守护进程与工程化终端</span>
+    <span><a href="../harness/index.html">↖ Agent Harness 大专题</a> · <a href="../../index.html">工作台首页 ↑</a></span>
+  </footer>
+  <script src="../../assets/catalog.js"></script>
+  <script src="../../assets/workbench.js"></script>
+</body>
+</html>

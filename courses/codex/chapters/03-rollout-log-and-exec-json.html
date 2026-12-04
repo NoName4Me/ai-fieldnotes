@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="拆解 Codex 的本地 Rollout JSONL 持久化恢复机制，以及 codex exec --json --output-schema 在自动化流水线中的工程价值。">
+  <title>03 · s03 · Rollout 轨迹日志、codex exec --json CI Schema 与云端交接 · Codex CLI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/openai/codex" target="_blank" rel="noreferrer">Codex CLI 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Codex CLI · Rust 内核与 OS 原生沙箱 总览</a><div class="nav-group-label">多 Crate 内核与补丁人体工学</div><a href="00-rust-workspace-overview.html">00 · Rust 多 Crate 架构全景</a><a href="01-codex-core-state-machine.html">01 · s01 · codex-core 异步状态机</a><a href="02-structured-apply-patch.html">02 · s02 · apply_patch 补丁协议</a><div class="nav-group-label">轨迹、内核沙箱与分级模型</div><a class="selected" href="03-rollout-log-and-exec-json.html">03 · s03 · Rollout 日志与 CI JSON</a><a href="04-os-native-sandbox.html">04 · s04 · Seatbelt/Landlock 原生沙箱</a><a href="05-multi-model-rollout-memory.html">05 · s05 · 多模型记忆提炼与压缩</a><div class="nav-group-label">JSON-RPC 服务化与全栈复刻</div><a href="06-app-server-and-subagents.html">06 · s06 · app-server 与并行子智能体</a><a href="07-nano-codex-capstone.html">07 · 07 · nano-codex 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 03 <span>01-E Codex CLI · 轨迹、内核沙箱与分级模型 · 约 35 分钟 · 含结构化 Schema 校验实验</span></div>
+      <h1>s03 · Rollout 轨迹日志、codex exec --json CI Schema 与云端交接</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s03 · ROLLOUT PERSISTENCE &amp; CI SCHEMA</span><span>openai/codex</span></div>
+        <div class="motto-quote">“Every local session is a resumable rollout; every CI run emits schema-validated JSON.”</div>
+        <div class="motto-sub">第三层剥洋葱：看看 Codex 如何用统一的 <code>RolloutRecorder</code> 支撑 <code>codex resume</code> 跨重启续跑，并用 <code>--output-schema</code> 把智能体变成 CI 流水线里强类型可靠的自动化函数。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py#stage-s03" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_codex.py 源码 ↗</a></span>
+    <strong>当前点亮：s03 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-codex-core-state-machine.html"><small>s01</small><b>s01 · codex-core 异步状态机</b></a><a class="onion-node is-past" href="02-structured-apply-patch.html"><small>s02</small><b>s02 · apply_patch 补丁协议</b></a><a class="onion-node is-current" href="03-rollout-log-and-exec-json.html"><small>s03</small><b>s03 · Rollout 日志与 CI JSON</b></a><a class="onion-node" href="04-os-native-sandbox.html"><small>s04</small><b>s04 · Seatbelt/Landlock 原生沙箱</b></a><a class="onion-node" href="05-multi-model-rollout-memory.html"><small>s05</small><b>s05 · 多模型记忆提炼与压缩</b></a><a class="onion-node" href="06-app-server-and-subagents.html"><small>s06</small><b>s06 · app-server 与并行子智能体</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>Agent 跑在 GitHub Actions 里只能吐出一堆自由发挥的 Markdown，下游流水线脚本根本没法稳定解析“到底发现了几个高危漏洞”。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>新增追加式 <code>Rollout</code> 会话轨迹持久化（支持按 ID 恢复会话）与尾步 JSON Schema 强制结构化输出校验。</p>
+  </div>
+</div>
+
+      
+<p class="lead">当你想把 Coding Agent 接入代码审查 CI 流水线时，最怕它今天返回项目符号列表、明天返回一段散文。<a href="https://github.com/openai/codex" target="_blank" rel="noreferrer">Codex CLI</a> 的无头模式（参见 <a href="https://www.aipotluck.org/product/codex-cli" target="_blank" rel="noreferrer">Codex CLI 功能全景</a>）直接提供了 <code>--json</code> 机器可读事件流与 <code>--output-schema schema.json</code> 强契约约束。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：追加写日志（Append-Only Log）、WAL 事务与状态投影</summary>
+  <p>无论是单文件 JSONL DAG 还是 SQLite WAL，核心思想都是用不可变顺序追加写换取崩溃原子性，再按需向上层投影只读视图。</p>
+  <a href="../../../foundations/data-and-retrieval.html" target="_blank" rel="noreferrer">向下钻取：05 · 数据存储与检索基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py#stage-s03">在站内源码阅读器打开 <code>nano_codex.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 本地交互与无头 CI 的双轨闭环</h2>
+<div class="concept-grid two">
+  <div>
+    <small>INTERACTIVE RESUME · ROLLOUT LOG</small>
+    <b><code>~/.codex/sessions/.../rollout-*.jsonl</code></b>
+    <p>异步将每个 Turn 的用户指令、推理摘要、补丁差异与终端输出持久化到日期分区的 Rollout 文件中，随时通过 <code>codex resume --last</code> 零丢失接续现场，或与云端异步任务双向交接。</p>
+  </div>
+  <div>
+    <small>HEADLESS PIPELINE · OUTPUT SCHEMA</small>
+    <b><code>codex exec --json --output-schema</code></b>
+    <p>中间步骤依然允许模型自由调工具读代码、跑测试；但当模型准备输出最终结论时，解码器/校验器强制其严格符合传入的 JSON Schema（如 <code>{"passed": bool, "findings": [...]}</code>）。</p>
+  </div>
+</div>
+
+<h2>2. 对应 <code>nano-codex</code> (s03) Rollout 轨迹记录与输出 Schema 校验</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/codex/labs/nano-codex/nano_codex.py · Stage s03 Rollout 恢复与结构化契约校验</span><button type="button" data-copy>复制</button></div>
+  <pre><code>def validate_output_schema(payload: dict, required_fields: dict[str, type]) -> tuple[bool, str]:
+    for field, expected_type in required_fields.items():
+        if field not in payload:
+            return False, f"Missing required field: {field}"
+        if not isinstance(payload[field], expected_type):
+            return False, f"Field '{field}' expected {expected_type.__name__}"
+    return True, "ok"</code></pre>
+</div>
+
+<h2>3. 交互模拟器：测试 CI 模式下的事件流与 Schema 门禁</h2>
+<div class="lab" id="cx-ch03-lab">
+  <div class="lab-head"><span>INTERACTIVE CI RUNNER · EXEC --JSON --OUTPUT-SCHEMA</span><b>观察 PR 自动审查流水线如何拿到 100% 可解析的机器结构</b></div>
+  <div class="lab-grid-inputs">
+    <label>选择执行输出模式
+      <select id="cx03-mode">
+        <option value="schema">开启 --json --output-schema pr_review.schema.json</option>
+        <option value="raw">普通自由文本输出（下游 jq 解析脆弱）</option>
+      </select>
+    </label>
+  </div>
+  <pre id="cx03-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>RESUMABLE ROLLOUT LOG &amp; CI OUTPUT SCHEMA</span><span>过程全量可审计回放 · 终点严格 JSON Schema 契约输出</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Append-Only Rollout JSONL</strong><span>按会话实时追加指令、补丁差异与退出码，支撑 <code>resume</code> 续跑</span></div><div class="arch-box"><strong>Machine-Readable <code>--json</code></strong><span>无头模式下逐行输出结构化生命周期事件供流水线实时监控</span></div><div class="arch-box"><strong>Final-Turn Schema Gate</strong><span>探索过程保持工具自由度，收尾输出强制通过 JSON Schema 校验</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>RolloutRecorder</code></td><td>持久化完整执行证据链，支持本地终端与云端异步容器双向接力</td><td>长任务跑了 15 分钟因笔记本没电中断后只能从零重跑</td></tr><tr><td><code>--output-schema</code></td><td>强校验尾步输出字段与类型，不合法则自动打回要求模型修正格式</td><td>CI 自动审查脚本靠正则抠模型自由发挥的 Markdown，偶发格式变化即误报漏报</td></tr><tr><td>过程自由 + 终点强约束分离</td><td>仅在无待执行工具的收敛步施加结构化输出约束</td><td>每一步都强套死板业务 Schema 导致模型无法正常发起多步代码搜索</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：在 CI 自动化任务中只检查进程退出码为 0 就认为审查通过</b>
+  <p>Agent 进程本身成功跑完（<code>exit_code == 0</code>）只代表“审查流程顺利结束了”，至于审查结论到底是“发现 3 个严重漏洞需阻断合并”还是“全绿放行”，必须通过 <code>--output-schema</code> 定义明确的布尔与数组字段交给下游门禁判断！</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py#stage-s03">站内高亮阅读 <code>courses/codex/labs/nano-codex/nano_codex.py</code>（定位至 <code>stage-s03</code>）</a>，或在终端执行 <code>python3 courses/codex/labs/nano-codex/nano_codex.py --stage s03</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：为什么“中间过程允许自由调用工具探索，仅对最终一步强制 JSON Schema 约束”是 CI Agent 的最佳设计模式？</p><details><summary>展开参考答案</summary><p>如果在每一步思考时都死锁狭隘的业务 Schema，模型就失去了调用搜索/测试工具核实真相的自由；而在排空所有工具核查后仅对最终汇总步施加 Schema 约束，兼顾了深层探索能力与下游脚本 100% 确定性消费。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="02-structured-apply-patch.html">← 02 · s02 · apply_patch 补丁协议</a><a class="next" href="04-os-native-sandbox.html">下一章：04 · s04 · Seatbelt/Landlock 原生沙箱 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const sel = document.getElementById('cx03-mode');
+  const out = document.getElementById('cx03-out');
+  const m = {
+    schema: `{"type":"thread.started","thread_id":"thr_91a"}
+{"type":"item.completed","item":{"type":"command_execution","command":"cargo test","exit_code":0}}
+{"type":"turn.completed","structured_output":{"approved":false,"blocking_issues":[{"file":"src/db.rs","line":44,"reason":"Unbounded query"}]}}
+→ 下游 GitHub Action 直接 jq '.structured_output.approved' 精准阻断问题 PR ✅`,
+    raw: `"我觉得这段代码整体不错，不过第 44 行可能有点风险..."
+→ 下游脚本无法可靠判断究竟应该放行还是拦截 PR ⚠️`
+  };
+  sel.addEventListener('change', () => { out.textContent = m[sel.value]; });
+  out.textContent = m.schema;
+})();
+</script>
+</body>
+</html>

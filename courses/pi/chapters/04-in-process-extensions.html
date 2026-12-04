@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="详解 Pi 的 Extension API 生命周期事件，实战编写高危命令拦截护栏（Guard Extension）与输出脱敏插件。">
+  <title>04 · s04 · 进程内 TypeScript 扩展与拦截钩子：不弹窗如何守住边界 · Pi · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/earendil-works/pi" target="_blank" rel="noreferrer">Pi 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Pi · 极简微内核与自扩展 Harness 总览</a><div class="nav-group-label">极简微内核基石</div><a href="00-philosophy-and-monorepo.html">00 · 减法哲学与四包全景</a><a href="01-minimal-core-loop.html">01 · s01 · 最小循环与统一模型流</a><a href="02-four-atomic-tools.html">02 · s02 · 四个原子工具设计</a><div class="nav-group-label">会话树、护栏与压缩</div><a href="03-dag-session-tree.html">03 · s03 · 单向 DAG 会话树</a><a class="selected" href="04-in-process-extensions.html">04 · s04 · 进程内扩展与安全拦截</a><a href="05-transparent-compaction.html">05 · s05 · 透明预算与 Compaction</a><div class="nav-group-label">热重载自进化与全栈合体</div><a href="06-hot-reload-and-rpc.html">06 · s06 · 热重载自修改与 RPC/SDK</a><a href="07-nano-pi-capstone.html">07 · 07 · nano-pi 合体与横向对比</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 04 <span>01-B Pi · 会话树、护栏与压缩 · 约 35 分钟 · 含拦截策略实验</span></div>
+      <h1>s04 · 进程内 TypeScript 扩展与拦截钩子：不弹窗如何守住边界</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s04 · HOOK AROUND THE LOOP</span><span>earendil-works/pi</span></div>
+        <div class="motto-quote">“Hook around the loop, never rewrite the loop — security policies and custom tools are just event subscribers.”</div>
+        <div class="motto-sub">呼应 <a href="https://learn.shareai.run/zh/" target="_blank" rel="noreferrer">learn-claude-code</a> “在循环外围挂钩子而非改写循环”的哲学：看看 Pi 的 Extension API 如何用几十行代码长出确定性的安全护栏。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-s04" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_pi.py 源码 ↗</a></span>
+    <strong>当前点亮：s04 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-minimal-core-loop.html"><small>s01</small><b>s01 · 最小循环与统一模型流</b></a><a class="onion-node is-past" href="02-four-atomic-tools.html"><small>s02</small><b>s02 · 四个原子工具设计</b></a><a class="onion-node is-past" href="03-dag-session-tree.html"><small>s03</small><b>s03 · 单向 DAG 会话树</b></a><a class="onion-node is-current" href="04-in-process-extensions.html"><small>s04</small><b>s04 · 进程内扩展与安全拦截</b></a><a class="onion-node" href="05-transparent-compaction.html"><small>s05</small><b>s05 · 透明预算与 Compaction</b></a><a class="onion-node" href="06-hot-reload-and-rpc.html"><small>s06</small><b>s06 · 热重载自修改与 RPC/SDK</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>s03 可以自由执行命令，但缺乏针对高危 Git 操作或敏感凭证输出的确定性拦截点。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>新增可组合的 <code>ExtensionHost</code> 生命周期总线（<code>before_tool / after_tool / register_tool</code>），在不改动主循环的前提下挂载安全策略。</p>
+  </div>
+</div>
+
+      
+<p class="lead"><a href="https://github.com/earendil-works/pi" target="_blank" rel="noreferrer">Pi</a> 不替所有用户硬编码死板的弹窗策略，而是把工具执行前后的每一次脉搏都暴露给进程内 Extension（参见社区实践 <a href="https://github.com/baryonlabs/pi-agent-harness" target="_blank" rel="noreferrer">baryonlabs/pi-agent-harness</a> 与 <a href="https://github.com/denniszielke/pi-coding-harness" target="_blank" rel="noreferrer">denniszielke/pi-coding-harness</a>）。</p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：操作系统进程、文件描述符、信号与内核隔离原语</summary>
+  <p>进程派生（fork/exec）、PTY 伪终端、POSIX 文件锁与内核强制访问控制（MAC）决定了智能体工具执行的真实物理边界。</p>
+  <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取：02 · 系统软件与分布式基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-s04">在站内源码阅读器打开 <code>nano_pi.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. Extension API 的四大挂载切面</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>IN-PROCESS EXTENSION INTERCEPTION PIPELINE</span><span>洋葱圈拦截：核心循环零侵入</span></div>
+  <div class="arch-grid four">
+    <div class="arch-box"><strong>1. <code>tool_call</code> 前置拦截</strong><span>检查工具名与参数；返回阻断原因即可跳过执行并把规则说明回传给模型自省重试。</span></div>
+    <div class="arch-box"><strong>2. <code>tool_result</code> 后置清洗</strong><span>在工具输出进入会话树之前自动脱敏凭证字样，或附加当前仓库健康度摘要。</span></div>
+    <div class="arch-box"><strong>3. <code>context</code> 请求前裁剪</strong><span>在发往 <code>pi-ai</code> 前最后一跳按需注入规范或过滤过期大输出。</span></div>
+    <div class="arch-box"><strong>4. <code>registerTool / Command</code></strong><span>按需注册领域专用工具与自定义斜杠命令。</span></div>
+  </div>
+</div>
+
+<h2>2. 对应 <code>nano-pi</code> (s04) 零侵入 Guard 扩展实现</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/pi/labs/nano-pi/nano_pi.py · Stage s04 生命周期拦截总线与安全护栏插件</span><button type="button" data-copy>复制</button></div>
+  <pre><code>class ExtensionHost:
+    def __init__(self):
+        self.before_tool_hooks = []
+        self.after_tool_hooks = []
+
+    def run_before_tool(self, name: str, args: dict) -> str | None:
+        for hook in self.before_tool_hooks:
+            blocked_reason = hook(name, args)
+            if blocked_reason:
+                return blocked_reason
+        return None
+
+def repo_guard_extension(ext: ExtensionHost):
+    disallowed = ("git push --force", "git reset --hard", "DROP TABLE")
+    def check(name: str, args: dict) -> str | None:
+        if name == "bash":
+            cmd = args.get("command", "")
+            for pat in disallowed:
+                if pat in cmd:
+                    return f"PolicyBlocked: '{pat}' is disallowed. Use a safe branch workflow."
+        return None
+    ext.before_tool_hooks.append(check)</code></pre>
+</div>
+
+<h2>3. 交互模拟器：组合挂载多个进程内扩展</h2>
+<div class="lab" id="pi-ch04-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · EXTENSION PIPELINE COMPOSER</span><b>勾选启用的扩展插件，测试同一条工具调用经过洋葱圈的变化</b></div>
+  <div class="choice-list">
+    <label><input type="checkbox" id="pi04-guard" checked> 启用 <code>safety-guard.ts</code>（拦截强制推送与硬重置命令）</label>
+    <label><input type="checkbox" id="pi04-redact" checked> 启用 <code>token-redactor.ts</code>（自动脱敏返回结果中的敏感凭证字段）</label>
+  </div>
+  <div class="lab-grid-inputs">
+    <label>模拟模型发起的工具调用
+      <select id="pi04-cmd">
+        <option value="force">bash("git push --force origin main")</option>
+        <option value="env">read("config/sample.ini")（内含测试凭证字段）</option>
+      </select>
+    </label>
+  </div>
+  <pre id="pi04-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>on('tool_call', handler)</code></td><td>返回阻断对象时必须跳过物理执行并包装成合法的错误型 <code>ToolResult</code></td><td>拦截器直接抛未捕获异常打崩主循环，模型连自我修正改用安全命令的机会都没有</td></tr><tr><td><code>on('tool_result', handler)</code></td><td>在结果写入 <code>session.jsonl</code> 之前完成敏感字段脱敏</td><td>只在终端显示层打码，明文密钥依然写进了本地日志并被下一轮发往云端 API</td></tr><tr><td><code>registerTool(spec)</code></td><td>支持动态挂载带 JSON Schema 的项目专属原子工具</td><td>为加一个小工具不得不去 fork 并修改核心包源码</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：拦截高危命令后直接中断会话，而不告诉模型替代路径</b>
+  <p>优秀的 Guard 拦截信息应当包含“为什么被拒 + 允许的安全做法”（例如拦下强制推送主分支时明确提示改推特性分支），这样模型在下一轮就能自动完成合规收敛而无需人工接管。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-s04">站内高亮阅读 <code>courses/pi/labs/nano-pi/nano_pi.py</code>（定位至 <code>stage-s04</code>）</a>，或在终端执行 <code>python3 courses/pi/labs/nano-pi/nano_pi.py --stage s04</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：对比“把安全规则写进 System Prompt”与“用 <code>tool_call</code> 扩展钩子做确定性拦截”，为什么前者不能替代后者？</p><details><summary>展开参考答案</summary><p>System Prompt 属于概率性软约束，遇到长上下文遗忘或外部文档中的间接提示词注入时随时可能失效；而进程内 <code>tool_call</code> 钩子运行在确定性的宿主代码层，模型无法绕过。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="03-dag-session-tree.html">← 03 · s03 · 单向 DAG 会话树</a><a class="next" href="05-transparent-compaction.html">下一章：05 · s05 · 透明预算与 Compaction →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function sim() {
+    const guard = $('pi04-guard').checked;
+    const redact = $('pi04-redact').checked;
+    const cmd = $('pi04-cmd').value;
+    if (cmd === 'force') {
+      $('pi04-out').textContent = guard
+        ? `[1. tool_call 钩子触发] safety-guard.ts 命中禁令 "git push --force"
+[2. 短路跳过真实进程执行] 构造结构化拒绝回传模型：
+    ToolResult(isError=true): "PolicyBlocked: force push to main is disallowed. Create a feature branch."
+[3. 模型自省恢复] 下一轮自动改调 bash("git checkout -b fix/race") ✅`
+        : `[警告 · 未挂载 safety-guard.ts]
+[1. tool_call 无拦截通过] 命令直接送入 Shell 执行 ❌`;
+    } else {
+      $('pi04-out').textContent = redact
+        ? `[1. tool_call 通过] 允许读取工作区内文件 config/sample.ini
+[2. tool_result 后置钩子触发] token-redactor.ts 自动将敏感键值替换为 <REDACTED_CREDENTIAL> ✅`
+        : `[1. tool_call 通过] 未启用后置脱敏扩展，原始配置内容直接进入会话历史 ⚠️`;
+    }
+  }
+  ['pi04-guard', 'pi04-redact', 'pi04-cmd'].forEach(id => $(id).addEventListener('change', sim));
+  sim();
+})();
+</script>
+</body>
+</html>

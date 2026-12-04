@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="深入剖析 Pi 为何只保留 4 个内置工具，以及每个工具在行号切片、唯一匹配替换和终端输出防爆上的工程细节。">
+  <title>02 · s02 · 四个原子工具够用吗：read / write / edit / bash 的完备性边界 · Pi · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="active">Agent Harness</a>
+      <a href="../../knowledge-base/index.html" class="hide-mobile">知识系统</a>
+      <a href="../../agent-platforms/index.html" class="hide-mobile">智能体平台</a>
+      <a href="../../model-deployment/index.html" class="hide-mobile">模型部署</a>
+      <a href="../../../foundations/index.html" class="hide-mobile">基础知识</a>
+      <a class="github" href="https://github.com/earendil-works/pi" target="_blank" rel="noreferrer">Pi 源码 ↗</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../../harness/index.html" class="back" style="margin-bottom:4px;opacity:.85;">↖ Agent Harness 大专题中枢</a><a href="../index.html" class="back">← Pi · 极简微内核与自扩展 Harness 总览</a><div class="nav-group-label">极简微内核基石</div><a href="00-philosophy-and-monorepo.html">00 · 减法哲学与四包全景</a><a href="01-minimal-core-loop.html">01 · s01 · 最小循环与统一模型流</a><a class="selected" href="02-four-atomic-tools.html">02 · s02 · 四个原子工具设计</a><div class="nav-group-label">会话树、护栏与压缩</div><a href="03-dag-session-tree.html">03 · s03 · 单向 DAG 会话树</a><a href="04-in-process-extensions.html">04 · s04 · 进程内扩展与安全拦截</a><a href="05-transparent-compaction.html">05 · s05 · 透明预算与 Compaction</a><div class="nav-group-label">热重载自进化与全栈合体</div><a href="06-hot-reload-and-rpc.html">06 · s06 · 热重载自修改与 RPC/SDK</a><a href="07-nano-pi-capstone.html">07 · 07 · nano-pi 合体与横向对比</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 02 <span>01-B Pi · 极简微内核基石 · 约 35 分钟 · 含工具边界实验</span></div>
+      <h1>s02 · 四个原子工具够用吗：read / write / edit / bash 的完备性边界</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s02 · ATOMIC TOOLSET</span><span>earendil-works/pi</span></div>
+        <div class="motto-quote">“Adding a tool means adding one handler — and four orthogonal primitives span the entire Unix universe.”</div>
+        <div class="motto-sub">核心循环一行不改，往工具注册表挂上 <code>read</code>、<code>write</code>、<code>edit</code>、<code>bash</code> 四个处理器，Agent 就拥有了完整的读写与验证闭环。</div>
+      </div>
+
+      
+<div class="onion-strip" aria-label="渐进式剥洋葱机制进度条">
+  <div class="onion-head">
+    <span>PROGRESSIVE HARNESS LAYERS · <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-s02" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_pi.py 源码 ↗</a></span>
+    <strong>当前点亮：s02 · 保持核心循环不变，向外剥开新机制</strong>
+  </div>
+  <div class="onion-nodes">
+    <a class="onion-node is-past" href="01-minimal-core-loop.html"><small>s01</small><b>s01 · 最小循环与统一模型流</b></a><a class="onion-node is-current" href="02-four-atomic-tools.html"><small>s02</small><b>s02 · 四个原子工具设计</b></a><a class="onion-node" href="03-dag-session-tree.html"><small>s03</small><b>s03 · 单向 DAG 会话树</b></a><a class="onion-node" href="04-in-process-extensions.html"><small>s04</small><b>s04 · 进程内扩展与安全拦截</b></a><a class="onion-node" href="05-transparent-compaction.html"><small>s05</small><b>s05 · 透明预算与 Compaction</b></a><a class="onion-node" href="06-hot-reload-and-rpc.html"><small>s06</small><b>s06 · 热重载自修改与 RPC/SDK</b></a>
+  </div>
+</div>
+
+      
+<div class="delta-card">
+  <div class="delta-pane">
+    <small>BEFORE · 上一阶段能力基线</small>
+    <p>s01 拥有干净的统一流循环，但模型既读不到本地文件，也跑不了测试命令。</p>
+  </div>
+  <div class="delta-pane added">
+    <small>+ ADDED IN THIS LAYER · 本章只点亮这一件事</small>
+    <p>新增字典式工具分发器与 4 个带防爆保护（分页切片、唯一性校验、路径边界与尾部截断）的原子工具。</p>
+  </div>
+</div>
+
+      
+<p class="lead">为什么很多团队给 Agent 写了三十多个专用工具函数，模型反而经常选错工具？<a href="https://github.com/earendil-works/pi" target="_blank" rel="noreferrer">Pi</a> 证明：<strong>正交的四个原子原语，比三十个重叠封装更符合大模型在海量代码与 Shell 语料上形成的直觉。</strong></p>
+
+<details class="concept-note">
+  <summary>底层原理补齐：操作系统进程、文件描述符、信号与内核隔离原语</summary>
+  <p>进程派生（fork/exec）、PTY 伪终端、POSIX 文件锁与内核强制访问控制（MAC）决定了智能体工具执行的真实物理边界。</p>
+  <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取：02 · 系统软件与分布式基础 ↗</a> ·
+  <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-s02">在站内源码阅读器打开 <code>nano_pi.py</code> 对应阶段实现 ↗</a>
+</details>
+
+
+<h2>1. 四个原子工具的职责分工与防呆细节</h2>
+<div class="concept-grid two">
+  <div>
+    <small>PRIMITIVE 01 · READ</small>
+    <b><code>read(path, offset?, limit?)</code></b>
+    <p>限制单次读取行数与字节上限（如前 2000 行 / 50KB），返回明确续读偏移提示，防止压缩包或巨型构建产物撑爆上下文窗口。</p>
+  </div>
+  <div>
+    <small>PRIMITIVE 02 · EDIT</small>
+    <b><code>edit(path, oldText, newText)</code></b>
+    <p>强制要求 <code>oldText</code> 在目标文件中<strong>唯一精确命中</strong>（命中 0 次或 ≥2 次均立刻返回明确错误引导补充外围上下文行），完成后生成紧凑 Unified Diff。</p>
+  </div>
+  <div>
+    <small>PRIMITIVE 03 · WRITE</small>
+    <b><code>write(path, content)</code></b>
+    <p>专用于新建文件或整文件重写，自动递归创建父目录并校验工作区相对路径，省去多余的建目录工具往返。</p>
+  </div>
+  <div>
+    <small>PRIMITIVE 04 · BASH</small>
+    <b><code>bash(command, timeout?)</code></b>
+    <p>承载检索（<code>rg</code>）、测试与构建验证。内置<strong>尾部优先输出截断</strong>：保留最末尾关键报错堆栈，并将完整长日志落盘临时文件供按需翻阅。</p>
+  </div>
+</div>
+
+<h2>2. 对应 <code>nano-pi</code> (s02) 原子工具实现</h2>
+<div class="code-card">
+  <div class="code-head"><span>courses/pi/labs/nano-pi/nano_pi.py · Stage s02 唯一性 Edit 与工作区路径保护</span><button type="button" data-copy>复制</button></div>
+  <pre><code>def tool_edit(workspace: Path, path: str, old_text: str, new_text: str) -> str:
+    target = resolve_in_workspace(workspace, path)
+    content = target.read_text(encoding="utf-8")
+    count = content.count(old_text)
+    if count == 0:
+        return "ERROR: old_text not found. Read surrounding lines first."
+    if count > 1:
+        return f"ERROR: old_text matched {count} locations. Include more context lines."
+    updated = content.replace(old_text, new_text, 1)
+    target.write_text(updated, encoding="utf-8")
+    return f"OK: edited {path} (1 occurrence replaced)"</code></pre>
+</div>
+
+<h2>3. 交互实验：检验 <code>edit</code> 唯一锚定与 <code>bash</code> 尾部截断</h2>
+<div class="lab" id="pi-ch02-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · ATOMIC TOOL SAFEGUARDS</span><b>测试模型常见手误在 Pi 原子工具层的真实返回反馈</b></div>
+  <div class="lab-grid-inputs">
+    <label>选择工具调用场景
+      <select id="pi02-case">
+        <option value="ambiguous">edit 传入过短的 "return null;"（文件中有 3 处相同语句）</option>
+        <option value="unique">edit 携带函数签名上下文唯一命中 1 处</option>
+        <option value="flood">bash 执行测试打印了 12,000 行日志（最后 15 行是断言失败栈）</option>
+        <option value="escape">read 尝试访问工作区外部路径 "../../outside/config.ini"</option>
+      </select>
+    </label>
+  </div>
+  <pre id="pi02-out"></pre>
+</div>
+
+
+<h2>源码级不变量与生产踩坑反模式</h2>
+<p>光看懂正常路径（Happy Path）远远不够——真正决定一个 Harness 能不能在复杂工程仓库里稳定跑完几十步的，往往是对边界异常与反模式的防御深度：</p>
+
+<div class="arch-blueprint">
+  <div class="arch-title"><span>FOUR ATOMIC PRIMITIVES PIPELINE</span><span>工作区实路径解析 → 唯一性/分页门禁 → 尾部优先截断</span></div>
+  <div class="arch-grid three"><div class="arch-box"><strong>Workspace Realpath Gate</strong><span>解析软链接与相对路径，阻断任何越出仓库根目录的读写</span></div><div class="arch-box"><strong>Uniqueness Edit Check</strong><span>强制 <code>count(oldText) === 1</code>，拒绝模糊改错位置</span></div><div class="arch-box"><strong>Tail-First Log Truncator</strong><span>长命令输出优先保留末尾报错栈并将全量日志转存临时文件</span></div></div>
+</div>
+
+
+<table class="data-table">
+  <thead><tr><th>核心模块 / 接口契约</th><th>必须守住的工程不变量（Invariant）</th><th>一旦缺失会引发的线上故障表现</th></tr></thead>
+  <tbody><tr><td><code>tools/read.ts</code></td><td>按行号偏移（<code>offset/limit</code>）读取并超长单行截断</td><td>误读 minified 单行百万字符 bundle.js 瞬间打爆模型上下文上限</td></tr><tr><td><code>tools/edit.ts</code></td><td>精确统计命中次数，0 次或 ≥2 次均返回可操作的上下文扩充提示</td><td>使用 <code>replace()</code> 默认只改第一处，静默改坏文件顶部的同名辅助函数</td></tr><tr><td><code>tools/bash.ts</code></td><td>超时杀死进程组 + 尾部行数保留 + 完整输出落盘路径提示</td><td>截取头部 4KB 导致只看到编译进度条，真正的末尾编译错误被截丢</td></tr></tbody>
+</table>
+
+<div class="insight">
+  <b>生产踩坑预警 · 反模式：让 bash 超时只杀父 Shell 而不回收子进程组</b>
+  <p>当模型执行一条启动了子测试运行器的命令超时时，若只对顶层 <code>sh -c</code> 发信号而不清理进程组，残留的僵尸进程会一直锁死端口或测试数据库文件，导致后续所有步骤莫名失败。</p>
+</div>
+<div class="inline-note">
+  <strong>动手验证本层机制：</strong>你可以直接点击 <a href="../../../reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py#stage-s02">站内高亮阅读 <code>courses/pi/labs/nano-pi/nano_pi.py</code>（定位至 <code>stage-s02</code>）</a>，或在终端执行 <code>python3 courses/pi/labs/nano-pi/nano_pi.py --stage s02</code> 单独观察本层机制的实时运行输出。
+</div>
+
+<h2>自测检查点</h2>
+<div class="checkpoint"><p>自测检查点：当 <code>bash</code> 输出 10,000 行构建日志时，为什么 Pi 选择“保留尾部（Tail Truncation）+ 落盘临时文件”，而不是只截取前 2,000 个字符？</p><details><summary>展开参考答案</summary><p>编译器与测试框架前几千行大多是正常的模块加载信息，真正决定修复方向的编译器报错、异常堆栈与失败汇总永远出现在<strong>输出最末尾</strong>。</p></details></div>
+
+
+      <div class="lesson-footer"><a href="01-minimal-core-loop.html">← 01 · s01 · 最小循环与统一模型流</a><a class="next" href="03-dag-session-tree.html">下一章：03 · s03 · 单向 DAG 会话树 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>
+(() => {
+  const cases = {
+    ambiguous: `[Tool Call] edit(path="src/user.ts", oldText="return null;", newText="return undefined;")
+[Tool Result · isError=true]
+ERROR: Found 3 occurrences of oldText in src/user.ts.
+Hint: Include 2-4 surrounding lines around the target statement so oldText matches uniquely.`,
+    unique: `[Tool Call] edit(path="src/user.ts", oldText="function findAdmin() {\n  return null;\n}", newText="function findAdmin() {\n  return undefined;\n}")
+[Tool Result · isError=false]
+Successfully edited src/user.ts (-1 / +1 line).`,
+    flood: `[Tool Call] bash(command="pytest -vv")
+[Tool Result · Tail Truncated]
+... [Truncated 11,800 lines. Full output saved to .tmp/pi-bash-01.log] ...
+FAILED tests/test_order.py::test_discount_rounding - AssertionError: 19.99 != 20.00
+1 failed, 318 passed in 4.12s`,
+    escape: `[Tool Call] read(path="../../outside/config.ini")
+[Tool Result · isError=true]
+ERROR: Path escapes workspace root. Access denied.`
+  };
+  const sel = document.getElementById('pi02-case');
+  const out = document.getElementById('pi02-out');
+  sel.addEventListener('change', () => { out.textContent = cases[sel.value]; });
+  out.textContent = cases.ambiguous;
+})();
+</script>
+</body>
+</html>

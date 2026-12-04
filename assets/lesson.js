@@ -1,33 +1,39 @@
 // Unified lesson helper across all AI Fieldnotes tracks:
-// 1. One-click clipboard copy for [data-copy] buttons
-// 2. On-demand Highlight.js loading for code blocks
+// 1. One-click clipboard copy for [data-copy] buttons (both explicit target ID and nearest .code-card / .lab <pre>)
+// 2. On-demand Highlight.js loading for code blocks from any directory depth
 (() => {
   if (window.__AI_FIELDNOTES_LESSON_INIT__) return;
   window.__AI_FIELDNOTES_LESSON_INIT__ = true;
 
   const currentScript = document.currentScript || document.querySelector('script[src*="lesson.js"]');
-  let rootPrefix = '../../../';
-  if (currentScript) {
-    const src = currentScript.getAttribute('src') || '';
-    const assetsIdx = src.indexOf('assets/lesson.js');
-    if (assetsIdx >= 0) {
-      rootPrefix = src.slice(0, assetsIdx);
-    } else if (src.startsWith('../lesson.js')) {
-      rootPrefix = '../../../';
-    }
+  let assetsBaseUrl = '../../../assets/';
+  if (currentScript && currentScript.src) {
+    try {
+      const u = new URL(currentScript.src, window.location.href);
+      const idx = u.href.lastIndexOf('/assets/lesson.js');
+      if (idx >= 0) {
+        assetsBaseUrl = u.href.slice(0, idx) + '/assets/';
+      } else {
+        assetsBaseUrl = new URL('../../assets/', u.href).href;
+      }
+    } catch {}
   }
 
   document.querySelectorAll('[data-copy]').forEach(btn => {
     btn.addEventListener('click', async () => {
-      const el = document.getElementById(btn.dataset.copy);
+      const targetId = btn.getAttribute('data-copy');
+      const el = (targetId && document.getElementById(targetId))
+        || btn.closest('.code-card')?.querySelector('pre code, pre')
+        || btn.closest('.lab')?.querySelector('pre');
       if (!el) return;
+      const origLabel = btn.textContent;
       try {
         await navigator.clipboard.writeText(el.innerText);
-        btn.textContent = '已复制';
+        btn.textContent = '已复制 ✓';
       } catch {
         btn.textContent = '复制失败';
       }
-      setTimeout(() => { btn.textContent = '复制'; }, 1500);
+      setTimeout(() => { btn.textContent = origLabel || '复制'; }, 1500);
     });
   });
 
@@ -35,11 +41,11 @@
   if (blocks.length && !window.hljs) {
     const css = document.createElement('link');
     css.rel = 'stylesheet';
-    css.href = `${rootPrefix}assets/vendor/highlight-dark.min.css`;
+    css.href = `${assetsBaseUrl}vendor/highlight-dark.min.css`;
     document.head.appendChild(css);
 
     const script = document.createElement('script');
-    script.src = `${rootPrefix}assets/vendor/highlight.min.js`;
+    script.src = `${assetsBaseUrl}vendor/highlight.min.js`;
     script.onload = () => blocks.forEach(block => window.hljs?.highlightElement(block));
     document.head.appendChild(script);
   } else if (blocks.length && window.hljs) {
