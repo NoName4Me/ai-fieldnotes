@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#f8f7f4">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>15 · 开源产品全景：平台、引擎、框架与数据库</title>
+  <meta name="description" content="“哪个开源知识库最好”不是一个有意义的单选题。不同项目位于不同抽象层：有的交付完整应用，有的提供 RAG 引擎，有的帮助开发者组装流水线，还有的只负责存储与搜索。">
+  <title>15 · 开源产品全景：平台、引擎、框架与数据库</title>
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="stylesheet" href="../course.css">
 <link rel="stylesheet" href="../lesson.css"></head>
 
 <body>
 <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
-<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/harness/index.html">Agent Harness</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
 </header>
 
 <main class="lesson-layout">
@@ -131,6 +132,8 @@
     </div>
   </div>
 </div>
+
+<div class="checkpoint"><p>自测检查点：在评估 RAGFlow、WeKnora、Dify、Onyx 等开源知识系统时，为什么不能只看 Demo 问答效果，而必须核查版面解析引擎与权限（ACL）模型？</p><details><summary>展开参考答案</summary><p>Demo 往往用干净纯文本测试；真实企业文档充满跨页合并表格与扫描 PDF，且一旦上线多部门使用，若底层缺少文档级前置 ACL 过滤，就面临严重越权泄密风险。</p></details></div>
 <div class="lesson-footer"><a href="14-lifecycle.html">← 14 · 数据生命周期</a><a class="next" href="16-weknora.html">下一章：16 · WeKnora 源码 →</a></div>
 </article>
 </main>

@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#f8f7f4">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>02 · 总体架构：数据面、控制面与在线查询面</title>
+  <meta name="description" content="知识库既有离线/异步的数据工程，也有在线的低延迟查询链路。把两条链路和治理控制面分开，是可靠性和可扩展性的基础。">
+  <title>02 · 总体架构：数据面、控制面与在线查询面</title>
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="stylesheet" href="../course.css">
 <link rel="stylesheet" href="../lesson.css"></head>
 
 <body>
 <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
-<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/harness/index.html">Agent Harness</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
 </header>
 
 <main class="lesson-layout">
@@ -123,6 +124,21 @@
 }</code></pre></div>
 
 <h2>5. 架构设计练习</h2>
+
+<h2>交互推演：三面分离故障隔离模拟器</h2>
+<div class="lab" id="kb02-plane-lab">
+  <div class="lab-head"><span>INTERACTIVE LAB · DATA / CONTROL / QUERY PLANE ISOLATION</span><b>模拟某一平面突发过载，验证三面解耦如何保住在线问答可用性</b></div>
+  <div class="lab-grid-inputs">
+    <label>触发突发故障场景
+      <select id="kb02-scn">
+        <option value="ingest">数据面：某部门一次性上传 8,000 份大体积扫描 PDF 触发 OCR 洪峰</option>
+        <option value="acl">控制面：HR 撤销某离职员工的财务目录访问权限</option>
+      </select>
+    </label>
+  </div>
+  <pre id="kb02-out"></pre>
+</div>
+
 <div class="checkpoint">
 <p>某个 100MB PDF 解析需要 3 分钟。用户上传后，是否应该让 HTTP 请求一直等到 embedding 和向量写入结束？</p>
 <details>
@@ -133,5 +149,15 @@
 <div class="lesson-footer"><a href="01-requirements.html">← 01 · 需求建模</a><a class="next" href="03-ingestion.html">下一章：03 · 数据接入 →</a></div>
 </article>
 </main>
-<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body>
+<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+(() => {
+  const m = {
+    ingest: `[三面隔离生效] 异步摄取 Worker 队列自动削峰限流，在线查询面独立部署无资源争抢 → 全公司员工实时问答 P99 延迟保持 < 800ms 零抖动 ✅`,
+    acl: `[控制面秒级同步] 权限策略版本号递增并实时下发查询面 ACL 过滤层 → 该用户下一次检索请求即刻零召回涉密财务文档 ✅`
+  };
+  const sel = document.getElementById('kb02-scn'), out = document.getElementById('kb02-out');
+  if (sel && out) { sel.addEventListener('change', () => out.textContent = m[sel.value]); out.textContent = m.ingest; }
+})();
+</script>
+</body>
 </html>

@@ -5,14 +5,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f8f7f4">
-<title>08 · Runtime Internals</title>
+  <meta name="description" content="这一章不再停留在“模型请求 → 工具调用 → 下一轮”的简化图，而是拆开真实驱动器中的输入领取、步骤准入、请求准备、持久化提交、失败结算与资源所有权。">
+  <title>08 · Runtime Internals</title>
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="stylesheet" href="../course.css">
 <link rel="stylesheet" href="../lesson.css"></head>
 
 <body>
 <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
-<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="active">DSH</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/harness/index.html" class="active">Agent Harness</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav>
 </header>
 
 <main class="lesson-layout">
@@ -142,6 +143,8 @@
 <div class="insight"><b>本章应当能回答的问题</b>
 <p>如果用户在模型请求准备期间取消，哪些消息会进入 Session？如果工具调用执行一半失败，为什么不能简单重试整个模型请求？如果 Agent 被卸载，为什么必须先等待在途工作结束？能解释这三个问题，才算真正理解 Agent Loop。</p></div>
 
+
+<div class="checkpoint"><p>自测检查点：为什么 Agent Loop 必须明确区分“请求准备边界”和“工具提交边界”，绝不能在模型流刚吐出一半时就草率提交不可逆状态？</p><details><summary>展开参考答案</summary><p>流式网络随时可能超时或被用户取消。只有在整轮模型输出闭合校验通过后才推进提交边界，重试时才不会留下半截孤儿 ToolCall 或重复触发同一外部副作用。</p></details></div>
 <div class="lesson-footer"><a href="07-source-lab.html">← 07 · 源码实战</a><a class="next" href="09-tool-registry-loader.html">下一章：09 · Tool Registry 与 Loader →</a></div>
 
 </article>

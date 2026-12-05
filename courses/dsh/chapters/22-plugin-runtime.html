@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#f8f7f4">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>22 · Plugin Runtime：依赖、生命周期与隔离</title>
+  <meta name="description" content="插件系统不只是把功能拆成文件，而是一套依赖解析、作用域、服务注册、生命周期和副作用清理协议。">
+  <title>22 · Plugin Runtime：依赖、生命周期与隔离</title>
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="stylesheet" href="../course.css">
 <link rel="stylesheet" href="../lesson.css"></head>
 
 <body>
 <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
-<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="active">DSH</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/harness/index.html" class="active">Agent Harness</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav>
 </header>
 
 <main class="lesson-layout">
@@ -138,6 +139,8 @@ private async cleanup(installed: InstalledPlugin): Promise&lt;void&gt; {
 <div class="insight"><b>验收</b>
 <p>设计支持依赖等待、初始化失败回滚、精确 disposer、逆序卸载和热更新的最小 Plugin Loader，覆盖循环依赖与卸载时仍有在途请求的情况。</p></div>
 
+
+<div class="checkpoint"><p>自测检查点：在动态热更新一个底层 Service 插件时，为什么必须级联重启依赖它的上游消费插件，而不是只悄悄替换内存里的函数引用？</p><details><summary>展开参考答案</summary><p>上游插件在初始化时可能已经缓存了旧服务的连接句柄、状态订阅或工具 Schema；级联重建依赖子树能确保整个运行时图处于版本一致、无悬挂引用的干净状态。</p></details></div>
 <div class="lesson-footer"><a href="21-model-protocol.html">← 21 · 模型协议与流式响应</a><a class="next" href="../index.html">返回DSH 专题总览 ↑</a></div>
 </article>
 </main>

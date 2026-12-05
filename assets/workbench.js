@@ -181,6 +181,7 @@
 
     // Domain Hub entry
     entries.push({
+      kind: 'harness',
       group: '专题总览',
       no: '01',
       title: 'Agent Harness 工程体系大专题 · 7 门开源子课总览',
@@ -193,6 +194,7 @@
     // Track overview entries
     for (const track of cat.tracks) {
       entries.push({
+        kind: track.domain === 'harness' ? 'harness' : 'chapters',
         group: '专题总览',
         no: track.code,
         title: `${track.title} · ${track.shortTitle}`,
@@ -207,6 +209,7 @@
     for (const track of cat.tracks) {
       for (const item of track.items) {
         entries.push({
+          kind: track.domain === 'harness' ? 'harness' : 'chapters',
           group: track.title,
           no: item.no,
           title: item.title,
@@ -221,8 +224,9 @@
     // Markdown docs via reader.html
     for (const doc of cat.docs || []) {
       entries.push({
+        kind: 'docs',
         group: doc.group,
-        no: 'MD',
+        no: doc.path.endsWith('.py') ? 'PY' : 'MD',
         title: doc.title,
         meta: '站内阅读',
         url: toSiteUrl(`reader.html?doc=${encodeURIComponent(doc.path)}`),
@@ -242,27 +246,57 @@
     cmdDialog.innerHTML = `
       <div class="cmd-header">
         ${SEARCH_SVG}
-        <input class="cmd-input" type="text" placeholder="搜索章节、概念、专题或文档（如 Pi、OpenCode、Seatbelt、KV Cache、WeKnora）…" autocomplete="off" />
+        <input class="cmd-input" type="text" placeholder="搜索章节、概念、专题或实战源码（如 Pi、Seatbelt、9 级容错、KV Cache）…" autocomplete="off" />
         <span class="cmd-esc">ESC</span>
+      </div>
+      <div class="cmd-filters" role="tablist">
+        <button type="button" class="cmd-filter-btn active" data-filter="all">全部</button>
+        <button type="button" class="cmd-filter-btn" data-filter="harness">Agent Harness</button>
+        <button type="button" class="cmd-filter-btn" data-filter="chapters">全部讲义</button>
+        <button type="button" class="cmd-filter-btn" data-filter="docs">文档与源码</button>
       </div>
       <div class="cmd-results" role="listbox"></div>
       <div class="cmd-footer">
-        <span><kbd>↑</kbd> <kbd>↓</kbd> 选择 · <kbd>Enter</kbd> 打开</span>
-        <span>快捷键 <kbd>⌘K</kbd> 或 <kbd>/</kbd></span>
+        <span><kbd>↑</kbd> <kbd>↓</kbd> 选择 · <kbd>Enter</kbd> 打开 · <kbd>[</kbd> <kbd>]</kbd> 翻章 · <kbd>M</kbd> 标记已掌握</span>
+        <span><kbd>⌘K</kbd> / <kbd>/</kbd></span>
       </div>
     `;
     document.body.appendChild(cmdDialog);
 
     const input = cmdDialog.querySelector('.cmd-input');
     const resultsEl = cmdDialog.querySelector('.cmd-results');
+    let activeFilter = 'all';
+
+    cmdDialog.querySelectorAll('.cmd-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.dataset.filter || 'all';
+        cmdDialog.querySelectorAll('.cmd-filter-btn').forEach(b => b.classList.toggle('active', b === btn));
+        render(input.value);
+        input.focus();
+      });
+    });
+
+    function highlightTitle(text, terms) {
+      let safe = escapeHtml(text);
+      for (const t of terms) {
+        if (t.length < 2) continue;
+        const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        safe = safe.replace(new RegExp(`(${esc})`, 'ig'), '<mark class="cmd-mark">$1</mark>');
+      }
+      return safe;
+    }
 
     function render(query) {
-      const corpus = buildSearchCorpus();
+      let corpus = buildSearchCorpus();
+      if (activeFilter === 'harness') corpus = corpus.filter(e => e.kind === 'harness');
+      else if (activeFilter === 'chapters') corpus = corpus.filter(e => e.kind === 'chapters' || e.kind === 'harness');
+      else if (activeFilter === 'docs') corpus = corpus.filter(e => e.kind === 'docs');
+
       const q = (query || '').trim().toLowerCase();
       const terms = q ? q.split(/\s+/) : [];
       const filtered = terms.length
         ? corpus.filter(e => terms.every(t => e.search.includes(t)))
-        : corpus.slice(0, 24);
+        : corpus.slice(0, 28);
 
       cmdFlatItems = filtered;
       cmdActiveIndex = 0;
@@ -283,7 +317,7 @@
           <a class="cmd-item${idx === 0 ? ' active' : ''}" data-idx="${idx}" href="${item.url}">
             <span class="cmd-item-left">
               <span class="cmd-item-no">${escapeHtml(item.no)}</span>
-              <span class="cmd-item-title">${escapeHtml(item.title)}</span>
+              <span class="cmd-item-title">${highlightTitle(item.title, terms)}</span>
             </span>
             <span class="cmd-item-meta">${item.done ? '<span class="cmd-done-dot">✓</span>' : ''}${escapeHtml(item.meta)}</span>
           </a>
@@ -405,12 +439,26 @@
           <span>/</span>
           <span>${escapeHtml(match.item.no)}</span>
         </div>
-        <button type="button" class="master-btn${isDone ? ' is-done' : ''}" id="wb-master-btn">
-          ${CHECK_SVG}<span>${isDone ? '已掌握' : '标记已掌握'}</span>
-        </button>
+        <div class="study-actions">
+          <span class="study-meta-pill" id="wb-read-time"></span>
+          <button type="button" class="focus-btn" id="wb-focus-btn" title="切换专注阅读模式 (快捷键 Z)">专注</button>
+          <button type="button" class="master-btn${isDone ? ' is-done' : ''}" id="wb-master-btn">
+            ${CHECK_SVG}<span>${isDone ? '已掌握' : '标记已掌握'}</span>
+          </button>
+        </div>
       `;
       article.prepend(studyBar);
 
+      const rtEl = studyBar.querySelector('#wb-read-time');
+      if (rtEl) {
+        const plainText = (article.innerText || '').replace(/\s+/g, '');
+        const mins = Math.max(3, Math.round(plainText.length / 420));
+        rtEl.textContent = `约 ${mins} 分钟`;
+      }
+      const focusBtn = studyBar.querySelector('#wb-focus-btn');
+      if (focusBtn) {
+        focusBtn.addEventListener('click', toggleFocusMode);
+      }
       const btn = studyBar.querySelector('#wb-master-btn');
       btn.addEventListener('click', () => {
         const p = loadProgress();
@@ -622,12 +670,217 @@
       .replace(/"/g, '&quot;');
   }
 
+  // === UI/UX POLISH ENHANCEMENTS ===
+  let toastTimer = null;
+  function showToast(msg) {
+    let el = document.getElementById('wb-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'wb-toast';
+      el.className = 'wb-toast';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+    }
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+
+  function wrapResponsiveTables() {
+    document.querySelectorAll('article.lesson table, article.foundation-article table, article.reader-article table').forEach(tbl => {
+      const p = tbl.parentElement;
+      if (p && (p.classList.contains('table-scroll') || p.classList.contains('event-table-wrap'))) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'table-scroll';
+      tbl.parentNode.insertBefore(wrap, tbl);
+      wrap.appendChild(tbl);
+    });
+  }
+
+  function enhanceRangeSliders() {
+    document.querySelectorAll('input[type="range"]').forEach(rng => {
+      const lbl = rng.closest('label');
+      if (!lbl || lbl.querySelector('.range-val')) return;
+      const badge = document.createElement('span');
+      badge.className = 'range-val';
+      const sync = () => {
+        const v = Number(rng.value);
+        badge.textContent = Number.isFinite(v) ? v.toLocaleString('zh-CN') : rng.value;
+      };
+      sync();
+      rng.addEventListener('input', sync);
+      lbl.insertBefore(badge, rng);
+    });
+  }
+
+  function mountBackToTop() {
+    if (document.getElementById('wb-totop')) return;
+    const btn = document.createElement('button');
+    btn.id = 'wb-totop';
+    btn.type = 'button';
+    btn.className = 'wb-totop';
+    btn.setAttribute('aria-label', '回到顶部');
+    btn.title = '回到顶部';
+    btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>';
+    btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    document.body.appendChild(btn);
+    const onScroll = () => btn.classList.toggle('visible', window.scrollY > 420);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  }
+
+  function bindReadingHotkeys() {
+    document.addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
+      if (cmdDialog && cmdDialog.open) return;
+
+      if (e.key === 'm' || e.key === 'M') {
+        const masterBtn = document.getElementById('wb-master-btn');
+        if (masterBtn) {
+          e.preventDefault();
+          masterBtn.click();
+          showToast(masterBtn.classList.contains('is-done') ? '已标记为掌握 ✓' : '已取消掌握标记');
+        }
+      } else if (e.key === '[') {
+        const prev = document.querySelector('.lesson-footer a:first-child, .foundation-next a:first-child');
+        if (prev && prev.href) { e.preventDefault(); window.location.href = prev.href; }
+      } else if (e.key === ']') {
+        const next = document.querySelector('.lesson-footer a.next, .foundation-next a:last-child');
+        if (next && next.href) { e.preventDefault(); window.location.href = next.href; }
+      } else if (e.key === 'z' || e.key === 'Z') {
+        if (document.getElementById('wb-focus-btn')) {
+          e.preventDefault();
+          toggleFocusMode();
+        }
+      }
+    });
+  }
+
+  function ensureFavicon() {
+    if (document.querySelector('link[rel="icon"]')) return;
+    const link = document.createElement('link');
+    link.rel = 'icon';
+    link.type = 'image/svg+xml';
+    link.href = toSiteUrl('assets/favicon.svg');
+    document.head.appendChild(link);
+  }
+
+  function toggleFocusMode() {
+    const isFocus = document.documentElement.getAttribute('data-focus') === 'true';
+    const next = !isFocus;
+    document.documentElement.setAttribute('data-focus', next ? 'true' : 'false');
+    const fb = document.getElementById('wb-focus-btn');
+    if (fb) {
+      fb.classList.toggle('active', next);
+      fb.textContent = next ? '退出专注' : '专注';
+    }
+    showToast(next ? '已进入专注阅读模式（按 Z 退出）' : '已恢复三栏工作台视图');
+  }
+
+  function enhanceHeadingAnchors() {
+    document.querySelectorAll('article.lesson h2, article.foundation-article h2').forEach((h, idx) => {
+      if (h.querySelector('.h2-anchor')) return;
+      if (!h.id) h.id = `sec-${idx + 1}`;
+      const a = document.createElement('a');
+      a.className = 'h2-anchor';
+      a.href = `#${h.id}`;
+      a.textContent = '#';
+      a.title = '复制本节链接';
+      a.setAttribute('aria-label', '复制本节锚点链接');
+      a.addEventListener('click', async (e) => {
+        e.preventDefault();
+        const url = `${window.location.origin}${window.location.pathname}#${h.id}`;
+        try {
+          await navigator.clipboard.writeText(url);
+          showToast('已复制本节锚点链接 ✓');
+        } catch {
+          window.location.hash = h.id;
+        }
+        history.replaceState(null, '', `#${h.id}`);
+      });
+      h.appendChild(a);
+    });
+  }
+
+  function renderGlobalProgressDashboard() {
+    const resumeSlot = document.getElementById('wb-resume-slot');
+    const cat = window.AI_NOTEBOOK_CATALOG;
+    if (!resumeSlot || !cat || document.getElementById('wb-global-bar')) return;
+
+    const prog = loadProgress();
+    const allItems = cat.tracks.flatMap(t => t.items);
+    const total = allItems.length;
+    const doneCount = allItems.filter(i => prog.done[i.path]).length;
+    const pct = total ? Math.round((doneCount / total) * 100) : 0;
+
+    const bar = document.createElement('div');
+    bar.id = 'wb-global-bar';
+    bar.className = 'wb-global-bar';
+    bar.innerHTML = `
+      <div class="wb-global-top">
+        <span>全站学习总进度：<strong>${doneCount} / ${total}</strong> 篇（${pct}%）</span>
+        <div class="wb-global-actions">
+          <button type="button" class="wb-mini-btn" id="wb-export-prog">导出进度</button>
+          <button type="button" class="wb-mini-btn" id="wb-import-prog">导入恢复</button>
+        </div>
+      </div>
+      <div class="wb-progress-bar"><div class="wb-progress-fill" style="width:${pct}%"></div></div>
+    `;
+    resumeSlot.parentNode.insertBefore(bar, resumeSlot);
+
+    bar.querySelector('#wb-export-prog').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(loadProgress(), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ai-fieldnotes-progress.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('已导出本地学习进度 JSON ✓');
+    });
+
+    bar.querySelector('#wb-import-prog').addEventListener('click', () => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'application/json';
+      input.addEventListener('change', () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || '{}'));
+            if (parsed && typeof parsed.done === 'object') {
+              saveProgress({ done: parsed.done, last: parsed.last || null });
+              showToast('学习进度导入成功，正在刷新…');
+              setTimeout(() => window.location.reload(), 650);
+            }
+          } catch {
+            showToast('导入失败：JSON 格式无效');
+          }
+        };
+        reader.readAsText(file);
+      });
+      input.click();
+    });
+  }
+
   function init() {
+    ensureFavicon();
     enhanceTopbar();
     enhanceReadingPage();
     renderProgressWidgets();
+    renderGlobalProgressDashboard();
     interceptMarkdownLinks();
     bindSmoothAnchors();
+    wrapResponsiveTables();
+    enhanceRangeSliders();
+    enhanceHeadingAnchors();
+    mountBackToTop();
+    bindReadingHotkeys();
   }
 
   if (document.readyState === 'loading') {

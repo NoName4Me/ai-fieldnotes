@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#f8f7f4">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>16 · WeKnora：从 RAG 到 Agent 与 Wiki 的知识平台</title>
+  <meta name="description" content="WeKnora 适合作为完整系统案例：它把知识库问答、Agent 工具执行、自动 Wiki、知识图谱、来源同步和企业权限放在一个产品中。学习重点是识别边界与数据流，而不是只看功能列表。">
+  <title>16 · WeKnora：从 RAG 到 Agent 与 Wiki 的知识平台</title>
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="stylesheet" href="../course.css">
 <link rel="stylesheet" href="../lesson.css"></head>
 
 <body>
 <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
-<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/harness/index.html">Agent Harness</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
 </header>
 
 <main class="lesson-layout">
@@ -197,6 +198,8 @@ Query API ──▶ Tenant/Workspace ACL 校验 ──▶ Query Rewrite / Agent 
 <div class="inline-note">源码阅读建议：先固定 Git commit，再按上述路线记录文件路径、类型/函数名、调用者、被调用者、输入输出和错误路径。README 是入口，不是实现证据。</div>
 
 <div class="source-note">源码核验基线（Baseline 2026-12）：跨平台模块路径对照与 6 条非 Happy Path 源码审查清单见 <a href="../../../reader.html?doc=docs/weknora-and-platforms-evidence.md">WeKnora 与开源智能体平台源码核验基线 →</a></div>
+
+<div class="checkpoint"><p>自测检查点：WeKnora 将文档解析（Python DocReader）与在线业务控制面（Go 服务）拆分为独立服务有哪些工程收益？</p><details><summary>展开参考答案</summary><p>Go 擅长高并发 API 网关、租户鉴权与流式代理，而 Python 生态拥有最成熟的 PDF/OCR/表格模型库；双服务解耦既各自发挥语言长板，又避免重 CPU/GPU 文档解析拖垮在线查询响应延迟。</p></details></div>
 <div class="lesson-footer"><a href="15-ecosystem.html">← 15 · 开源生态选型</a><a class="next" href="17-business.html">下一章：17 · 业务场景总览 →</a></div>
 </article>
 </main>

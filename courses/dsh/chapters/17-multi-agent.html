@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f8f7f4">
-<title>17 · Multi-Agent 与任务编排 | AI Fieldnotes</title>
+  <meta name="description" content="研究 Supervisor、Handoff、Planner/Executor、并行 Worker 和共享黑板等拓扑。">
+  <title>17 · Multi-Agent 与任务编排 | AI Fieldnotes</title>
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="stylesheet" href="../course.css">
 <link rel="stylesheet" href="../lesson.css"></head>
 
 <body>
 <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
-<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="active">DSH</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/harness/index.html" class="active">Agent Harness</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav>
 </header>
 
 <main class="lesson-layout">
@@ -128,6 +129,19 @@
 <p>将研究任务拆成并行子任务，定义协议、失败重试与证据冲突消解。</p></div>
 
 <div class="source-note">证据纪律：本章中的通用架构建议不代表 DSH 当前已实现能力。完整研究总纲见 <a href="../../../reader.html?doc=courses/dsh/architecture-and-practice.md">DSH 高级架构与框架横向比较（16–18） →</a></div>
+
+
+<h2>四种主流 Multi-Agent 编排拓扑蓝图</h2>
+<p>在真实开源生态中（参见本专题 <a href="../../opencode/chapters/06-task-subagent-and-acp.html">OpenCode <code>@general</code> 子任务</a> 与 <a href="../../openhands/chapters/06-agent-delegation-and-scale.html">OpenHands 共享沙箱委派</a>），多智能体的成败取决于上下文隔离与结果蒸馏契约：</p>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>MULTI-AGENT COORDINATION TOPOLOGIES</span><span>用最小上下文契约隔离噪音，严防递归扇出与权限放大</span></div>
+  <div class="arch-grid four">
+    <div class="arch-box"><strong>1. Coordinator → Workers</strong><span>主控拆任务、并行子体调研，仅回传精炼摘要（最稳健首选）</span></div>
+    <div class="arch-box"><strong>2. Sequential Handoff</strong><span>Plan 架构师 → Act 编码器 → Verifier 验收器按阶段移交控制权</span></div>
+    <div class="arch-box"><strong>3. Shared Workspace</strong><span>共用同一沙箱磁盘与测试端口，各自维持独立消息窗口</span></div>
+    <div class="arch-box"><strong>4. Blackboard State</strong><span>所有角色通过结构化任务板读写状态，适合长周期异步协作</span></div>
+  </div>
+</div>
 
 <div class="lesson-footer"><a href="16-context-engineering.html">← 16 · Context Engineering</a><a class="next" href="18-production-runtime.html">下一章：18 · Production Runtime →</a></div>
 </article>

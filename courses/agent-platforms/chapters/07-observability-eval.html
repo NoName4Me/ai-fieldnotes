@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="../lesson.css">
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="active">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="hide-mobile">模型部署</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/harness/index.html" class="hide-mobile">Agent Harness</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="active">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="hide-mobile">模型部署</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
   <main class="lesson-layout">
     <aside class="lesson-nav"><a href="../index.html" class="back">← 智能体平台总览</a><div class="nav-group-label">全局与分层</div><a href="00-landscape.html">00 · 智能体平台全景</a><a href="01-architecture.html">01 · 平台总体架构</a><div class="nav-group-label">核心引擎与协议</div><a href="02-workflow-engine.html">02 · 编排引擎核心</a><a href="03-tools-mcp-skills.html">03 · 工具与协作协议</a><a href="04-sandbox-execution.html">04 · 代码执行与安全沙箱架构</a><div class="nav-group-label">底座与治理</div><a href="05-memory-knowledge.html">05 · 平台的记忆、会话与知识底座集成</a><a href="06-gateway-routing.html">06 · 模型网关（MaaS）、路由、配额与成本治理</a><a class="selected" href="07-observability-eval.html">07 · 平台级可观测性、版本快照与灰度评测</a><div class="nav-group-label">开源剖析与选型</div><a href="08-opensource-deepdive.html">08 · 主流开源平台架构剖析</a><a href="09-build-vs-buy.html">09 · 选型、二次开发与自建决策框架</a></aside>
     <article class="lesson">
@@ -69,12 +69,46 @@
 <h2>4. 检查点</h2>
 <div class="checkpoint"><p>为什么把线上用户的“点踩对话”直接一键沉淀进离线回归集，是智能体平台提升质量性价比最高的机制？</p><details><summary>展开参考答案</summary><p>真实用户的长尾表达、脏数据、边界工具报错和真实权限组合很难靠工程师拍脑袋编出来。把每一次线上 Bad Case 脱敏后连同预期断言沉淀进回归集，就能确保“修好一个坑以后再也不会在改 Prompt 或升级模型时悄悄复发”。</p></details></div>
 
-      <div class="lesson-footer"><a href="06-gateway-routing.html">← 06 · 模型网关（MaaS）、路由、配额与成本治理</a><a class="next" href="08-opensource-deepdive.html">下一章：08 · 主流开源平台架构剖析 →</a></div>
+      
+<h2>交互演练：平台级灰度发布与成本/质量回归门禁模拟器</h2>
+<div class="lab" id="ap07-gate-lab">
+  <div class="lab-head"><span>INTERACTIVE RELEASE GATE · CANARY &amp; EVAL</span><b>模拟升级工作流 Prompt 或底层模型后，依据线上指标决定放量或自动回滚</b></div>
+  <div class="lab-grid-inputs">
+    <label>选择灰度 10% 流量观测到的核心指标组合
+      <select id="ap07-scn">
+        <option value="pass">场景 A：任务成功率 +4.2%，P95 延迟 +60ms，单次成本 -18%</option>
+        <option value="cost">场景 B：任务成功率 +1.1%，但平均工具循环步数暴涨至 2.4 倍导致成本 +140%</option>
+        <option value="sec">场景 C：常规指标均正常，但红队回归集中 2 条间接注入用例突破了工具拦截</option>
+      </select>
+    </label>
+  </div>
+  <pre id="ap07-out"></pre>
+</div>
+
+<div class="lesson-footer"><a href="06-gateway-routing.html">← 06 · 模型网关（MaaS）、路由、配额与成本治理</a><a class="next" href="08-opensource-deepdive.html">下一章：08 · 主流开源平台架构剖析 →</a></div>
     </article>
   </main>
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
   
+<script>
+(() => {
+  const m = {
+    pass: `[发布门禁裁决：APPROVE · 扩大灰度至 50% -> 100%]
+质量、延迟与单次任务成本全面正向改善，自动将当前配置固化为新版本快照 ✅`,
+    cost: `[发布门禁裁决：HOLD & INVESTIGATE]
+单步变便宜但循环步数翻倍说明新模型工具规划能力退化（陷入反复试错），自动拦截全量发布并导出高步数 Trace 供研发定位 ⚠️`,
+    sec: `[发布门禁裁决：BLOCK & AUTO-ROLLBACK]
+安全红队零容忍门禁一票否决！立即将网关流量 100% 切回上一稳定版本快照并触发安全告警 ❌`
+  };
+  const sel = document.getElementById('ap07-scn');
+  const out = document.getElementById('ap07-out');
+  if (sel && out) {
+    sel.addEventListener('change', () => { out.textContent = m[sel.value]; });
+    out.textContent = m.pass;
+  }
+})();
+</script>
 </body>
 </html>

@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#f8f7f4">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>12 · 生产指标、Tracing 与故障诊断</title>
+  <meta name="description" content="生产 RAG 的核心问题是让一次回答可解释：何时同步的数据、哪个 parser、哪些 chunk、什么检索参数、哪种模型、花费多少以及失败在哪里。">
+  <title>12 · 生产指标、Tracing 与故障诊断</title>
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="stylesheet" href="../course.css">
 <link rel="stylesheet" href="../lesson.css"></head>
 
 <body>
 <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
-<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/harness/index.html">Agent Harness</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
 </header>
 
 <main class="lesson-layout">
@@ -125,8 +126,54 @@ quality:
   permission_leakage: 0
   weekly_goldset_recall_at_10: tracked</code></pre></div>
 
+
+<h2>生产级 RAG 全链路 Trace 瀑布与根因归因</h2>
+<p>排查“为什么回答错了或慢了 6 秒”时，切忌只盯着大模型回复文本猜谜——必须把单次查询拆解为可独立计时的 5 段 Trace Span，一眼区分究竟是<strong>检索召回慢、重排超时、权限过滤漏召回，还是生成阶段幻觉</strong>：</p>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>RAG ONLINE TRACE WATERFALL</span><span>全链路 TraceID 贯通 Query → Retrieval → Rerank → LLM</span></div>
+  <div class="arch-grid four">
+    <div class="arch-box"><strong>Span 1 · Query Rewrite</strong><span>意图分类、代词消解与权限主体解析（P95 &lt; 120ms）</span></div>
+    <div class="arch-box"><strong>Span 2 · Hybrid + ACL</strong><span>BM25 + Dense 双路召回前置 ACL 过滤（P95 &lt; 180ms）</span></div>
+    <div class="arch-box"><strong>Span 3 · Cross-Encoder</strong><span>Top-50 精排压缩至 Top-6 证据块（P95 &lt; 220ms）</span></div>
+    <div class="arch-box"><strong>Span 4 · Grounded Gen</strong><span>流式 TTFT、引用锚点核验与拒答判定（P95 TTFT &lt; 650ms）</span></div>
+  </div>
+</div>
+<div class="lab" id="kb12-trace-lab">
+  <div class="lab-head"><span>INTERACTIVE DIAGNOSTIC · RAG FAILURE TRIAGE</span><b>输入线上异常现象，按 Trace 指标快速锁定第一嫌疑环节</b></div>
+  <div class="lab-grid-inputs">
+    <label>选择线上观测到的典型症状
+      <select id="kb12-sym">
+        <option value="empty">症状 A：答案频繁拒答“知识库未找到”，但文档明明已上传</option>
+        <option value="hallucinate">症状 B：Recall@10 高达 0.94，但最终答案仍编造了错误数字</option>
+        <option value="slow">症状 C：整体延迟飙到 4.8 秒，但大模型 TTFT 只有 420ms</option>
+      </select>
+    </label>
+  </div>
+  <pre id="kb12-out"></pre>
+</div>
+
+
+<div class="checkpoint"><p>自测检查点：当线上用户投诉知识库“又慢又答非所问”时，应该如何利用 Trace Span 在 2 分钟内锁定根因？</p><details><summary>展开参考答案</summary><p>先看各 Span 耗时分布定位慢在哪一跳（查询改写、向量/全文召回、Rerank 还是生成 TTFT），再对照该次查询的 Top-K 召回文档列表：如果正确段落根本没进 Top-K 是解析/切分/检索问题，进了 Top-K 却被排掉或答错则是重排或生成引用约束问题。</p></details></div>
 <div class="lesson-footer"><a href="11-evaluation.html">← 11 · 评估体系</a><a class="next" href="13-governance.html">下一章：13 · 安全与权限 →</a></div>
 </article>
 </main>
-<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body>
+<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+(() => {
+  const map = {
+    empty: `[Trace 诊断定位 → Span 2: Hybrid + ACL / 索引切分]
+排查清单：1) 检查是否使用了 Post-Filter 导致 Top-K 被权限裁空；2) 检查文档是否含扫描图片未走 OCR 解析导致正文为空；3) 检查增量同步队列是否卡在 DLQ。`,
+    hallucinate: `[Trace 诊断定位 → Span 3/4: Rerank 截断或生成忠实度失守]
+排查清单：虽然 Top-10 召回了正确片段，但 Rerank 将其排在第 8 名而 Context Budget 只塞进了 Top-5；或生成 Prompt 未强制“逐句绑定 chunk_id 引用”。`,
+    slow: `[Trace 诊断定位 → Span 1/2/3 检索前处理瓶颈]
+排查清单：4.3s 耗在生成之前！常见元凶：1) 串行执行了多路 LLM Query Expansion；2) 向量索引退化为暴力扫描；3) Rerank 模型未批处理或跑在 CPU 上。`
+  };
+  const sel = document.getElementById('kb12-sym');
+  const out = document.getElementById('kb12-out');
+  if (sel && out) {
+    sel.addEventListener('change', () => { out.textContent = map[sel.value]; });
+    out.textContent = map.empty;
+  }
+})();
+</script>
+</body>
 </html>

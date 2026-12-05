@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#f8f7f4">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>07 · 源码实战</title>
+  <meta name="description" content="把前面的概念串成一条真实执行链：启动一个 Profile，挂载插件树，创建 Agent，提交用户输入，调用模型，执行工具，记录结果并关闭 Turn。">
+  <title>07 · 源码实战</title>
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="stylesheet" href="../course.css">
 <link rel="stylesheet" href="../lesson.css"></head>
 
 <body>
 <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
-<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="active">DSH</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/harness/index.html" class="active">Agent Harness</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav>
 </header>
 
 <main class="lesson-layout">
@@ -137,6 +138,20 @@
 <div class="insight"><b>完成本专题的标准</b>
 <p>你能画出 Profile → Plugin Tree → Agent → Turn / Step → Tool Pipeline → Session 结算的路径，并能解释任何一个新能力应该落在哪个 seam，而不是把它塞进 Agent Loop。</p></div>
 
+
+<h2>从进程启动到首条工具结果的完整调用链路图</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>DSH BOOT-TO-TOOL-RESULT CALL GRAPH</span><span>沿着四道关键边界打断点，十分钟摸清整套运行时</span></div>
+  <div class="arch-grid four">
+    <div class="arch-box"><strong>1. Profile &amp; Bundle Boot</strong><span>合并层叠配置并挂载 Cordis 根 Context 与插件树</span></div>
+    <div class="arch-box"><strong>2. Session Admission</strong><span>从追加事件日志投影出本轮模型可见上下文视图</span></div>
+    <div class="arch-box"><strong>3. Model Stream &amp; ToolStep</strong><span>解析流式 ToolCall，按作用域解析工具与前置策略决策</span></div>
+    <div class="arch-box"><strong>4. Commit &amp; Teardown</strong><span>写回结算事件、更新投影并由 Effect 回收临时句柄</span></div>
+  </div>
+</div>
+
+
+<div class="checkpoint"><p>自测检查点：在阅读一个陌生 Agent Harness 源码时，为什么沿着“配置组装 → 会话投影 → 单步模型流 → 工具执行提交”四道边界打断点，比按文件字母顺序从头读效率高十倍？</p><details><summary>展开参考答案</summary><p>因为这四道边界构成了运行时唯一的主干数据流：看清一次 Turn 如何把输入事件转成请求、再把工具副作用沉淀成新事件，其余几十个辅助插件与适配器就会自动各归其位。</p></details></div>
 <div class="lesson-footer"><a href="06-capabilities.html">← 06 · 可替换能力 Seam</a><a class="next" href="08-runtime-internals.html">下一章：08 · Agent Loop 内部 →</a></div>
 </article>
 </main>

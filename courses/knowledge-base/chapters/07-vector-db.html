@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#f8f7f4">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>07 · 检索基础与向量数据库选型</title>
+  <meta name="description" content="向量数据库解决相似性搜索、过滤与索引管理等基础设施问题。真正的选型应把数据规模、更新模式、过滤复杂度、运维模型和现有数据库能力一起考虑。">
+  <title>07 · 检索基础与向量数据库选型</title>
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="stylesheet" href="../course.css">
 <link rel="stylesheet" href="../lesson.css"></head>
 
 <body>
 <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
-<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/harness/index.html">Agent Harness</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
 </header>
 
 <main class="lesson-layout">
@@ -106,6 +107,23 @@
 <div class="source-links"><a href="https://qdrant.tech/documentation/">Qdrant 官方文档 ↗</a><a href="https://milvus.io/docs">Milvus 官方文档 ↗</a><a href="https://github.com/pgvector/pgvector">pgvector 源码 ↗</a><a href="https://docs.opensearch.org/latest/">OpenSearch 文档 ↗</a></div>
 
 <h2>检查点</h2>
+
+<h2>交互估算器：向量索引内存占用快速测算</h2>
+<div class="lab" id="kb07-mem-lab">
+  <div class="lab-head"><span>INTERACTIVE CALCULATOR · HNSW VECTOR RAM SIZING</span><b>估算百万级向量切片在不同精度（FP32 / INT8 / Binary）下的内存开销</b></div>
+  <div class="lab-grid-inputs">
+    <label>切片总数（单位：万条）<input type="range" id="kb07-cnt" min="10" max="1000" step="10" value="100"></label>
+    <label>向量存储量化精度（维度默认 1536）
+      <select id="kb07-prec">
+        <option value="fp32">FP32 全精度（每维 4 Bytes）</option>
+        <option value="int8">Scalar INT8 量化（每维 1 Byte，省 75% 内存）</option>
+        <option value="bin">Binary 二值量化（每维 1 bit，需搭配重排精修）</option>
+      </select>
+    </label>
+  </div>
+  <pre id="kb07-out"></pre>
+</div>
+
 <div class="checkpoint">
 <p>为什么一个向量库在无过滤 benchmark 上非常快，不代表它适合企业多租户知识库？</p>
 <details>
@@ -136,5 +154,21 @@
 <div class="lesson-footer"><a href="06-embedding-index.html">← 06 · Embedding 与索引</a><a class="next" href="08-advanced-retrieval.html">下一章：08 · 高级检索 →</a></div>
 </article>
 </main>
-<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body>
+<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function calc() {
+    const n = parseInt($('kb07-cnt').value, 10) * 10000;
+    const prec = $('kb07-prec').value;
+    const bpd = prec === 'fp32' ? 4 : (prec === 'int8' ? 1 : 0.125);
+    const rawGb = (n * 1536 * bpd) / (1024 ** 3);
+    const hnswGb = rawGb * 1.45; // Graph edges overhead
+    $('kb07-out').textContent = `切片规模：${(n/10000).toLocaleString()} 万条 × 1536 维 (${prec.toUpperCase()})
+• 原始向量体积：${rawGb.toFixed(2)} GB
+• 含 HNSW 图邻接表常驻内存估算：约 ${hnswGb.toFixed(2)} GB RAM ✅`;
+  }
+  if ($('kb07-cnt')) { ['kb07-cnt', 'kb07-prec'].forEach(id => $(id).addEventListener('input', calc)); calc(); }
+})();
+</script>
+</body>
 </html>

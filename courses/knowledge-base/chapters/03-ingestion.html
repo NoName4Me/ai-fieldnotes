@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#f8f7f4">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>03 · 数据接入：连接器、增量同步与可靠任务</title>
+  <meta name="description" content="知识质量从源头开始。数据接入不仅是上传文件，更是维护 source identity、增量游标、删除语义、权限和可重放任务的长期集成工程。">
+  <title>03 · 数据接入：连接器、增量同步与可靠任务</title>
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="stylesheet" href="../course.css">
 <link rel="stylesheet" href="../lesson.css"></head>
 
 <body>
 <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
-<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/harness/index.html">Agent Harness</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
 </header>
 
 <main class="lesson-layout">
@@ -138,8 +139,48 @@ class Connector:
 <p>将 source version/monotonic revision 纳入幂等键和发布条件。处理 v12 时检查当前已发布版本，若 v13 已先发布，则 v12 任务只记录完成/过期，不允许覆盖新 generation；必要时回源确认当前版本。</p></details>
 </div>
 
+
+<h2>可靠增量接入管线与幂等重试架构</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>RELIABLE INGESTION PIPELINE</span><span>内容哈希去重 · 版本号防乱序 · 死信队列（DLQ）兜底</span></div>
+  <div class="arch-grid four">
+    <div class="arch-box"><strong>1. Source Connector</strong><span>Webhook 实时事件 + 定时游标对账防漏单</span></div>
+    <div class="arch-box"><strong>2. Dedup &amp; Version</strong><span>按 <code>doc_id + content_sha256</code> 跳过无实质变更重试</span></div>
+    <div class="arch-box"><strong>3. Async Worker Pool</strong><span>解析/切分/向量化拆分队列，慢 PDF 不阻塞轻量 Markdown</span></div>
+    <div class="arch-box"><strong>4. DLQ &amp; Tombstone</strong><span>坏文件隔离进死信队列告警；删除事件写入墓碑同步清索引</span></div>
+  </div>
+</div>
+<div class="lab" id="kb03-dlq-lab">
+  <div class="lab-head"><span>INTERACTIVE SIMULATOR · INGESTION FAULT RECOVERY</span><b>测试异常同步事件如何被幂等键与版本戳安全消化</b></div>
+  <div class="lab-grid-inputs">
+    <label>模拟上游数据源异常事件
+      <select id="kb03-evt">
+        <option value="outoforder">乱序到达：v5 更新先入库，延迟的旧消息 v4 后到达</option>
+        <option value="corrupt">加密损坏 PDF 连续 3 次解析超时崩溃</option>
+        <option value="delete">上游 Wiki 删除了含敏感信息的旧文档</option>
+      </select>
+    </label>
+  </div>
+  <pre id="kb03-out"></pre>
+</div>
+
 <div class="lesson-footer"><a href="02-architecture.html">← 02 · 总体架构</a><a class="next" href="04-parsing.html">下一章：04 · 文档解析 →</a></div>
 </article>
 </main>
-<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body>
+<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+(() => {
+  const m = {
+    outoforder: `[版本戳守卫命中] 数据库当前 doc_version=5 >= 来件 v4 → 幂等忽略过期消息，严防旧版本覆盖新知识 ✅`,
+    corrupt: `[重试退避与 DLQ 隔离] 第 3 次失败后转入 Dead-Letter Queue 并记录文档 ID 告警，绝不堵死同队列其他 500 份正常文档 ✅`,
+    delete: `[Tombstone 级联清理] 立即在主索引与向量库按 doc_id 原子删除全部关联 Chunk，并在权限缓存中同步失效 ✅`
+  };
+  const sel = document.getElementById('kb03-evt');
+  const out = document.getElementById('kb03-out');
+  if (sel && out) {
+    sel.addEventListener('change', () => { out.textContent = m[sel.value]; });
+    out.textContent = m.outoforder;
+  }
+})();
+</script>
+</body>
 </html>

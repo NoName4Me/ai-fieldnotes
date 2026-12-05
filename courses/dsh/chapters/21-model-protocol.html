@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#f8f7f4">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>21 · 模型协议与流式响应</title>
+  <meta name="description" content="Harness 与模型提供方之间不是简单 HTTP 调用。它需要处理协议差异、流式事件、工具调用片段、用量统计、错误分类、取消与重试。">
+  <title>21 · 模型协议与流式响应</title>
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="stylesheet" href="../course.css">
 <link rel="stylesheet" href="../lesson.css"></head>
 
 <body>
 <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
-<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="active">DSH</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/harness/index.html" class="active">Agent Harness</a><a href="../../../courses/knowledge-base/index.html">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noreferrer">DSH 源码 ↗</a></nav>
 </header>
 
 <main class="lesson-layout">
@@ -151,6 +152,8 @@ for await (const chunk of adapter.stream(requestSnapshot, signal)) {
 <div class="insight"><b>验收</b>
 <p>实现 Fake Provider，按脚本发出文本、工具调用片段、usage、错误和断流事件，并测试 Runtime 的结算行为。</p></div>
 
+
+<div class="checkpoint"><p>自测检查点：面对上游推理接口返回 <code>429 Rate Limit</code> 与 <code>400 Invalid Tool Schema</code> 两类错误，Provider Adapter 的重试策略应该有何本质区别？</p><details><summary>展开参考答案</summary><p>429/503 属于瞬态基础设施拥塞，应走带抖动（Jitter）的指数退避重试或切换备选模型节点；400 属于确定性协议或参数结构错误，盲目重试毫无意义，必须立即中止并记录完整请求快照排障。</p></details></div>
 <div class="lesson-footer"><a href="20-session-durability.html">← 20 · Session 持久化与恢复</a><a class="next" href="22-plugin-runtime.html">下一章：22 · Plugin Runtime 与生命周期 →</a></div>
 </article>
 </main>

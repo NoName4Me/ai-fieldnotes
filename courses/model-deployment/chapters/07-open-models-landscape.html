@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="../lesson.css">
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html" class="hide-mobile">DSH</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="hide-mobile">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="active">DeepSeek Flash</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
+  <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a><nav><a href="../../../index.html">工作台</a><a href="../../../courses/harness/index.html" class="hide-mobile">Agent Harness</a><a href="../../../courses/knowledge-base/index.html" class="hide-mobile">知识系统</a><a href="../../../courses/agent-platforms/index.html" class="hide-mobile">智能体平台</a><a href="../../../courses/model-deployment/index.html" class="active">DeepSeek Flash</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a></nav></header>
   <main class="lesson-layout">
     <aside class="lesson-nav"><a href="../index.html" class="back">← DeepSeek Flash 总览</a><div class="nav-group-label">模型原理深度剖析</div><a href="00-evolution-and-positioning.html">00 · 为什么需要 Flash 与演进</a><a href="01-ced-and-csa2.html">01 · CED 结构与 CSA2 压缩</a><a href="02-moe-engram-mhc-dspark.html">02 · MoE、Engram 与 DSpark</a><div class="nav-group-label">硬件拓扑与并行规划</div><a href="03-hardware-and-topology.html">03 · 硬件规划与并行切分</a><div class="nav-group-label">生产部署与量化实战</div><a href="04-production-deploy-vllm-sglang.html">04 · 生产部署架构与逐参拆解</a><a href="05-quantization-and-local.html">05 · FP8 / NVFP4 与本地卸载</a><div class="nav-group-label">应用接入与排障调优</div><a href="06-agent-long-context-practice.html">06 · 多模态、1M 上下文与排障</a><div class="nav-group-label">生态选型对比</div><a class="selected" href="07-open-models-landscape.html">07 · 对比 Qwen / GLM 与选型</a></aside>
     <article class="lesson">
@@ -84,12 +84,47 @@
   <li>掌握 <strong>Prompt 静态前缀锚定布局</strong>与线上 TTFT 尖峰、OOM、量化退化的排障路径，并清楚何时该选 DeepSeek Flash、何时该换 Qwen 或 GLM。</li>
 </ol>
 
-      <div class="lesson-footer"><a href="06-agent-long-context-practice.html">← 06 · 上一章</a><a class="next" href="../index.html">返回专题总览 ↑</a></div>
+      
+<h2>交互选型台：多模型分层网关路由模拟器</h2>
+<div class="lab" id="md07-router-lab">
+  <div class="lab-head"><span>INTERACTIVE MODEL ROUTER · DEEPSEEK FLASH VS QWEN VS GLM</span><b>按业务负载特征匹配最优开源主力模型与硬件档位</b></div>
+  <div class="lab-grid-inputs">
+    <label>首要业务工作负载特征
+      <select id="md07-wl">
+        <option value="agent1m">百万上下文重输入 Agent + 图文多模态工具循环（高前缀缓存复用）</option>
+        <option value="single">单卡/双卡低预算中小团队部署（24GB–96GB 显存上限）</option>
+        <option value="dual">极致性价比企业路由：规划与复杂代码分层调度</option>
+      </select>
+    </label>
+  </div>
+  <pre id="md07-out"></pre>
+</div>
+<div class="checkpoint"><p>自测检查点：为什么说在企业生产网关中，不应只绑定单一尺寸模型，而应构建“旗舰深度推理 + 高吞吐低 KV 主力（如 Flash 档）+ 轻量小模型”三级路由？</p><details><summary>展开参考答案</summary><p>不同任务的算力敏感度相差十倍以上：80% 的高频工具执行、代码修改与摘要压缩路由到低激活高吞吐主力模型即可达到同等工程产出，仅将 10%–20% 的顶层架构设计与疑难排障交给重型旗舰模型，综合集群成本可下降 60%–80%。</p></details></div>
+
+<div class="lesson-footer"><a href="06-agent-long-context-practice.html">← 06 · 上一章</a><a class="next" href="../index.html">返回专题总览 ↑</a></div>
     </article>
   </main>
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
   
+<script>
+(() => {
+  const m = {
+    agent1m: `[推荐首选：DeepSeek-V4.1-Flash (SGLang + HiCache / FP8)]
+优势：Prefill 8B 激活 + CSA2/FP4 ~890 B/tok 极致 KV 压缩，在 8×H200 上可高并发驻留海量 1M 前缀缓存 ✅`,
+    single: `[推荐首选：Qwen / GLM 中等尺寸量化档（如 32B–72B FP8/AWQ）]
+优势：静态权重体积小，1–2 张消费级/工作站显卡即可全量常驻 HBM，避免大 MoE 跨 PCIe 频繁卸载带宽瓶颈 ✅`,
+    dual: `[推荐组合：旗舰深思考模型（Plan 阶段 20%）+ DeepSeek-V4.1-Flash（Act 阶段 80%）]
+优势：配合 Cline / OpenCode 双模式路由，兼顾顶层设计上限与极速批量编码吞吐 ✅`
+  };
+  const sel = document.getElementById('md07-wl');
+  const out = document.getElementById('md07-out');
+  if (sel && out) {
+    sel.addEventListener('change', () => { out.textContent = m[sel.value]; });
+    out.textContent = m.agent1m;
+  }
+})();
+</script>
 </body>
 </html>

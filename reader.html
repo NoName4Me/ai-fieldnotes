@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f8f7f4">
+    <meta name="description" content="文档与源码阅读器 · AI Fieldnotes">
   <title>文档与源码阅读器 · AI Fieldnotes</title>
   <link rel="stylesheet" href="assets/style.css">
   <link rel="stylesheet" href="assets/lesson.css">
@@ -270,7 +271,21 @@
         if (buf.length) sections.push({ id: curId, title: curTitle, code: buf.join('\n') });
 
         const fileName = filePath.split('/').pop();
-        let out = `<h1>${escapeHtml(fileName)}</h1><p class="muted-note">配套可运行实战源码视图 · 共 ${lines.length} 行 · 支持按右侧阶段大纲快速定位 <code>s01 → s06</code> 实现层。</p>`;
+        const labDir = filePath.split('/').slice(0, -1).join('/');
+        const isNanoPy = /nano_[a-z]+\.py$/i.test(fileName);
+        const runBar = isNanoPy ? `
+          <div class="reader-runbar">
+            <div class="reader-runbar-head">
+              <span>⚡ 本机一键运行与单测验证（Python 3 标准库零依赖）</span>
+              <button type="button" class="wb-mini-btn" id="reader-copy-run">复制运行命令</button>
+            </div>
+            <div class="reader-runbar-cmds">
+              <code>python3 ${escapeHtml(filePath)} --stage all</code>
+              <code>python3 -m unittest discover -s ${escapeHtml(labDir)} -v</code>
+            </div>
+          </div>
+        ` : '';
+        let out = `<h1>${escapeHtml(fileName)}</h1><p class="muted-note">配套可运行实战源码视图 · 共 ${lines.length} 行 · 支持按右侧阶段大纲快速定位 <code>s01 → s06</code> 实现层。</p>${runBar}`;
         sections.forEach(sec => {
           out += `
             <h2 id="${escapeHtml(sec.id)}" style="font-size:17px;margin-top:28px;">${escapeHtml(sec.title)}</h2>
@@ -307,6 +322,16 @@
             bodyEl.innerHTML = rendered.html;
             document.title = doc.split('/').pop() + ' · 源码阅读 · AI Fieldnotes';
             bodyEl.querySelectorAll('pre code').forEach(b => window.hljs?.highlightElement(b));
+            const copyRunBtn = document.getElementById('reader-copy-run');
+            if (copyRunBtn) {
+              copyRunBtn.addEventListener('click', async () => {
+                const labDir = doc.split('/').slice(0, -1).join('/');
+                const cmd = `python3 ${doc} --stage all && python3 -m unittest discover -s ${labDir} -v`;
+                await navigator.clipboard.writeText(cmd);
+                copyRunBtn.textContent = '已复制 ✓';
+                setTimeout(() => { copyRunBtn.textContent = '复制运行命令'; }, 1400);
+              });
+            }
             bodyEl.querySelectorAll('.reader-copy-btn').forEach(btn => {
               btn.addEventListener('click', async () => {
                 const codeEl = btn.closest('.code-card')?.querySelector('pre code');

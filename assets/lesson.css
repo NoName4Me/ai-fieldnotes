@@ -2225,3 +2225,51 @@ main.lesson-layout > .lesson-toc {
     grid-template-columns: 1fr;
   }
 }
+
+/* === LESSON VISUAL MICRO-POLISH === */
+.arch-blueprint,
+.lab,
+.diagram-card,
+.onion-strip {
+  box-shadow: var(--shadow-sm);
+}
+
+.arch-box {
+  transition: border-color 150ms var(--ease), transform 150ms var(--ease);
+}
+
+.arch-box:hover {
+  border-color: var(--accent-border);
+  transform: translateY(-1px);
+}
+
+.motto-banner {
+  border-left: 3px solid var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+
+.checkpoint {
+  border-left: 3px solid var(--info);
+  box-shadow: var(--shadow-sm);
+}
+
+.checkpoint summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+}
+
+.checkpoint summary:hover {
+  border-color: var(--accent);
+}
+
+.lab select:focus,
+.lab input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  outline: none;
+}

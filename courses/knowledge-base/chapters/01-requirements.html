@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#f8f7f4">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>01 · 需求建模：知识域、用户、任务与数据边界</title>
+  <meta name="description" content="先定义用户要完成的任务，再定义知识库。需求建模决定知识源、更新频率、权限边界、召回策略、答案形式和系统 SLA。">
+  <title>01 · 需求建模：知识域、用户、任务与数据边界</title>
 <link rel="stylesheet" href="../../../assets/style.css">
 <link rel="stylesheet" href="../course.css">
 <link rel="stylesheet" href="../lesson.css"></head>
 
 <body>
 <header class="topbar"><a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
-<nav><a href="../../../index.html">工作台</a><a href="../../../courses/dsh/index.html">DSH</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
+<nav><a href="../../../index.html">工作台</a><a href="../../../courses/harness/index.html">Agent Harness</a><a href="../../../courses/knowledge-base/index.html" class="active">知识系统</a><a href="../../../foundations/index.html" class="hide-mobile">基础知识</a><a class="github" href="https://github.com/Tencent/WeKnora" target="_blank" rel="noreferrer">WeKnora 源码 ↗</a></nav>
 </header>
 
 <main class="lesson-layout">
@@ -139,8 +140,47 @@ governance:
 <p>不够。访问控制必须在检索前或检索算子中强制执行，不能依赖模型遵守 Prompt。文档/分块 ACL 应与主体权限计算结合，并验证缓存、引用、日志、导出路径不会绕过隔离。</p></details>
 </div>
 
+
+<h2>需求边界蓝图与 SLA 预算测算</h2>
+<div class="arch-blueprint">
+  <div class="arch-title"><span>KNOWLEDGE SYSTEM REQUIREMENT MATRIX</span><span>先定“不可妥协底线”，再选解析、检索与模型架构</span></div>
+  <div class="arch-grid three">
+    <div class="arch-box"><strong>数据鲜度（Freshness SLA）</strong><span>T+1 离线重建 vs 分钟级 CDC 增量更新 vs 秒级权限撤销</span></div>
+    <div class="arch-box"><strong>可信边界（Accuracy &amp; Refusal）</strong><span>开放问答允许概括；法务/医疗/财务必须强制证据引用与宁缺毋滥拒答</span></div>
+    <div class="arch-box"><strong>隔离级别（ACL &amp; Tenant）</strong><span>部门级粗粒度 vs 文档行级动态权限（Pre-Filter 强一致）</span></div>
+  </div>
+</div>
+<div class="lab" id="kb01-sla-lab">
+  <div class="lab-head"><span>INTERACTIVE SCOPING TOOL · ARCHITECTURE PRESET</span><b>选择业务场景风险等级，推导最小可行架构与必备治理项</b></div>
+  <div class="lab-grid-inputs">
+    <label>目标知识场景类型
+      <select id="kb01-biz">
+        <option value="internal">内部研发/IT 知识库（高更新频率、含代码与架构图）</option>
+        <option value="compliance">法务合同 / 受监管金融合规问答（零容忍幻觉、严格权限）</option>
+        <option value="support">外部自助客服（高 QPS、强成本约束、允许高频缓存）</option>
+      </select>
+    </label>
+  </div>
+  <pre id="kb01-out"></pre>
+</div>
+
 <div class="lesson-footer"><a href="00-landscape.html">← 00 · 知识系统全景</a><a class="next" href="02-architecture.html">下一章：02 · 总体架构 →</a></div>
 </article>
 </main>
-<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body>
+<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+(() => {
+  const m = {
+    internal: `[推荐架构重心] Webhook 增量同步 Git/Wiki + 代码/Markdown 结构感知切分 + Hybrid (BM25 精确匹配错误码 + Dense 语义) ✅`,
+    compliance: `[推荐架构重心] 版面与表格高保真解析 + Pre-Filter 强制 ACL + 句级原文溯源引用 + 低于置信阈值强制拒答 + 审计日志全留存 ✅`,
+    support: `[推荐架构重心] 语义缓存（Semantic Cache）拦截 40%+ 高频常见问题 + 轻量高速 Rerank + 标准化转人工工单闭环 ✅`
+  };
+  const sel = document.getElementById('kb01-biz');
+  const out = document.getElementById('kb01-out');
+  if (sel && out) {
+    sel.addEventListener('change', () => { out.textContent = m[sel.value]; });
+    out.textContent = m.internal;
+  }
+})();
+</script>
+</body>
 </html>
