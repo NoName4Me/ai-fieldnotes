@@ -79,6 +79,23 @@
 </tbody></table>
 
 <h2>5. 检查点</h2>
+
+<h2>交互推演：196B Engram 宿主内存异步预取 vs PCIe 带宽隐藏模拟器</h2>
+<div class="lab" id="md02-engram-lab">
+  <div class="lab-head"><span>INTERACTIVE SIMULATOR · ENGRAM PREFETCH OVERLAP</span><b>调节并发 Batch 与 PCIe 通道代际，验证异构内存预取能否被前层计算时间完全掩盖</b></div>
+  <div class="lab-grid-inputs">
+    <label>当前 Decode 并发 Batch Size<input type="range" id="md02-bs" min="1" max="128" step="1" value="32"></label>
+    <label>宿主机至 GPU 互联带宽
+      <select id="md02-pcie">
+        <option value="64">PCIe Gen5 x16（单向有效 ~52 GB/s）</option>
+        <option value="26">PCIe Gen4 x16（单向有效 ~26 GB/s）</option>
+        <option value="450">Grace-Hopper NVLink-C2C（~450 GB/s）</option>
+      </select>
+    </label>
+  </div>
+  <pre id="md02-out"></pre>
+</div>
+
 <div class="checkpoint"><p>1. 为什么 196B 的 Engram 模块适合卸载到主机 DDR5 内存，而 16B 激活的主干注意力/核心专家权重不适合放到主机内存？</p><details><summary>展开参考答案</summary><p>主干注意力与高频专家在每一步都必须对完整权重矩阵做密集乘加，一旦放到主机内存（带宽仅 ~300 GB/s，且隔着 PCIe），每吐一个字都要通过 PCIe 搬运数十 GB，速度会暴跌十倍以上；而 Engram 是基于 Token 哈希的稀疏查表，每个 Token 只需按索引拉取极少数几个向量行（KB 级数据量），PCIe 传输开销微乎其微，却能省下上百 GB 昂贵的 GPU HBM。</p></details></div>
 <div class="checkpoint"><p>2. 为什么投机解码（DSpark）在写代码和输出 JSON 工具调用时加速比特别明显，而在高温度写散文诗歌时加速比会下降？</p><details><summary>展开参考答案</summary><p>代码语法关键字、缩进、变量名和 JSON Schema 字段具有极强的局部确定性，轻量起草头猜中后续 3–5 个 Token 的概率（Acceptance Rate）非常高；而高温度创意写作每一步存在大量等概率分支，草稿更容易在验证阶段被推翻回退。</p></details></div>
 
@@ -89,5 +106,24 @@
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
   
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function calc() {
+    const bs = parseInt($('md02-bs').value, 10);
+    const bw = parseFloat($('md02-pcie').value);
+    // Assume ~16 KB N-gram table slice fetched per active token across Engram layers
+    const transferMB = (bs * 32) / 1024;
+    const transferMs = (transferMB / (bw * 1024)) * 1000;
+    const computeOverlapMs = 1.8; // Typical preceding dense/MoE layers compute budget
+    const hidden = transferMs <= computeOverlapMs;
+    $('md02-out').textContent =
+`并发 Batch=${bs} · 互联带宽=${bw} GB/s · 单步预取切片约 ${transferMB.toFixed(2)} MB
+• 异步 DMA 传输耗时：${transferMs.toFixed(3)} ms vs 前层计算掩盖窗口：${computeOverlapMs.toFixed(1)} ms
+• 结论：${hidden ? '✅ 传输延迟被前层计算 100% 掩盖！无需将 196B 静态知识表塞进昂贵 HBM，零吞吐损失。' : '⚠️ 传输耗时超出计算掩盖窗口，建议升级 PCIe Gen5 / NVLink-C2C 或限制单卡最大并发。'}`;
+  }
+  if ($('md02-bs')) { ['md02-bs', 'md02-pcie'].forEach(id => $(id).addEventListener('input', calc)); calc(); }
+})();
+</script>
 </body>
 </html>

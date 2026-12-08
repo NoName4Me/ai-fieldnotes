@@ -81,6 +81,17 @@
   </div>
 </div>
 <h2>3. 检查点</h2>
+
+<h2>交互选型打分台：Coze Studio / Dify / LangGraph / FastGPT 权重匹配</h2>
+<div class="lab" id="ap08-score-lab">
+  <div class="lab-head"><span>INTERACTIVE SCORECARD · OPEN-SOURCE PLATFORM MATCHER</span><b>拖动团队最看重的两项权重，实时排序最契合的开源平台底座</b></div>
+  <div class="lab-grid-inputs">
+    <label>低代码可视化编排与非技术同事上手权重<input type="range" id="ap08-vis" min="1" max="10" value="7"></label>
+    <label>代码级循环图控制与深层状态持久化权重<input type="range" id="ap08-code" min="1" max="10" value="6"></label>
+  </div>
+  <pre id="ap08-out"></pre>
+</div>
+
 <div class="checkpoint"><p>为什么说 Coze Studio（Go + MySQL/ES/Milvus/NSQ/MinIO）在初期部署门槛上高于单机 Compose 跑起来的轻量工具，但更接近中大型企业微服务架构？</p><details><summary>展开参考答案</summary><p>它将元数据（MySQL）、缓存（Redis）、全文检索（ES）、向量检索（Milvus）、异步队列（NSQ）和对象存储（MinIO）按职责拆分成独立基础设施组件，并用 Go DDD 分层承载高并发编排——初期运维组件多，但在高并发扩展、资源独立伸缩和故障域隔离上留足了企业级空间。</p></details></div>
 
       <div class="source-note">源码核验基线（Baseline 2026-12）：Coze Studio / Dify / LangGraph / FastGPT 核心源码路径与选型复核清单见 <a href="../../../reader.html?doc=docs/weknora-and-platforms-evidence.md">开源智能体平台源码核验基线 →</a></div>
@@ -91,5 +102,21 @@
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
   
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function calc() {
+    const wv = parseInt($('ap08-vis').value, 10), wc = parseInt($('ap08-code').value, 10);
+    const items = [
+      { n: 'Dify', s: wv * 9 + wc * 5 + 40, note: '生态最全的通用可视化编排与模型网关' },
+      { n: 'Coze Studio', s: wv * 9.5 + wc * 5.5 + 38, note: 'Go 微服务架构、插件市场与企业级工作空间体验极佳' },
+      { n: 'LangGraph', s: wv * 3 + wc * 10 + 42, note: '代码优先有环状态图、人机挂起恢复与细粒度控制天花板' },
+      { n: 'FastGPT', s: wv * 7.5 + wc * 4.5 + 36, note: '轻量上手快，侧重知识库问答与轻型流程落地' }
+    ].sort((a, b) => b.s - a.s);
+    $('ap08-out').textContent = items.map((x, i) => `${i + 1}. ${x.n.padEnd(12)}（匹配分 ${Math.round(x.s)}）— ${x.note}`).join('\n');
+  }
+  if ($('ap08-vis')) { ['ap08-vis', 'ap08-code'].forEach(id => $(id).addEventListener('input', calc)); calc(); }
+})();
+</script>
 </body>
 </html>

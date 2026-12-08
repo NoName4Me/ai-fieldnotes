@@ -93,6 +93,22 @@ CREATE TABLE app_releases (
   UNIQUE (app_id, version_tag)
 );</code></pre></div>
 <h2>4. 检查点</h2>
+
+<h2>交互故障注入：三面分层（控制面 / 编排面 / 执行面）爆炸半径模拟器</h2>
+<div class="lab" id="ap01-blast-lab">
+  <div class="lab-head"><span>INTERACTIVE FAULT SIMULATOR · THREE-PLANE BLAST RADIUS</span><b>观察某一平面故障时，解耦架构如何把影响控制在最小半径内</b></div>
+  <div class="lab-grid-inputs">
+    <label>注入单点故障
+      <select id="ap01-f">
+        <option value="exec">执行面：某用户上传的 Python 沙箱脚本触发死循环吃光单容器 CPU</option>
+        <option value="ctrl">控制面：后台管理控制台发布新版本短暂重启 15 秒</option>
+        <option value="llm">模型网关：主力商业推理供应商突发 503 区域性中断</option>
+      </select>
+    </label>
+  </div>
+  <pre id="ap01-out"></pre>
+</div>
+
 <div class="checkpoint"><p>为什么企业级智能体平台通常把“工作流实时执行”和“文档解析/长耗时批量 Agent 任务”放到两套不同的计算资源池？</p><details><summary>展开参考答案</summary><p>在线对话要求低首字延迟（TTFT &lt; 2s）和稳定的 SSE 长连接；而文档 OCR、批量数据跑批或 10 分钟深调研任务是高 CPU/高内存/长耗时型。混部会导致批量任务打满 CPU、连接池或队列，直接拖垮所有在线用户的交互延迟。</p></details></div>
 
       <div class="lesson-footer"><a href="00-landscape.html">← 00 · 智能体平台全景</a><a class="next" href="02-workflow-engine.html">下一章：02 · 编排引擎核心 →</a></div>
@@ -102,5 +118,19 @@ CREATE TABLE app_releases (
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
   
+<script>
+(() => {
+  const m = {
+    exec: `[爆炸半径 = 仅该单次沙箱容器]
+执行面通过 cgroups CPU/RAM 硬限额与超时熔断器 10 秒内强杀该容器，控制面与其他 200 个租户会话零感知 ✅`,
+    ctrl: `[爆炸半径 = 仅后台配置管理页面 15s 不可编辑]
+编排面与执行面基于本地缓存快照继续服务所有在线对话与 Webhook，零业务中断 ✅`,
+    llm: `[爆炸半径 = 单次重试延迟 +300ms]
+模型网关熔断器检测到 503 阈值后自动无感降级路由至备选开源集群（如 DeepSeek Flash），业务连续性 100% 保持 ✅`
+  };
+  const sel = document.getElementById('ap01-f'), out = document.getElementById('ap01-out');
+  if (sel && out) { sel.addEventListener('change', () => out.textContent = m[sel.value]); out.textContent = m.exec; }
+})();
+</script>
 </body>
 </html>

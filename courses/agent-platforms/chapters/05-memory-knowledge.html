@@ -78,6 +78,23 @@
 );
 CREATE INDEX idx_mem_scope ON user_memories (tenant_id, user_id) WHERE superseded_by IS NULL;</code></pre></div>
 <h2>4. 检查点</h2>
+
+<h2>交互路由器：四层记忆（工作/会话/长期/知识库）落库归属判定器</h2>
+<div class="lab" id="ap05-mem-lab">
+  <div class="lab-head"><span>INTERACTIVE MEMORY ROUTER · 4-TIER GOVERNANCE</span><b>测试不同类型的信息应当进入哪一层记忆，避免记忆污染与过期漂移</b></div>
+  <div class="lab-grid-inputs">
+    <label>选择一条刚产生的新信息
+      <select id="ap05-item">
+        <option value="t1">信息 A：刚刚执行 pytest 输出的 300 行临时报错堆栈</option>
+        <option value="t2">信息 B：用户明确表态“以后我写代码默认用 pnpm 和中文注释”</option>
+        <option value="t3">信息 C：公司 2026 年新版差旅报销制度 PDF 修订稿</option>
+        <option value="t4">信息 D：某次跨 3 天的项目重构中已经修改完毕的文件清单与架构决策</option>
+      </select>
+    </label>
+  </div>
+  <pre id="ap05-out"></pre>
+</div>
+
 <div class="checkpoint"><p>管理员用自己的账号创建了一个“全公司 HR 问答 Agent”并发布给全员使用。为什么说“用 Agent 创建者的权限去查询知识库”是一个灾难级安全漏洞？</p><details><summary>展开参考答案</summary><p>这属于经典的混淆代理人（Confused Deputy）越权漏洞：普通员工通过该 Agent 可以间接查出只有管理员才有权查看的薪酬或人事机密文档。检索权限必须始终绑定<strong>当前发起查询的终端用户身份</strong>（或显式划定的最小公共权限集合）。</p></details></div>
 
       <div class="lesson-footer"><a href="04-sandbox-execution.html">← 04 · 代码执行与安全沙箱架构</a><a class="next" href="06-gateway-routing.html">下一章：06 · 模型网关（MaaS）、路由、配额与成本治理 →</a></div>
@@ -87,5 +104,21 @@ CREATE INDEX idx_mem_scope ON user_memories (tenant_id, user_id) WHERE supersede
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
   
+<script>
+(() => {
+  const m = {
+    t1: `[归属：L1 瞬态工作记忆（Working Context）]
+生命周期：仅保留在当前数轮窗口内，超过保留窗口立即 Prune 修剪，严禁写进长期记忆库！`,
+    t2: `[归属：L3 长期用户偏好记忆（User Profile Memory）]
+生命周期：持久化至跨会话记忆库并附带更新时间，遇到新表态时支持覆写更新 ✅`,
+    t3: `[归属：L4 企业受控知识库（RAG / Knowledge Base）]
+生命周期：走正式文档版本化接入与部门 ACL 权限索引，绝不能混进个人私人聊天记忆 ✅`,
+    t4: `[归属：L2 会话检查点摘要（Session Compaction / Rollout State）]
+生命周期：绑定当前任务线程（Thread），任务完结归档，不污染用户的其他无关项目会话 ✅`
+  };
+  const sel = document.getElementById('ap05-item'), out = document.getElementById('ap05-out');
+  if (sel && out) { sel.addEventListener('change', () => out.textContent = m[sel.value]); out.textContent = m.t1; }
+})();
+</script>
 </body>
 </html>

@@ -41,8 +41,9 @@
 零构建静态架构，直接使用 Python 3 标准库即可预览全站并跑通全部 10 套自动化测试套件：
 
 ```bash
-# 1. 启动本地工作台预览
-python3 -m http.server 8000
+# 1. 使用统一零依赖 CLI 一键启动本地预览、跑全量测试或压测基准
+python3 workbench.py serve 8000   # 打开工作台、playground.html、study.html 与 graph.html
+python3 workbench.py all          # 一键跑完 10 套单测 + 6 架构压测基准 + 141 页全站校验
 # 浏览器打开 http://localhost:8000
 
 # 2. 运行 Agent Harness 六大开源产品 0->1 nano-* 递进实战测试

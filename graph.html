@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="description" content="AI Fieldnotes 全栈 AI 系统知识图谱与个性化学习路线规划器：可视化探索 L1 硬件算力到 L5 平台产品的跨专题依赖关系，按工程师角色动态生成带进度追踪的精选学习路径。">
+  <title>知识图谱与学习路线 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/lesson.css">
+  <style>
+    .gr-main { max-width: 1200px; margin: 0 auto; padding: 36px 24px 88px; }
+    .gr-hero { padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+    .gr-hero h1 { font-size: clamp(1.85rem, 3.1vw, 2.5rem); letter-spacing: -0.025em; margin: 8px 0 8px; }
+    .gr-hero h1 em { font-style: normal; color: var(--accent); }
+    .gr-hero p { margin: 0; color: var(--ink-secondary); max-width: 66ch; font-size: 15px; }
+
+    .gr-section { margin-top: 32px; }
+    .gr-section-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+    .gr-section-head h2 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+    .gr-section-head p { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); }
+
+    /* Interactive Concept Pillar Graph */
+    .gr-canvas-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); gap: 18px; align-items: start; }
+    .gr-svg-card, .gr-detail-card { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: 20px; box-shadow: var(--shadow-sm); }
+    .gr-svg-wrap { width: 100%; overflow-x: auto; }
+    .gr-svg-wrap svg { width: 100%; min-width: 620px; height: auto; display: block; }
+    .gr-node { cursor: pointer; transition: opacity 160ms var(--ease); }
+    .gr-node rect { transition: fill 160ms var(--ease), stroke 160ms var(--ease), stroke-width 160ms var(--ease); }
+    .gr-node:hover rect { stroke: var(--accent); stroke-width: 2; }
+    .gr-node.is-active rect { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2.2; }
+    .gr-node.is-dim { opacity: 0.34; }
+    .gr-edge { stroke: var(--line-strong); stroke-width: 1.5; fill: none; transition: stroke 160ms var(--ease), opacity 160ms var(--ease); }
+    .gr-edge.is-hi { stroke: var(--accent); stroke-width: 2.4; }
+    .gr-edge.is-dim { opacity: 0.2; }
+
+    .gr-pillars { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .gr-pillar-btn { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-subtle); color: var(--ink-secondary); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all 140ms var(--ease); }
+    .gr-pillar-btn:hover { border-color: var(--accent); color: var(--ink); }
+    .gr-pillar-btn.active { background: var(--accent); color: #ffffff; border-color: transparent; }
+    [data-theme="dark"] .gr-pillar-btn.active { color: #0b1615; }
+
+    .gr-link-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .gr-link-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--bg-subtle); text-decoration: none; color: var(--ink); font-size: 13.5px; transition: border-color 140ms var(--ease), background 140ms var(--ease); }
+    .gr-link-item:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .gr-link-item small { font-family: var(--mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+    .gr-link-item.is-done { border-color: var(--accent-border); }
+    .gr-link-item.is-done small { color: var(--accent-ink); font-weight: 600; }
+
+    /* Role-based Learning Path Planner */
+    .gr-roles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .gr-role-card { text-align: left; padding: 14px 16px; border-radius: var(--radius-md); border: 1px solid var(--line); background: var(--surface); cursor: pointer; box-shadow: var(--shadow-sm); transition: all 150ms var(--ease); }
+    .gr-role-card:hover { border-color: var(--accent-border); transform: translateY(-1px); }
+    .gr-role-card.active { border-color: var(--accent); background: var(--accent-soft); }
+    .gr-role-card strong { display: block; font-size: 14.5px; color: var(--ink); margin-bottom: 4px; }
+    .gr-role-card small { display: block; font-size: 12.5px; color: var(--ink-secondary); line-height: 1.5; }
+
+    .gr-roadmap-box { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: 20px 22px; box-shadow: var(--shadow-sm); }
+    .gr-roadmap-head { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+    .gr-step-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+    @media (max-width: 960px) {
+      .gr-canvas-grid { grid-template-columns: 1fr; }
+      .gr-roles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .gr-roles, .gr-step-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="./index.html">工作台</a>
+      <a href="courses/harness/index.html">Agent Harness</a>
+      <a href="playground.html">演练场</a>
+      <a href="study.html">自测台</a>
+      <a href="graph.html" class="active">图谱</a>
+    </nav>
+  </header>
+
+  <main class="gr-main">
+    <section class="gr-hero">
+      <div class="badge accent" style="margin-bottom:8px;">KNOWLEDGE GRAPH &amp; PERSONALIZED CURRICULUM PLANNER</div>
+      <h1>全栈 AI 系统<em>知识图谱与路线规划器</em></h1>
+      <p>跳出单一专题目录：点击下方任意跨领域核心支柱（如 KV Prefix Cache、OS/容器沙箱、ACI 编辑协议、事件溯源）即可点亮它在全站 11 门课中的依赖脉络，或按你的工程角色生成专属精选路线。</p>
+    </section>
+
+    <!-- SECTION 1: INTERACTIVE ARCHITECTURE DEPENDENCY GRAPH -->
+    <section class="gr-section">
+      <div class="gr-section-head">
+        <div>
+          <h2>1. 跨专题核心工程支柱图谱（点击支柱或节点高亮依赖链）</h2>
+          <p>同一底层机制往往横跨多门课程——点选支柱即可穿透所有相关讲义。</p>
+        </div>
+      </div>
+
+      <div class="gr-pillars" id="gr-pillars"></div>
+
+      <div class="gr-canvas-grid">
+        <div class="gr-svg-card">
+          <div class="gr-svg-wrap">
+            <svg viewBox="0 0 740 370" id="gr-svg" aria-label="AI 系统五层依赖图谱">
+              <!-- Layer labels -->
+              <text x="12" y="42" fill="var(--muted)" font-family="var(--mono)" font-size="11" font-weight="600">L5 平台</text>
+              <text x="12" y="120" fill="var(--muted)" font-family="var(--mono)" font-size="11" font-weight="600">L4 HARNESS</text>
+              <text x="12" y="218" fill="var(--muted)" font-family="var(--mono)" font-size="11" font-weight="600">L3 知识</text>
+              <text x="12" y="286" fill="var(--muted)" font-family="var(--mono)" font-size="11" font-weight="600">L2 推理</text>
+              <text x="12" y="346" fill="var(--muted)" font-family="var(--mono)" font-size="11" font-weight="600">L1 底座</text>
+
+              <!-- Edges -->
+              <g id="gr-edges">
+                <path class="gr-edge" data-from="ap" data-to="harness" d="M 390 60 L 390 88"/>
+                <path class="gr-edge" data-from="ap" data-to="kb" d="M 320 60 C 260 110, 220 155, 220 190"/>
+                <path class="gr-edge" data-from="harness" data-to="kb" d="M 320 164 L 245 190"/>
+                <path class="gr-edge" data-from="harness" data-to="md" d="M 460 164 L 515 256"/>
+                <path class="gr-edge" data-from="kb" data-to="md" d="M 340 220 L 420 266"/>
+                <path class="gr-edge" data-from="kb" data-to="fn" d="M 240 242 L 320 318"/>
+                <path class="gr-edge" data-from="md" data-to="fn" d="M 520 302 L 450 318"/>
+                <path class="gr-edge" data-from="harness" data-to="fn" d="M 390 164 L 390 318"/>
+              </g>
+
+              <!-- Nodes -->
+              <g class="gr-node" data-id="ap" transform="translate(260,16)">
+                <rect width="260" height="44" rx="10" fill="var(--bg-subtle)" stroke="var(--line-strong)" stroke-width="1.3"/>
+                <text x="130" y="20" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700">03 · 智能体平台架构（10 章）</text>
+                <text x="130" y="35" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)" font-size="10.5">控制面 · 编排 · MCP/A2A · 网关</text>
+              </g>
+
+              <g class="gr-node" data-id="harness" transform="translate(110,88)">
+                <rect width="580" height="76" rx="12" fill="var(--bg-subtle)" stroke="var(--accent-border)" stroke-width="1.5"/>
+                <text x="290" y="22" text-anchor="middle" fill="var(--accent-ink)" font-size="13.5" font-weight="700">01 · Agent Harness 七大开源流派体系（71 章 + 7 套实战）</text>
+                <text x="290" y="42" text-anchor="middle" fill="var(--ink-secondary)" font-family="var(--mono)" font-size="11">DSH · Pi · OpenCode · Cline · Codex CLI · Goose · OpenHands</text>
+                <text x="290" y="61" text-anchor="middle" fill="var(--muted)" font-size="11">循环协议 · ACI 容错补丁 · DAG/Shadow 状态 · 内核/容器沙箱 · 缓存压缩</text>
+              </g>
+
+              <g class="gr-node" data-id="kb" transform="translate(110,190)">
+                <rect width="265" height="52" rx="10" fill="var(--bg-subtle)" stroke="var(--line-strong)" stroke-width="1.3"/>
+                <text x="132" y="22" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700">02 · Knowledge Systems（30 章）</text>
+                <text x="132" y="40" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)" font-size="10.5">解析 · 切分 · Hybrid+ACL · WeKnora</text>
+              </g>
+
+              <g class="gr-node" data-id="md" transform="translate(415,254)">
+                <rect width="275" height="48" rx="10" fill="var(--bg-subtle)" stroke="var(--line-strong)" stroke-width="1.3"/>
+                <text x="137" y="20" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700">04 · DeepSeek Flash 部署（8 章）</text>
+                <text x="137" y="37" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)" font-size="10.5">CSA2 KV · 算卡 · PD 分离 · vLLM/SGLang</text>
+              </g>
+
+              <g class="gr-node" data-id="fn" transform="translate(180,318)">
+                <rect width="420" height="42" rx="10" fill="var(--bg-subtle)" stroke="var(--line-strong)" stroke-width="1.3"/>
+                <text x="210" y="19" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="700">00 · AI Foundations 底层底座（5 篇）</text>
+                <text x="210" y="34" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)" font-size="10.5">GPU/Roofline · OS 进程沙箱 · Transformer 推理 · 存储与向量索引</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="gr-detail-card">
+          <div class="badge info" id="gr-detail-tag" style="margin-bottom:8px;">PILLAR FOCUS</div>
+          <h3 id="gr-detail-title" style="margin:0 0 6px;font-size:17px;">点击左侧支柱或图谱节点</h3>
+          <p id="gr-detail-desc" style="margin:0;font-size:13.5px;color:var(--ink-secondary);line-height:1.65;"></p>
+          <div class="gr-link-list" id="gr-detail-links"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: ROLE-BASED LEARNING PATH PLANNER -->
+    <section class="gr-section">
+      <div class="gr-section-head">
+        <div>
+          <h2>2. 按工程角色定制的精选通关路线（自动同步本地掌握进度）</h2>
+          <p>不需要按顺序硬啃 123 篇：选定当前目标，直奔最高回报的 8–10 篇关键章节。</p>
+        </div>
+      </div>
+
+      <div class="gr-roles" id="gr-roles"></div>
+
+      <div class="gr-roadmap-box">
+        <div class="gr-roadmap-head">
+          <div>
+            <strong id="rm-title" style="font-size:16.5px;">路线标题</strong>
+            <div id="rm-sub" style="font-size:13px;color:var(--ink-secondary);margin-top:3px;"></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <span id="rm-stat" style="font-family:var(--mono);font-size:12.5px;color:var(--accent-ink);font-weight:600;">已完成 0 / 8</span>
+            <a class="btn-primary" id="rm-next-btn" href="#">继续下一篇未掌握章节 →</a>
+          </div>
+        </div>
+        <div class="gr-step-grid" id="rm-steps"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>AI Fieldnotes <b>·</b> 全栈 AI 系统知识图谱与路线规划器</span>
+    <span><a href="playground.html">进入沙箱演练场 →</a> · <a href="study.html">进入 126 题自测台 →</a></span>
+  </footer>
+
+  <script src="assets/catalog.js"></script>
+  <script src="assets/workbench.js"></script>
+  <script>
+    (() => {
+      const PILLARS = [
+        {
+          id: 'cache',
+          label: '⚡ KV Prefix Cache 与上下文压缩',
+          nodes: ['harness', 'md', 'fn'],
+          desc: '打通从底层 GPU KV 显存布局（CSA2 ~890 B/tok）到上层 Harness 分段缓存隔离（system[0/1]）与三明治摊销压缩的全栈性能优化链。',
+          links: [
+            { title: '04 · Transformer 推理与 KV Cache 基础', path: 'foundations/llm-and-inference.html' },
+            { title: '04 · DeepSeek Flash CSA2 与显存容量模型', path: 'courses/model-deployment/chapters/01-ced-and-csa2.html' },
+            { title: '01-C · OpenCode system[0/1] 分层缓存隔离', path: 'courses/opencode/chapters/05-layered-prompt-cache.html' },
+            { title: '01-B · Pi 非破坏性 DAG 压缩节点', path: 'courses/pi/chapters/05-transparent-compaction.html' },
+            { title: '01-G · OpenHands 摊销三明治 Condenser', path: 'courses/openhands/chapters/05-condenser-pipeline.html' }
+          ]
+        },
+        {
+          id: 'sandbox',
+          label: '🛡️ OS 内核沙箱与双平面容器隔离',
+          nodes: ['ap', 'harness', 'fn'],
+          desc: '对比应用层钩子拦截、macOS Seatbelt / Linux Landlock 无容器内核沙箱（含 .git 遮蔽）与云端零密钥 Docker/MicroVM 物理双平面隔离。',
+          links: [
+            { title: '00 · 操作系统进程、权限与容器隔离原语', path: 'foundations/systems-software.html' },
+            { title: '01-B · Pi 进程内 Guard 拦截扩展', path: 'courses/pi/chapters/04-in-process-extensions.html' },
+            { title: '01-E · Codex CLI Seatbelt/Landlock 与 Guardian', path: 'courses/codex/chapters/04-os-native-sandbox.html' },
+            { title: '01-G · OpenHands 控制面与零密钥容器双平面', path: 'courses/openhands/chapters/04-docker-runtime-and-security.html' },
+            { title: '03 · 智能体平台 MicroVM 安全沙箱治理', path: 'courses/agent-platforms/chapters/04-sandbox-security.html' }
+          ]
+        },
+        {
+          id: 'aci',
+          label: '🔧 工具人体工学（ACI）与容错编辑',
+          nodes: ['harness'],
+          desc: '横向贯通 4 原子工具、9 级缩进容错替换链、有序多块 SEARCH/REPLACE、无行号 apply_patch 与写前 AST 拒写门禁。',
+          links: [
+            { title: '01-B · Pi 四大原子工具防爆与尾部截断', path: 'courses/pi/chapters/02-four-atomic-tools.html' },
+            { title: '01-C · OpenCode edit.ts 九级容错替换链', path: 'courses/opencode/chapters/02-nine-stage-fuzzy-edit.html' },
+            { title: '01-D · Cline 写后实时增量 Linter 自愈环', path: 'courses/cline/chapters/05-linter-diagnostic-self-heal.html' },
+            { title: '01-E · Codex CLI 事务型无行号 apply_patch', path: 'courses/codex/chapters/02-structured-apply-patch.html' },
+            { title: '01-G · OpenHands CodeAct 与 SWE-agent ACI', path: 'courses/openhands/chapters/02-codeact-and-aci.html' }
+          ]
+        },
+        {
+          id: 'state',
+          label: '🕰️ 会话持久、分叉与时光机回滚',
+          nodes: ['harness', 'fn'],
+          desc: '从追加式 JSONL 单向树、SQLite WAL 断网追平到 Shadow Git 隐藏快照仓库与宿主外部化存储（BYO Storage）。',
+          links: [
+            { title: '00 · WAL 事务日志与数据存储基础', path: 'foundations/data-and-retrieval.html' },
+            { title: '01-B · Pi 单向 DAG JSONL 原地分叉', path: 'courses/pi/chapters/03-dag-session-tree.html' },
+            { title: '01-C · OpenCode SQLite 单消息持久化与 Attach', path: 'courses/opencode/chapters/03-sqlite-session-attach.html' },
+            { title: '01-D · Cline Shadow Git 隐藏仓库时光机', path: 'courses/cline/chapters/04-shadow-git-checkpoints.html' },
+            { title: '01-F · Goose oi-kit 存储控制反转跨机续跑', path: 'courses/goose/chapters/03-host-supplied-storage.html' }
+          ]
+        },
+        {
+          id: 'protocols',
+          label: '🔌 MCP / Skills / ACP / A2A 开放协议',
+          nodes: ['ap', 'harness'],
+          desc: '理清智能体生态四大开放协议的分工：MCP 连外部工具数据、Skills 按需渐进披露 SOP、ACP 连编辑器前端、A2A 连跨组织智能体。',
+          links: [
+            { title: '03 · 平台工具协议：MCP / Skills / A2A 全景', path: 'courses/agent-platforms/chapters/03-tools-mcp-skills.html' },
+            { title: '01-F · Goose 全 MCP 命名空间路由与 Recipes', path: 'courses/goose/chapters/02-mcp-native-tool-router.html' },
+            { title: '01-D · Cline .clinerules 与按需 Skills 披露', path: 'courses/cline/chapters/06-clinerules-skills-mcp.html' },
+            { title: '01-C · OpenCode @general 与 ACP JSON-RPC', path: 'courses/opencode/chapters/06-task-subagent-and-acp.html' }
+          ]
+        },
+        {
+          id: 'rag',
+          label: '📚 企业知识库与生产级 RAG 闭环',
+          nodes: ['ap', 'kb', 'fn'],
+          desc: '涵盖版面解析、混合检索与前置 ACL 权限隔离、Golden Eval 离线门禁、在线 Trace 排障与 WeKnora 真实源码。',
+          links: [
+            { title: '02 · 知识系统三面分离核心架构', path: 'courses/knowledge-base/chapters/02-architecture.html' },
+            { title: '02 · 混合检索、RRF 与高阶召回', path: 'courses/knowledge-base/chapters/08-advanced-retrieval.html' },
+            { title: '02 · 在线可观测性与 4-Span 故障归因', path: 'courses/knowledge-base/chapters/12-observability.html' },
+            { title: '02 · 腾讯 WeKnora 源码深度解剖', path: 'courses/knowledge-base/chapters/16-weknora.html' }
+          ]
+        }
+      ];
+
+      const ROLES = [
+        {
+          id: 'harness-builder',
+          name: '🛠️ 自研 Coding Agent 工程师',
+          sub: '从零打造团队内部高可靠命令行 / IDE 研发智能体',
+          steps: [
+            ['01-B · Pi 减法哲学与四包全景', 'courses/pi/chapters/00-philosophy-and-monorepo.html'],
+            ['01-B · s03 单向 DAG 会话树分叉', 'courses/pi/chapters/03-dag-session-tree.html'],
+            ['01-C · s02 九级容错 Edit 替换器', 'courses/opencode/chapters/02-nine-stage-fuzzy-edit.html'],
+            ['01-C · s05 system[0/1] 分层缓存隔离', 'courses/opencode/chapters/05-layered-prompt-cache.html'],
+            ['01-D · s04 Shadow Git 隐藏快照回滚', 'courses/cline/chapters/04-shadow-git-checkpoints.html'],
+            ['01-D · s05 Linter 写后增量诊断自愈', 'courses/cline/chapters/05-linter-diagnostic-self-heal.html'],
+            ['01-E · s02 无行号事务型 apply_patch', 'courses/codex/chapters/02-structured-apply-patch.html'],
+            ['01-E · s04 Seatbelt/Landlock 原生沙箱', 'courses/codex/chapters/04-os-native-sandbox.html']
+          ]
+        },
+        {
+          id: 'platform-arch',
+          name: '🏛️ 企业 AI 平台架构师',
+          sub: '统筹平台控制面、多租户容器隔离、MCP 生态与自建 vs 选型',
+          steps: [
+            ['03 · 智能体平台三面分层架构', 'courses/agent-platforms/chapters/01-layered-architecture.html'],
+            ['03 · 工具协议：MCP / Skills / A2A', 'courses/agent-platforms/chapters/03-tools-mcp-skills.html'],
+            ['01-F · Goose oi-kit 可嵌入步进状态机', 'courses/goose/chapters/01-oikit-state-machine.html'],
+            ['01-F · 声明式参数化 Recipes 配方分发', 'courses/goose/chapters/06-declarative-recipes-and-acp.html'],
+            ['01-G · OpenHands V0 到 V1 SDK 重构复盘', 'courses/openhands/chapters/00-v0-eventstream-to-v1-sdk.html'],
+            ['01-G · 控制面与零密钥容器双平面隔离', 'courses/openhands/chapters/04-docker-runtime-and-security.html'],
+            ['03 · Coze / Dify / LangGraph 开源深评', 'courses/agent-platforms/chapters/08-opensource-deepdive.html'],
+            ['03 · 自建 vs 采购架构决策器', 'courses/agent-platforms/chapters/09-build-vs-buy.html']
+          ]
+        },
+        {
+          id: 'rag-eng',
+          name: '📚 知识库与 RAG 系统工程师',
+          sub: '攻克复杂文档解析、权限防越权、评测指标与生产容量规划',
+          steps: [
+            ['00 · 数据存储、B+Tree 与 HNSW 向量索引', 'foundations/data-and-retrieval.html'],
+            ['02 · 需求边界与 SLA 约束建模', 'courses/knowledge-base/chapters/01-requirements.html'],
+            ['02 · 可靠增量摄取与 DLQ 容错管线', 'courses/knowledge-base/chapters/03-ingestion.html'],
+            ['02 · 混合检索、RRF 与重排策略', 'courses/knowledge-base/chapters/08-advanced-retrieval.html'],
+            ['02 · 生成引用绑定与安全拒答门禁', 'courses/knowledge-base/chapters/10-generation.html'],
+            ['02 · 离线评测指标与在线 Trace 排障', 'courses/knowledge-base/chapters/12-observability.html'],
+            ['02 · WeKnora 企业级源码拆解', 'courses/knowledge-base/chapters/16-weknora.html'],
+            ['02 · 十万级文档生产容量与成本估算', 'courses/knowledge-base/chapters/18-production.html']
+          ]
+        },
+        {
+          id: 'infra-serving',
+          name: '🚀 大模型推理与私有化部署专家',
+          sub: '吃透 GPU Roofline、DeepSeek Flash 架构、PD 分离与多模型路由',
+          steps: [
+            ['00 · 计算机硬件、GPU 与 Roofline 模型', 'foundations/hardware-computing.html'],
+            ['00 · Transformer 与推理系统核心原理', 'foundations/llm-and-inference.html'],
+            ['04 · DeepSeek Flash 演进与定位全景', 'courses/model-deployment/chapters/00-evolution-and-positioning.html'],
+            ['04 · 40 层 CED 与 CSA2 (~890 B/tok KV)', 'courses/model-deployment/chapters/01-ced-and-csa2.html'],
+            ['04 · 196B Engram 稀疏记忆与 DSpark', 'courses/model-deployment/chapters/02-engram-and-dspark.html'],
+            ['04 · 算卡容量估算与单机 8 卡部署', 'courses/model-deployment/chapters/03-hardware-and-sizing.html'],
+            ['04 · 生产级 vLLM/SGLang 与 PD 分离架构', 'courses/model-deployment/chapters/04-production-deploy-vllm-sglang.html'],
+            ['04 · DeepSeek Flash vs Qwen / GLM 选型', 'courses/model-deployment/chapters/07-open-models-landscape.html']
+          ]
+        }
+      ];
+
+      function getDoneMap() {
+        try { return (JSON.parse(localStorage.getItem('ai_notebook_progress_v1') || '{}')).done || {}; } catch { return {}; }
+      }
+
+      // Render Pillars + SVG Graph
+      let activePillarId = 'cache';
+      const pillarsWrap = document.getElementById('gr-pillars');
+      function selectPillar(pid) {
+        activePillarId = pid;
+        const p = PILLARS.find(x => x.id === pid) || PILLARS[0];
+        pillarsWrap.innerHTML = PILLARS.map(x =>
+          `<button type="button" class="gr-pillar-btn${x.id === pid ? ' active' : ''}" data-pid="${x.id}">${x.label}</button>`
+        ).join('');
+        pillarsWrap.querySelectorAll('.gr-pillar-btn').forEach(b => b.addEventListener('click', () => selectPillar(b.dataset.pid)));
+
+        const activeSet = new Set(p.nodes);
+        document.querySelectorAll('#gr-svg .gr-node').forEach(n => {
+          const hit = activeSet.has(n.dataset.id);
+          n.classList.toggle('is-active', hit);
+          n.classList.toggle('is-dim', !hit);
+        });
+        document.querySelectorAll('#gr-edges .gr-edge').forEach(e => {
+          const hit = activeSet.has(e.dataset.from) && activeSet.has(e.dataset.to);
+          e.classList.toggle('is-hi', hit);
+          e.classList.toggle('is-dim', !hit);
+        });
+
+        const done = getDoneMap();
+        document.getElementById('gr-detail-tag').textContent = `CORE PILLAR · ${p.links.length} 篇核心穿透讲义`;
+        document.getElementById('gr-detail-title').textContent = p.label;
+        document.getElementById('gr-detail-desc').textContent = p.desc;
+        document.getElementById('gr-detail-links').innerHTML = p.links.map(l => {
+          const isDone = Boolean(done[l.path]);
+          return `<a class="gr-link-item${isDone ? ' is-done' : ''}" href="${l.path}"><span>${l.title}</span><small>${isDone ? '✓ 已掌握' : '阅读 →'}</small></a>`;
+        }).join('');
+      }
+
+      // Allow clicking SVG nodes directly to jump to a matching pillar
+      const nodeToPillar = { ap: 'protocols', harness: 'aci', kb: 'rag', md: 'cache', fn: 'sandbox' };
+      document.querySelectorAll('#gr-svg .gr-node').forEach(n => {
+        n.addEventListener('click', () => selectPillar(nodeToPillar[n.dataset.id] || 'cache'));
+      });
+
+      // Render Role Roadmaps
+      let activeRoleId = 'harness-builder';
+      const rolesWrap = document.getElementById('gr-roles');
+      function selectRole(rid) {
+        activeRoleId = rid;
+        const r = ROLES.find(x => x.id === rid) || ROLES[0];
+        rolesWrap.innerHTML = ROLES.map(x =>
+          `<button type="button" class="gr-role-card${x.id === rid ? ' active' : ''}" data-rid="${x.id}"><strong>${x.name}</strong><small>${x.sub}</small></button>`
+        ).join('');
+        rolesWrap.querySelectorAll('.gr-role-card').forEach(b => b.addEventListener('click', () => selectRole(b.dataset.rid)));
+
+        const done = getDoneMap();
+        const completed = r.steps.filter(s => done[s[1]]).length;
+        const nextStep = r.steps.find(s => !done[s[1]]) || r.steps[0];
+        document.getElementById('rm-title').textContent = r.name;
+        document.getElementById('rm-sub').textContent = r.sub;
+        document.getElementById('rm-stat').textContent = `已掌握 ${completed} / ${r.steps.length} 篇`;
+        const btn = document.getElementById('rm-next-btn');
+        btn.href = nextStep[1];
+        btn.textContent = completed === r.steps.length ? '全部通关 · 从第 1 篇复盘 →' : '继续下一篇未掌握章节 →';
+
+        document.getElementById('rm-steps').innerHTML = r.steps.map((s, i) => {
+          const isDone = Boolean(done[s[1]]);
+          return `<a class="gr-link-item${isDone ? ' is-done' : ''}" href="${s[1]}"><span><strong>${i + 1}.</strong> ${s[0]}</span><small>${isDone ? '✓ 已掌握' : '未学 →'}</small></a>`;
+        }).join('');
+      }
+
+      selectPillar('cache');
+      selectRole('harness-builder');
+    })();
+  </script>
+</body>
+</html>

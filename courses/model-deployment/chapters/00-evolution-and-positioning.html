@@ -102,6 +102,17 @@
 <p>为了让你一次建立完整闭环，本专题分为上下半场：<strong>第 00–02 章先把模型内部五大创新机制拆到公式与数据流级别</strong>（懂了内部原理，后面所有部署参数就不再是死记硬背的黑魔法）；<strong>第 03–06 章进入硬核工程实战</strong>（算卡与并行拓扑、单机 8 卡与多机 PD 分离生产部署架构图、vLLM/SGLang 逐参解析、量化与本地卸载、1M 长文与多模态调优排障）；<strong>第 07 章用一页与 Qwen、GLM 做清晰横向选型</strong>。</p>
 
 <h2>5. 检查点</h2>
+
+<h2>交互算账器：50 步长程 Coding Agent 的推理总成本对比（Dense vs Flash）</h2>
+<div class="lab" id="md00-budget-lab">
+  <div class="lab-head"><span>INTERACTIVE ECONOMICS CALCULATOR · AGENT LOOP BILLING</span><b>测算单次 50 步工具循环在传统大 Dense 模型与低激活 Flash 架构（含前缀缓存）下的真实账单差异</b></div>
+  <div class="lab-grid-inputs">
+    <label>单次任务工具循环步数<input type="range" id="md00-steps" min="10" max="100" step="5" value="50"></label>
+    <label>Prefix Cache 平均命中率（%）<input type="range" id="md00-hit" min="0" max="95" step="5" value="85"></label>
+  </div>
+  <pre id="md00-out"></pre>
+</div>
+
 <div class="checkpoint"><p>为什么说“重输入、多轮工具调用”的 Agent 负载，比传统单轮闲聊更能放大 DeepSeek-V4.1-Flash 的架构优势？</p><details><summary>展开参考答案</summary><p>多轮 Agent 每一步都要吞入数万至数十万 Token 的代码/文档与历史轨迹，生成仅数百 Token：1) CED 架构把 Prefill 激活压到 8B，直接砍半输入算力；2) CSA2 + FP4 把每 Token KV 压到 ~890 Bytes，使高并发驻留百万级前缀缓存（Prefix Cache / HiCache）成为可能；3) Decode 阶段配合 16B 激活与 DSpark 投机解码快速吐出结构化工具调用。</p></details></div>
 
       <div class="lesson-footer"><a href="../index.html">← 专题总览</a><a class="next" href="01-ced-and-csa2.html">下一章：01 · 核心架构深潜（上） →</a></div>
@@ -111,5 +122,27 @@
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
   
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function calc() {
+    const steps = parseInt($('md00-steps').value, 10);
+    const hit = parseInt($('md00-hit').value, 10) / 100;
+    const avgInTok = 32000;
+    const avgOutTok = 800;
+    const totalInM = (steps * avgInTok) / 1e6;
+    const totalOutM = (steps * avgOutTok) / 1e6;
+    // Reference pricing: Heavy Frontier ($15/M in, $3.75/M cached, $75/M out) vs Flash-tier ($0.28/M in, $0.07/M cached, $1.1/M out)
+    const heavyCost = totalInM * ((1 - hit) * 15 + hit * 3.75) + totalOutM * 75;
+    const flashCost = totalInM * ((1 - hit) * 0.28 + hit * 0.07) + totalOutM * 1.1;
+    $('md00-out').textContent =
+`任务总量：${steps} 步 × 平均 32K 输入 + 800 输出 = ${(totalInM).toFixed(2)}M 输入 Token · 缓存命中 ${Math.round(hit * 100)}%
+• 重型旗舰模型全程跑完：约 $${heavyCost.toFixed(2)} / 次任务
+• Flash 低激活主力架构：约 $${flashCost.toFixed(3)} / 次任务（成本相差 ${(heavyCost / Math.max(0.001, flashCost)).toFixed(1)} 倍！）
+→ 结论：Agent 时代 95%+ Token 是重复扫描的输入历史，低激活参数 + 高缓存命中率直接决定了 Agent 能否规模化普及。`;
+  }
+  if ($('md00-steps')) { ['md00-steps', 'md00-hit'].forEach(id => $(id).addEventListener('input', calc)); calc(); }
+})();
+</script>
 </body>
 </html>

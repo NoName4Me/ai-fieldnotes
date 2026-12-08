@@ -151,6 +151,18 @@
             </div>
             <pre class="pg-pre" id="pg-inspector"></pre>
           </div>
+
+          <div class="pg-card" id="pg-live-card" style="border-color:var(--accent-border);">
+            <div class="pg-card-head">
+              <strong>本机真实 Python 内核执行台</strong>
+              <span id="pg-live-status" class="pg-badge info">检测本机 Bridge…</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+              <button type="button" class="pg-btn primary" id="btn-live-stage" disabled>⚡ 实跑当前阶段 Python 代码</button>
+              <button type="button" class="pg-btn" id="btn-live-bench" disabled>🏆 实跑 6 架构统一压测</button>
+            </div>
+            <pre class="pg-pre" id="pg-live-out">提示：在本地终端运行 python3 workbench.py serve 8000 启动服务，即可在此直接点击真实执行你 Mac 上的 nano_*.py 源码与压测套件！</pre>
+          </div>
         </div>
       </div>
     </section>
@@ -420,7 +432,54 @@
           stopPlay();
           activeKey = b.dataset.k;
           stepIdx = 0;
-          renderAll();
+    
+      // Auto-detect local workbench.py live execution bridge
+      const liveStatus = document.getElementById('pg-live-status');
+      const liveStageBtn = document.getElementById('btn-live-stage');
+      const liveBenchBtn = document.getElementById('btn-live-bench');
+      const liveOut = document.getElementById('pg-live-out');
+
+      fetch('/api/health')
+        .then(r => r.ok ? r.json() : Promise.reject())
+        .then(d => {
+          if (d && d.ok) {
+            liveStatus.className = 'pg-badge ok';
+            liveStatus.textContent = '● 本机内核已连接';
+            liveStageBtn.disabled = false;
+            liveBenchBtn.disabled = false;
+            liveOut.textContent = '已连接到本机 workbench.py 实时执行引擎！点击上方按钮即可在本机真实执行当前所选 Harness 阶段的 Python 代码或 6 架构压测。';
+          }
+        })
+        .catch(() => {
+          liveStatus.className = 'pg-badge info';
+          liveStatus.textContent = '纯静态演示模式';
+        });
+
+      liveStageBtn.addEventListener('click', async () => {
+        const stId = HARNESSES[activeKey].stages[stepIdx].id;
+        liveOut.textContent = `正在本机执行 nano_${activeKey}.py --stage ${stId} ...`;
+        try {
+          const res = await fetch(`/api/run-stage?harness=${encodeURIComponent(activeKey)}&stage=${encodeURIComponent(stId)}`).then(r => r.json());
+          liveOut.textContent = `$ ${res.command}\n(exit_code=${res.exit_code})\n\n${res.stdout || res.stderr || '(no output)'}`;
+        } catch (err) {
+          liveOut.textContent = `执行失败：${err}`;
+        }
+      });
+
+      liveBenchBtn.addEventListener('click', async () => {
+        liveOut.textContent = '正在本机并发实跑 6 大开源 Harness 统一工程压力基准...';
+        try {
+          const res = await fetch('/api/run-benchmark').then(r => r.json());
+          if (!res.ok) { liveOut.textContent = res.stderr || 'Benchmark error'; return; }
+          liveOut.textContent = res.results.map(r =>
+            `${r.harness.padEnd(15)} | ${r.security_gate.padEnd(30)} | ${r.edit_resilience.padEnd(26)} | ${r.elapsed_ms} ms`
+          ).join('\n');
+        } catch (err) {
+          liveOut.textContent = `压测失败：${err}`;
+        }
+      });
+
+      renderAll();
         }));
       }
 

@@ -146,6 +146,18 @@
 
 <h2>5. 实践验收</h2>
 
+
+<h2>交互计算器：为什么生产 Agent 要看 Pass^k 而不只是 Pass@k？</h2>
+<p>学术刷榜常看 <code>Pass@k</code>（跑 k 次只要有 1 次蒙对就算成功），但线上生产交付看的是 <code>Pass^k</code>（连续跑 k 次<strong>每一次都稳定成功</strong>的概率 $= p^k$）！拖动滑块感受单次成功率从 80% 提升到 98% 在生产中的震撼差距：</p>
+<div class="lab" id="dsh15-passk-lab">
+  <div class="lab-head"><span>INTERACTIVE RELIABILITY CALCULATOR · PASS@K VS PASS^K</span><b>计算单步/单次可靠性在连续 k 次生产交付中的复利效应</b></div>
+  <div class="lab-grid-inputs">
+    <label>单次任务成功率 p（%）<input type="range" id="dsh15-p" min="50" max="99" value="82"></label>
+    <label>连续执行次数 k<input type="range" id="dsh15-k" min="2" max="10" value="5"></label>
+  </div>
+  <pre id="dsh15-out"></pre>
+</div>
+
 <div class="checkpoint">
 <p>为一个工单处理 Agent 构建 20 例最小回归集（5 正常、5 边界、5 工具失败、5 安全越权），并为每一类写出至少 2 条确定性断言。</p>
 <details>
@@ -159,5 +171,22 @@
 
 </article>
 </main>
-<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body>
+<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function calc() {
+    const p = parseInt($('dsh15-p').value, 10) / 100;
+    const k = parseInt($('dsh15-k').value, 10);
+    const passAtK = (1 - Math.pow(1 - p, k)) * 100;
+    const passPowK = Math.pow(p, k) * 100;
+    $('dsh15-out').textContent =
+`单次成功率 p = ${Math.round(p * 100)}% · 连续执行 k = ${k} 次：
+• Pass@${k}（至少成功 1 次 · 刷榜指标）：${passAtK.toFixed(1)}%
+• Pass^${k}（连续 ${k} 次全部稳定成功 · 真实生产口碑）：${passPowK.toFixed(1)}%
+→ 工程洞察：当 p=82% 时 Pass@5 高达 99.98% 看似完美，但 Pass^5 只有 37.1%（用户用 5 次崩 3 次）！这正是我们死磕容错编辑、ACI 语法门禁与状态恢复的核心意义。`;
+  }
+  if ($('dsh15-p')) { ['dsh15-p', 'dsh15-k'].forEach(id => $(id).addEventListener('input', calc)); calc(); }
+})();
+</script>
+</body>
 </html>

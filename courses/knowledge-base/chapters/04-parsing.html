@@ -131,6 +131,22 @@
 <p>可建立页覆盖率、字符错误率、表格单元格 F1、阅读顺序准确率、标题层级准确率、坐标定位误差、每页成本和人工修正率。评估时应按文档类型分层采样，而不是只看总体平均。</p>
 
 <h2>检查点</h2>
+
+<h2>交互解析路由器：按文档版面复杂度自动匹配最优解析管线</h2>
+<div class="lab" id="kb04-parse-lab">
+  <div class="lab-head"><span>INTERACTIVE ROUTER · DOCUMENT PARSING PIPELINE</span><b>避免“杀鸡用牛刀”或“纯文本硬抽毁表格”</b></div>
+  <div class="lab-grid-inputs">
+    <label>输入文档物理特征
+      <select id="kb04-doc">
+        <option value="md">研发 Wiki Markdown / Confluence HTML（结构清晰）</option>
+        <option value="fin">上市公司年报 PDF（含双栏排版 + 跨页合并单元格财报）</option>
+        <option value="scan">手机翻拍合同扫描件（倾斜印章 + 手写批注）</option>
+      </select>
+    </label>
+  </div>
+  <pre id="kb04-out"></pre>
+</div>
+
 <div class="checkpoint">
 <p>扫描合同 OCR 出了 98% 字符准确率，是否可以直接进入索引？</p>
 <details>
@@ -169,5 +185,19 @@
 <div class="lesson-footer"><a href="03-ingestion.html">← 03 · 数据接入</a><a class="next" href="05-chunking.html">下一章：05 · 切分与表示 →</a></div>
 </article>
 </main>
-<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body>
+<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+(() => {
+  const m = {
+    md: `[最优管线：零 GPU 规则 AST 解析器]
+按 H1/H2/H3 标题树保留父级路径面包屑与代码块完整性，吞吐 > 2,000 页/秒，成本接近 0 ✅`,
+    fin: `[最优管线：版面检测 + 表格结构还原（MinerU / Docling / VLM 辅助）]
+先恢复双栏阅读顺序，再将跨页合并表转为带完整表头的 HTML/Markdown 表格，杜绝纯文本抽取把两列数字拼串 ✅`,
+    scan: `[最优管线：图像纠偏去噪 + 视觉大模型（VLM）直出结构化 Markdown]
+传统 OCR 极易把红色公章叠字识别成乱码；用多模态视觉模型直出语义段落并保留原页截图锚点供人工核验 ✅`
+  };
+  const sel = document.getElementById('kb04-doc'), out = document.getElementById('kb04-out');
+  if (sel && out) { sel.addEventListener('change', () => out.textContent = m[sel.value]); out.textContent = m.md; }
+})();
+</script>
+</body>
 </html>

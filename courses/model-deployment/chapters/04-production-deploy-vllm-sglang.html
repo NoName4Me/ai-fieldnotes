@@ -199,6 +199,17 @@ server {
 python3 -m sglang.bench_serving   --backend sglang   --host 127.0.0.1 --port 30000   --dataset-name random   --random-input-len 32768   --random-output-len 512   --num-prompts 100   --request-rate 2</code></pre></div>
 
 <h2>6. 检查点</h2>
+
+<h2>交互规划器：PD 分离（Prefill / Decode 节点配比）吞吐测算器</h2>
+<div class="lab" id="md04-pd-lab">
+  <div class="lab-head"><span>INTERACTIVE SIZER · PREFILL-DECODE DISAGGREGATION RATIO</span><b>按业务输入/输出长度比自动推算最优 P:D 节点比例，杜绝长输入阻塞在线吐字</b></div>
+  <div class="lab-grid-inputs">
+    <label>平均请求输入长度（K Tokens）<input type="range" id="md04-in" min="2" max="256" step="2" value="48"></label>
+    <label>平均请求输出长度（Tokens）<input type="range" id="md04-outtok" min="100" max="4000" step="100" value="600"></label>
+  </div>
+  <pre id="md04-out"></pre>
+</div>
+
 <div class="checkpoint"><p>为什么在 DeepSeek-V4.1-Flash 上做 PD 分离（Prefill 与 Decode 跨节点分离）比在传统 70B GQA 模型上做 PD 分离网络压力小得多？</p><details><summary>展开参考答案</summary><p>PD 分离最大的工程瓶颈是“Prefill 节点算完后必须把整段输入产生的 KV Cache 通过网络传给 Decode 节点”。传统 70B GQA 模型每 Token KV 约 320 KB，100K 输入要传 ~32 GB 数据，极易打满网卡；而 V4.1-Flash 每 Token KV 仅 ~890 Bytes，100K 输入只需传 ~89 MB，传输量缩小了 300 多倍，普通高速 RDMA 毫秒级即可传完。</p></details></div>
 
       <div class="lesson-footer"><a href="03-hardware-and-topology.html">← 03 · 上一章</a><a class="next" href="05-quantization-and-local.html">下一章：05 · 量化原理与轻量折中 →</a></div>
@@ -208,5 +219,23 @@ python3 -m sglang.bench_serving   --backend sglang   --host 127.0.0.1 --port 300
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
   
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function calc() {
+    const inK = parseInt($('md04-in').value, 10);
+    const outT = parseInt($('md04-outtok').value, 10);
+    const ratio = (inK * 1000) / outT;
+    let rec = '1P : 1D（均衡型对话/编码负载）';
+    if (ratio > 60) rec = '2P : 1D 或 3P : 1D（重输入长上下文 Agent / RAG 负载，优先加厚 Prefill 池防 TTFT 排队）';
+    else if (ratio < 15) rec = '1P : 2D 或 1P : 3D（长思维链 Reasoning 重输出负载，优先加厚 Decode 池保 TPOT 流畅）';
+    $('md04-out').textContent =
+`输入/输出长度比 = ${inK}K : ${outT}（约 ${ratio.toFixed(1)} : 1）
+• 推荐集群 PD 分离配比：${rec}
+• 关键参数提示：务必开启 RadixAttention / Prefix Caching 与 Chunked Prefill，并确保跨机 KV 传输走 RDMA / InfiniBand。`;
+  }
+  if ($('md04-in')) { ['md04-in', 'md04-outtok'].forEach(id => $(id).addEventListener('input', calc)); calc(); }
+})();
+</script>
 </body>
 </html>

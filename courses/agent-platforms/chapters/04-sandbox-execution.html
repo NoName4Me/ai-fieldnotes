@@ -85,6 +85,23 @@
   --cpus="1.0" --memory="1g" --memory-swap="1g" --pids-limit=64   --network=sandbox-egress-only \          # 仅连受控出站代理网桥，与业务内网物理隔离
   ai-sandbox-python:3.12 python3 -I /runner/exec.py</code></pre></div>
 <h2>4. 检查点</h2>
+
+<h2>交互容量器：多租户 MicroVM / 容器沙箱预热池（Warm Pool）测算</h2>
+<div class="lab" id="ap04-pool-lab">
+  <div class="lab-head"><span>INTERACTIVE SIZER · SANDBOX ISOLATION &amp; WARM POOL</span><b>按峰值并发与隔离级别估算冷启动延迟、所需预热池实例数与宿主机内存开销</b></div>
+  <div class="lab-grid-inputs">
+    <label>沙箱隔离引擎选型
+      <select id="ap04-eng">
+        <option value="vm">Firecracker MicroVM（独立 Guest 内核，强多租户安全，单实例 ~128MB）</option>
+        <option value="gvisor">gVisor (runsc)（用户态拦截内核系统调用，单实例 ~64MB）</option>
+        <option value="docker">标准 Docker Container（共享宿主机内核，轻量但需严控逃逸面，~32MB）</option>
+      </select>
+    </label>
+    <label>峰值并发执行任务数<input type="range" id="ap04-qps" min="10" max="500" step="10" value="80"></label>
+  </div>
+  <pre id="ap04-out"></pre>
+</div>
+
 <div class="checkpoint"><p>如果 Agent 需要在沙箱里调用企业内部 GitLab API，为什么不要直接把 <code>GITLAB_TOKEN</code> 注入到沙箱的环境变量中？</p><details><summary>展开参考答案</summary><p>沙箱中运行的是模型生成代码或外部不可信仓库代码（如恶意 <code>npm postinstall</code> 脚本）。环境变量对沙箱内所有进程明文可读，极易被窃取外泄。更安全的做法是由沙箱外的可信代理网关持有 Token，只对允许的域名与接口路径注入认证头，沙箱本身永不接触原始密钥。</p></details></div>
 
       <div class="lesson-footer"><a href="03-tools-mcp-skills.html">← 03 · 工具与协作协议</a><a class="next" href="05-memory-knowledge.html">下一章：05 · 平台的记忆、会话与知识底座集成 →</a></div>
@@ -94,5 +111,26 @@
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
   
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function calc() {
+    const eng = $('ap04-eng').value;
+    const peak = parseInt($('ap04-qps').value, 10);
+    const meta = {
+      vm: { mb: 128, cold: '140ms (快照恢复)', sec: '极高（硬件虚拟化边界）' },
+      gvisor: { mb: 64, cold: '220ms', sec: '高（系统调用用户态拦截）' },
+      docker: { mb: 32, cold: '180ms', sec: '中（共享宿主机内核，务必配合无密钥双平面）' }
+    }[eng];
+    const warmPool = Math.max(5, Math.ceil(peak * 0.25));
+    const totalGb = ((peak + warmPool) * meta.mb) / 1024;
+    $('ap04-out').textContent =
+`隔离强度：${meta.sec} · 预热领用延迟：${meta.cold}
+• 建议常驻空闲暖池（Warm Pool）：${warmPool} 个实例（吸收 25% 突发洪峰零冷启动）
+• 峰值总内存预算（含暖池共 ${peak + warmPool} 实例）：约 ${totalGb.toFixed(1)} GB RAM ✅`;
+  }
+  if ($('ap04-eng')) { ['ap04-eng', 'ap04-qps'].forEach(id => $(id).addEventListener('input', calc)); calc(); }
+})();
+</script>
 </body>
 </html>

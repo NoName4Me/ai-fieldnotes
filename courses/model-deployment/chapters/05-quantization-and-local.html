@@ -70,6 +70,23 @@ llama-server   -m /Models/DeepSeek-V4.1-Flash-UD-Q4_K_XL.gguf   --alias deepseek
 llama-server   -m /data/gguf/DeepSeek-V4-Flash-UD-Q4_K_XL.gguf   -ngl 999   -ot ".ffn_.*_exps.=CPU"   --threads 32   -fa   -c 32768   --port 8080</code></pre></div>
 
 <h2>4. 检查点</h2>
+
+<h2>交互显存与带宽瓶颈测算器：FP16 / FP8 / NVFP4 与混合卸载</h2>
+<div class="lab" id="md05-quant-lab">
+  <div class="lab-head"><span>INTERACTIVE CALCULATOR · QUANTIZATION &amp; MEMORY BANDWIDTH ROOF</span><b>对比不同权重精度下的静态显存占用与单并发理论极限生成速度（Token/s）</b></div>
+  <div class="lab-grid-inputs">
+    <label>量化精度档位
+      <select id="md05-q">
+        <option value="fp8">FP8 (E4M3 · 1 Byte/param，H100/H200 生产首选)</option>
+        <option value="nvfp4">Blackwell NVFP4 (0.5 Byte/param，极致显存与带宽翻倍)</option>
+        <option value="fp16">BF16 / FP16 (2 Bytes/param，基准对照)</option>
+      </select>
+    </label>
+    <label>活跃参数量（B，如 MoE 单步激活 8B–37B）<input type="range" id="md05-act" min="4" max="64" step="2" value="16"></label>
+  </div>
+  <pre id="md05-out"></pre>
+</div>
+
 <div class="checkpoint"><p>为什么在“单张 24GB GPU + 384GB DDR5 内存”的工作站上，用 <code>-ot ".ffn_.*_exps.=CPU"</code>（按组件类型卸载路由专家）远快于传统的“前 10 层放 GPU、后 30 层全部放 CPU”？</p><details><summary>展开参考答案</summary><p>如果按层号一刀切把后 30 层全放 CPU，那么后 30 层里计算密集且需要扫全量上下文的<strong>注意力层与共享专家</strong>也被迫在慢速 CPU 上跑；而用 <code>-ot</code> 只把稀疏路由专家留在 CPU，全部 40 层的注意力、KV Cache 和共享专家都留在高速 GPU HBM 里，CPU 只负责计算被路由选中的极少量专家 FFN，最大化发挥了两边硬件各自的长处。</p></details></div>
 
       <div class="lesson-footer"><a href="04-production-deploy-vllm-sglang.html">← 04 · 上一章</a><a class="next" href="06-agent-long-context-practice.html">下一章：06 · 实战用好 DeepSeek Flash →</a></div>
@@ -79,5 +96,23 @@ llama-server   -m /data/gguf/DeepSeek-V4-Flash-UD-Q4_K_XL.gguf   -ngl 999   -ot 
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
   
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  function calc() {
+    const q = $('md05-q').value;
+    const actB = parseInt($('md05-act').value, 10);
+    const bpp = q === 'fp16' ? 2.0 : (q === 'fp8' ? 1.0 : 0.52);
+    const readGB = actB * bpp;
+    const h200Bw = 4800; // 4.8 TB/s HBM3e
+    const roofTps = (h200Bw * 0.72) / readGB; // ~72% practical HBM utilization
+    $('md05-out').textContent =
+`单步 Decode 需读取活跃权重：${actB}B × ${bpp} B/param ≈ ${readGB.toFixed(1)} GB
+• 单卡 H200 (4.8 TB/s, 72% 实效带宽) 单并发 Roofline 上限：约 ${Math.round(roofTps)} tokens/s
+• 工程启示：Decode 阶段严格受显存带宽限制（Memory-Bound），FP8/NVFP4 不仅省显存，更直接把单流生成速度拉高 2x–4x ✅`;
+  }
+  if ($('md05-q')) { ['md05-q', 'md05-act'].forEach(id => $(id).addEventListener('input', calc)); calc(); }
+})();
+</script>
 </body>
 </html>

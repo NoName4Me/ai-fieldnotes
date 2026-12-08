@@ -137,6 +137,22 @@ def analyze_incident(session_id: str, dashboard_png: str, runbook_text: str, que
 </tbody></table>
 
 <h2>4. 检查点</h2>
+
+<h2>交互排障树：1M 长上下文与多模态线上故障快速定界</h2>
+<div class="lab" id="md06-triage-lab">
+  <div class="lab-head"><span>INTERACTIVE RUNBOOK · 1M CONTEXT INCIDENT TRIAGE</span><b>选择线上告警症状，立即给出排障顺序与配置修复方案</b></div>
+  <div class="lab-grid-inputs">
+    <label>选择线上观测到的典型长上下文故障
+      <select id="md06-inc">
+        <option value="preempt">症状 1：高并发 256K 请求时日志频繁打印 KV Cache Preemption / Swapped out</option>
+        <option value="vision">症状 2：接入 20 张高分辨率截图后请求突然报 Context Exceeded 或 TTFT 飙至 15 秒</option>
+        <option value="cliff">症状 3：同一个长会话第 2 轮起缓存命中率从 90% 突然跌到 0%</option>
+      </select>
+    </label>
+  </div>
+  <pre id="md06-out"></pre>
+</div>
+
 <div class="checkpoint"><p>你在接入 DeepSeek-V4.1-Flash 构建研发代码助手时，希望把用户当前打开的“光标所在行号与当前系统时间”传给模型。这行信息应该放在消息列表的什么位置？为什么？</p><details><summary>展开参考答案</summary><p>必须放在<strong>最后一条用户消息（或紧邻末尾的 Runtime Context 快照）</strong>中，绝对不能拼进第一条 System Prompt。这样前面的 System Prompt、工具定义、仓库长期上下文和历史对话全部保持字节级不变，可 100% 命中 GPU/HiCache 前缀缓存，每轮只对末尾新增的几十个 Token 做增量计算。</p></details></div>
 
       <div class="lesson-footer"><a href="05-quantization-and-local.html">← 05 · 上一章</a><a class="next" href="07-open-models-landscape.html">下一章：07 · 热门开源模型简洁横向对比 →</a></div>
@@ -146,5 +162,19 @@ def analyze_incident(session_id: str, dashboard_png: str, runbook_text: str, que
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
   
+<script>
+(() => {
+  const m = {
+    preempt: `[根因：并发 KV 峰值击穿 HBM 水位]
+止血方案：1) 开启 FP8/FP4 KV Cache 量化（CSA2 压至 ~890 B/tok）；2) 下调 max-num-seqs 限制并发并启用 HiCache CPU 卸载；3) 生产集群切换 PD 分离架构 ✅`,
+    vision: `[根因：未压缩原始 4K PNG 图像分块产生数万 Vision Tokens]
+止血方案：在客户端/网关层对超过 1568px 的截图做等比缩放与低频历史图片裁剪（仅保留最近 2 轮截图原图，旧截图替换为文本摘要）✅`,
+    cliff: `[根因：前缀被动态字符或非确定性工具排序破坏]
+止血方案：检查每次请求的 System Prompt 与 tools[] 数组顺序是否按名称稳定排序，严禁在顶部插入秒级时间戳或随机 RequestID ✅`
+  };
+  const sel = document.getElementById('md06-inc'), out = document.getElementById('md06-out');
+  if (sel && out) { sel.addEventListener('change', () => out.textContent = m[sel.value]); out.textContent = m.preempt; }
+})();
+</script>
 </body>
 </html>

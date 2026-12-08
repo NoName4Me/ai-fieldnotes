@@ -135,6 +135,22 @@
 <div class="source-links"><a href="https://github.com/neo4j/neo4j-graphrag-python">Neo4j GraphRAG Python ↗</a><a href="https://github.com/microsoft/graphrag">Microsoft GraphRAG ↗</a></div>
 
 <h2>检查点</h2>
+
+<h2>交互决策器：Hybrid RAG 够用，还是必须上 GraphRAG？</h2>
+<div class="lab" id="kb09-graph-lab">
+  <div class="lab-head"><span>INTERACTIVE ROI EVALUATOR · HYBRID RAG VS GRAPHRAG</span><b>评估建图成本与多跳全局推理收益的真实盈亏平衡点</b></div>
+  <div class="lab-grid-inputs">
+    <label>核心业务查询模式
+      <select id="kb09-q">
+        <option value="fact">单文档精准事实查询（如“某接口错误码 4003 怎么排查”）</option>
+        <option value="global">跨百份报告的全局主题归纳（如“汇总本季度所有客户投诉的 Top 5 系统性根因”）</option>
+        <option value="hop">3 跳以上实体关系穿透（如“查出间接持股超过 20% 且涉及关联交易的供应商链路”）</option>
+      </select>
+    </label>
+  </div>
+  <pre id="kb09-out"></pre>
+</div>
+
 <div class="checkpoint">
 <p>某段文本抽取出“团队 A 管理服务 B”关系。能否直接将其作为企业组织结构的权威关系？</p>
 <details>
@@ -145,5 +161,19 @@
 <div class="lesson-footer"><a href="08-advanced-retrieval.html">← 08 · 高级检索</a><a class="next" href="10-generation.html">下一章：10 · 生成与引用 →</a></div>
 </article>
 </main>
-<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script></body>
+<script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
+(() => {
+  const m = {
+    fact: `[强烈建议：Hybrid RAG (BM25 + Dense + Rerank) 即可完胜]
+不要盲目上 GraphRAG！建图抽取实体关系会带来 10x–30x 的离线 LLM Token 成本，对单点事实查询反而拖慢延迟且无明显增益 ✅`,
+    global: `[推荐：社区摘要型 GraphRAG（Community Summaries）]
+常规 Top-K 检索只能看到局部 5 个切片，无法回答“全局汇总”问题；基于图社区聚类预生成层次摘要能一击命中 ✅`,
+    hop: `[推荐：实体图谱 + Cypher/SQL 结构化查询混合路由]
+让模型生成确定性图遍历查询（2–4 跳路径检索），避免多轮向量模糊检索在中间跳丢失关键桥接实体 ✅`
+  };
+  const sel = document.getElementById('kb09-q'), out = document.getElementById('kb09-out');
+  if (sel && out) { sel.addEventListener('change', () => out.textContent = m[sel.value]); out.textContent = m.fact; }
+})();
+</script>
+</body>
 </html>

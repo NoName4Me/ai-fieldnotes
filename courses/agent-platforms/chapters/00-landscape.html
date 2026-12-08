@@ -76,6 +76,22 @@
 <tr><td><strong>高并发流量隔离</strong></td><td>所有应用抢同一个连接池和队列</td><td>VIP 在线客服队列与后台批量周报生成队列物理隔离，防止慢任务饿死核心业务</td></tr>
 </tbody></table>
 <h2>4. 检查点</h2>
+
+<h2>交互定界仪：你的需求该选 Runtime、Framework 还是 Platform？</h2>
+<div class="lab" id="ap00-cls-lab">
+  <div class="lab-head"><span>INTERACTIVE CLASSIFIER · RUNTIME VS FRAMEWORK VS PLATFORM</span><b>切换团队当前真实诉求，判断最合理的建设层级避免过度工程</b></div>
+  <div class="lab-grid-inputs">
+    <label>团队核心业务目标
+      <select id="ap00-goal">
+        <option value="cli">给 30 名工程师做内部命令行代码重构与 PR 审查工具</option>
+        <option value="biz">让非技术运营/客服团队通过拖拽编排 50 个多租户业务机器人并统计费用</option>
+        <option value="custom">研发高定制垂直代码编排流，需要强类型状态图与细粒度 Checkpoint</option>
+      </select>
+    </label>
+  </div>
+  <pre id="ap00-out"></pre>
+</div>
+
 <div class="checkpoint"><p>为什么很多团队上了低代码智能体平台半年后，复杂核心业务还是会回退到代码框架（如 LangGraph 或自研 Harness）？</p><details><summary>展开参考答案</summary><p>可视化画布擅长表达中低复杂度的流程编排和跨角色协作，但当业务需要深层嵌套循环、精细并发取消、Git Code Review、单元测试和复杂状态迁移时，画布的调试与版本合并成本会陡增。最佳实践往往是“平台管控制面/网关/治理/发布，高复杂核心 Agent 以代码服务接入平台”。</p></details></div>
 
       <div class="lesson-footer"><a href="../index.html">← 智能体平台总览</a><a class="next" href="01-architecture.html">下一章：01 · 平台总体架构 →</a></div>
@@ -85,5 +101,19 @@
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
   
+<script>
+(() => {
+  const m = {
+    cli: `[推荐层级：Agent Harness / Runtime]
+直接参考 01 大专题（Pi / OpenCode / Codex CLI），聚焦本地工具 ACI、缓存与内核沙箱，切忌一上来硬搭重型可视化拖拽平台 ✅`,
+    biz: `[推荐层级：Agent Platform]
+需要完整的控制面（租户 RBAC、配额计费、版本灰度、审计与知识库挂接），优先基于 Coze Studio / Dify 二次开发 ✅`,
+    custom: `[推荐层级：Agent Framework / Embeddable State Machine]
+推荐采用 LangGraph 或 Goose oi-kit 式显式步进状态机，把编排逻辑保留在 Git 版本控制的代码里 ✅`
+  };
+  const sel = document.getElementById('ap00-goal'), out = document.getElementById('ap00-out');
+  if (sel && out) { sel.addEventListener('change', () => out.textContent = m[sel.value]); out.textContent = m.cli; }
+})();
+</script>
 </body>
 </html>

@@ -118,7 +118,9 @@
         { label: '工作台', href: 'index.html', active: false, mobileHide: false },
         { label: 'Agent Harness', href: 'courses/harness/index.html', active: isHarness, mobileHide: true },
         { label: '演练场', href: 'playground.html', active: curPath === 'playground.html', mobileHide: false },
+        { label: '生成器', href: 'builder.html', active: curPath === 'builder.html', mobileHide: true },
         { label: '自测台', href: 'study.html', active: curPath === 'study.html', mobileHide: false },
+        { label: '图谱', href: 'graph.html', active: curPath === 'graph.html', mobileHide: true },
         { label: '知识系统', href: 'courses/knowledge-base/index.html', active: curPath.startsWith('courses/knowledge-base/'), mobileHide: true },
         { label: '智能体平台', href: 'courses/agent-platforms/index.html', active: curPath.startsWith('courses/agent-platforms/'), mobileHide: true },
         { label: '模型部署', href: 'courses/model-deployment/index.html', active: curPath.startsWith('courses/model-deployment/'), mobileHide: true },
@@ -167,6 +169,20 @@
       });
       tools.appendChild(themeBtn);
       updateThemeIcon(document.documentElement.getAttribute('data-theme') || 'light');
+    }
+
+    if (!document.getElementById('wb-help-btn')) {
+      const helpBtn = document.createElement('button');
+      helpBtn.id = 'wb-help-btn';
+      helpBtn.type = 'button';
+      helpBtn.className = 'theme-toggle';
+      helpBtn.textContent = '?';
+      helpBtn.style.fontFamily = 'var(--mono)';
+      helpBtn.style.fontWeight = '700';
+      helpBtn.title = '快捷键与阅读偏好 (?)';
+      helpBtn.setAttribute('aria-label', '快捷键与阅读偏好');
+      helpBtn.addEventListener('click', openHelpDialog);
+      tools.appendChild(helpBtn);
     }
   }
 
@@ -256,6 +272,26 @@
         meta: '自测台',
         url: toSiteUrl('study.html'),
         search: 'study quiz 自测 刷题 面试 检查点 笔记 收藏 复习'.toLowerCase(),
+        done: false
+      },
+      {
+        kind: 'chapters',
+        group: '交互演练工作台',
+        no: 'MAP',
+        title: '全栈 AI 系统知识图谱与按角色定制学习路线规划器',
+        meta: '知识图谱',
+        url: toSiteUrl('graph.html'),
+        search: 'graph map 图谱 路线 规划 角色 kv cache 沙箱 aci mcp'.toLowerCase(),
+        done: false
+      },
+      {
+        kind: 'harness',
+        group: '交互演练工作台',
+        no: 'BUILD',
+        title: '融合版 Harness 架构生成器 · 六层配方权衡与可运行 Python 骨架导出',
+        meta: '架构生成器',
+        url: toSiteUrl('builder.html'),
+        search: 'builder fusion 架构 生成器 adr starter 配方 混搭 python'.toLowerCase(),
         done: false
       }
     );
@@ -824,8 +860,77 @@
       } else if (e.key === 'n' || e.key === 'N') {
         const nb = document.getElementById('wb-notes-btn');
         if (nb) { e.preventDefault(); nb.click(); }
+      } else if (e.key === '?') {
+        e.preventDefault();
+        openHelpDialog();
+      } else if (e.key === 'Escape') {
+        const bd = document.getElementById('wb-notes-backdrop');
+        const dr = document.getElementById('wb-notes-drawer');
+        if (bd && dr && dr.classList.contains('open')) {
+          bd.classList.remove('open');
+          dr.classList.remove('open');
+        }
       }
     });
+  }
+
+  const FONT_KEY = 'ai_notebook_font_size';
+  function applyFontSize(sz) {
+    const val = ['sm', 'md', 'lg'].includes(sz) ? sz : 'md';
+    document.documentElement.setAttribute('data-font-size', val);
+    try { localStorage.setItem(FONT_KEY, val); } catch {}
+  }
+
+  let helpDialog = null;
+  function openHelpDialog() {
+    if (!helpDialog) {
+      helpDialog = document.createElement('dialog');
+      helpDialog.className = 'help-dialog';
+      helpDialog.setAttribute('aria-label', '快捷键与阅读偏好');
+      helpDialog.innerHTML = `
+        <div class="help-head">
+          <strong>工作台快捷键与阅读偏好</strong>
+          <button type="button" class="wb-mini-btn" id="wb-help-close">ESC 关闭</button>
+        </div>
+        <div class="help-body">
+          <div class="help-grid">
+            <div class="help-row"><span>全局搜索（含 674 小节）</span><span><kbd>⌘K</kbd> / <kbd>/</kbd></span></div>
+            <div class="help-row"><span>专注阅读模式（居中单栏）</span><kbd>Z</kbd></div>
+            <div class="help-row"><span>打开本章个人笔记与收藏</span><kbd>N</kbd></div>
+            <div class="help-row"><span>标记 / 取消本章已掌握</span><kbd>M</kbd></div>
+            <div class="help-row"><span>上一章 / 下一章快速翻页</span><span><kbd>[</kbd> / <kbd>]</kbd></span></div>
+            <div class="help-row"><span>打开本快捷键与字号面板</span><kbd>?</kbd></div>
+          </div>
+          <div class="help-font-bar">
+            <span>正文字号舒适度</span>
+            <div class="help-font-pills">
+              <button type="button" class="wb-mini-btn" data-fs="sm">紧凑 15px</button>
+              <button type="button" class="wb-mini-btn" data-fs="md">标准 16px</button>
+              <button type="button" class="wb-mini-btn" data-fs="lg">舒适 17.5px</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(helpDialog);
+      helpDialog.querySelector('#wb-help-close').addEventListener('click', () => helpDialog.close());
+      helpDialog.addEventListener('click', (e) => { if (e.target === helpDialog) helpDialog.close(); });
+      helpDialog.querySelectorAll('[data-fs]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          applyFontSize(btn.dataset.fs);
+          syncFontButtons();
+          showToast('已更新阅读字号偏好 ✓');
+        });
+      });
+    }
+    function syncFontButtons() {
+      const cur = document.documentElement.getAttribute('data-font-size') || 'md';
+      helpDialog.querySelectorAll('[data-fs]').forEach(b => {
+        b.style.borderColor = b.dataset.fs === cur ? 'var(--accent)' : '';
+        b.style.color = b.dataset.fs === cur ? 'var(--accent-ink)' : '';
+      });
+    }
+    syncFontButtons();
+    if (!helpDialog.open) helpDialog.showModal();
   }
 
   function ensureFavicon() {
@@ -835,6 +940,12 @@
     link.type = 'image/svg+xml';
     link.href = toSiteUrl('assets/favicon.svg');
     document.head.appendChild(link);
+    if (!document.querySelector('link[rel="manifest"]')) {
+      const mf = document.createElement('link');
+      mf.rel = 'manifest';
+      mf.href = toSiteUrl('manifest.json');
+      document.head.appendChild(mf);
+    }
   }
 
   const NOTES_KEY = 'ai_notebook_notes_v1';
@@ -1013,6 +1124,7 @@
   }
 
   function init() {
+    try { applyFontSize(localStorage.getItem(FONT_KEY) || 'md'); } catch {}
     ensureFavicon();
     enhanceTopbar();
     enhanceReadingPage();
