@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="description" content="AI 系统工程自测刷题与个人笔记工作台：聚合全站 11 门课程 126 道源码级自测检查点，支持按专题刷题、间隔复习错题本与个人章节笔记导出。">
+  <title>自测刷题与笔记台 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/lesson.css">
+  <style>
+    .st-main { max-width: 980px; margin: 0 auto; padding: 36px 24px 88px; }
+    .st-hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; flex-wrap: wrap; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+    .st-hero h1 { font-size: clamp(1.85rem, 3.1vw, 2.45rem); letter-spacing: -0.025em; margin: 8px 0 8px; }
+    .st-hero h1 em { font-style: normal; color: var(--accent); }
+    .st-hero p { margin: 0; color: var(--ink-secondary); max-width: 60ch; font-size: 15px; }
+    .st-tabs { display: inline-flex; padding: 4px; border-radius: var(--radius-md); background: var(--bg-subtle); border: 1px solid var(--line); gap: 4px; }
+    .st-tab { padding: 7px 14px; border-radius: var(--radius-sm); border: 0; background: transparent; color: var(--ink-secondary); font-weight: 600; font-size: 13px; cursor: pointer; }
+    .st-tab.active { background: var(--accent); color: #ffffff; }
+    [data-theme="dark"] .st-tab.active { color: #0b1615; }
+
+    .st-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin: 20px 0 18px; padding: 14px 16px; border-radius: var(--radius-md); border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-sm); }
+    .st-controls select { padding: 6px 10px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 13px; }
+    .st-flashcard { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: 28px 30px; box-shadow: var(--shadow-md); min-height: 280px; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; }
+    .st-card-meta { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+    .st-question { font-size: 20px; font-weight: 650; line-height: 1.55; color: var(--ink); margin: 0; }
+    .st-answer { padding: 18px 20px; border-radius: var(--radius-md); border: 1px solid var(--accent-border); background: var(--accent-soft); color: var(--ink); font-size: 15px; line-height: 1.75; display: none; }
+    .st-answer.visible { display: block; }
+    .st-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding-top: 14px; border-top: 1px solid var(--line); }
+    .st-btn-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    .st-btn { padding: 8px 14px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--bg-subtle); color: var(--ink); font-size: 13.5px; font-weight: 600; cursor: pointer; transition: all 140ms var(--ease); }
+    .st-btn:hover { border-color: var(--accent); color: var(--accent-ink); }
+    .st-btn.primary { background: var(--accent); color: #ffffff; border-color: transparent; }
+    [data-theme="dark"] .st-btn.primary { color: #0b1615; }
+    .st-btn.warn { border-color: color-mix(in srgb, var(--warn) 45%, transparent); color: var(--warn); background: var(--warn-soft); }
+
+    .st-notes-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+    .st-note-card { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); padding: 16px 18px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 8px; }
+    .st-note-card h3 { margin: 0; font-size: 15.5px; }
+    .st-note-card pre { margin: 0; white-space: pre-wrap; font-family: var(--sans); font-size: 13.5px; line-height: 1.65; color: var(--ink-secondary); background: var(--bg-subtle); padding: 10px 12px; border-radius: var(--radius-sm); }
+
+    @media (max-width: 720px) {
+      .st-notes-grid { grid-template-columns: 1fr; }
+      .st-flashcard { padding: 20px; }
+      .st-question { font-size: 17.5px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="./index.html">工作台</a>
+      <a href="courses/harness/index.html">Agent Harness</a>
+      <a href="playground.html">演练场</a>
+      <a href="study.html" class="active">自测台</a>
+      <a href="foundations/index.html" class="hide-mobile">基础知识</a>
+    </nav>
+  </header>
+
+  <main class="st-main">
+    <section class="st-hero">
+      <div>
+        <div class="badge info" style="margin-bottom:8px;">ACTIVE RECALL &amp; PERSONAL NOTES WORKBENCH</div>
+        <h1>工程自测刷题与<em>笔记收藏台</em></h1>
+        <p>自动汇聚全站 11 门课程 <strong>126 道源码级工程自测题</strong>，支持按专题刷题、错题重练与间隔掌握追踪；同时集中管理你在各章写下的个人工程笔记与收藏夹。</p>
+      </div>
+      <div class="st-tabs">
+        <button type="button" class="st-tab active" id="tab-quiz">126 题自测刷题</button>
+        <button type="button" class="st-tab" id="tab-notes">我的笔记与收藏</button>
+      </div>
+    </section>
+
+    <!-- TAB 1: ACTIVE RECALL FLASHCARDS -->
+    <section id="view-quiz">
+      <div class="st-controls">
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+          <select id="q-track">
+            <option value="all">全部 11 门课程</option>
+            <option value="domain:harness">Agent Harness 全域（7 门子课）</option>
+            <option value="pi">01-B · Pi 微内核</option>
+            <option value="opencode">01-C · OpenCode</option>
+            <option value="cline">01-D · Cline</option>
+            <option value="codex">01-E · Codex CLI</option>
+            <option value="goose">01-F · Goose &amp; oi-kit</option>
+            <option value="openhands">01-G · OpenHands</option>
+            <option value="dsh">01-A · DeepSeek Harness</option>
+            <option value="knowledge-base">02 · Knowledge Systems</option>
+            <option value="agent-platforms">03 · 智能体平台架构</option>
+            <option value="model-deployment">04 · DeepSeek Flash 部署</option>
+            <option value="foundations">00 · AI Foundations</option>
+          </select>
+          <select id="q-filter">
+            <option value="all">全部题目</option>
+            <option value="unmastered">仅练未掌握</option>
+            <option value="hard">仅练标记「需复习」</option>
+          </select>
+          <button type="button" class="st-btn" id="q-shuffle">🔀 随机乱序</button>
+        </div>
+        <div style="font-family:var(--mono);font-size:12.5px;color:var(--ink-secondary);" id="q-stats">已掌握 0 / 126</div>
+      </div>
+
+      <div class="st-flashcard" id="q-card">
+        <div class="st-card-meta">
+          <span id="q-source">SOURCE</span>
+          <span id="q-counter">1 / 126</span>
+        </div>
+        <p class="st-question" id="q-text">正在加载题库…</p>
+        <div class="st-answer" id="q-answer"></div>
+        <div class="st-actions">
+          <div class="st-btn-group">
+            <button type="button" class="st-btn primary" id="q-reveal">展开参考答案（Space）</button>
+            <button type="button" class="st-btn warn" id="q-mark-hard">需复习（1）</button>
+            <button type="button" class="st-btn" id="q-mark-easy">✓ 已吃透（2）</button>
+          </div>
+          <div class="st-btn-group">
+            <a class="st-btn" id="q-open-ch" href="#">回读原章 ↗</a>
+            <button type="button" class="st-btn" id="q-prev">← 上一题</button>
+            <button type="button" class="st-btn" id="q-next">下一题 →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PERSONAL NOTES & BOOKMARKS -->
+    <section id="view-notes" style="display:none;">
+      <div class="st-controls">
+        <span style="font-size:13.5px;color:var(--ink-secondary);">在任意章节按快捷键 <kbd>N</kbd> 或点击「笔记」按钮写下的个人心得与收藏章节都会自动汇聚于此。</span>
+        <button type="button" class="st-btn primary" id="export-notes-md">导出全部笔记为 Markdown</button>
+      </div>
+      <div class="st-notes-grid" id="notes-container"></div>
+    </section>
+  </main>
+
+  <footer>
+    <span>AI Fieldnotes <b>·</b> 工程自测刷题与个人笔记工作台</span>
+    <span><a href="playground.html">↖ 进入 Harness 演练场</a> · <a href="index.html">返回工作台首页 ↑</a></span>
+  </footer>
+
+  <script src="assets/catalog.js"></script>
+  <script src="assets/search-index.js"></script>
+  <script src="assets/checkpoints-index.js"></script>
+  <script src="assets/workbench.js"></script>
+  <script>
+    (() => {
+      const QUIZ_KEY = 'ai_notebook_quiz_v1';
+      const NOTES_KEY = 'ai_notebook_notes_v1';
+      const ALL = window.AI_NOTEBOOK_CHECKPOINTS || [];
+
+      function loadQuiz() {
+        try { return JSON.parse(localStorage.getItem(QUIZ_KEY) || '{}'); } catch { return {}; }
+      }
+      function saveQuiz(d) {
+        try { localStorage.setItem(QUIZ_KEY, JSON.stringify(d)); } catch {}
+      }
+
+      let pool = [...ALL];
+      let idx = 0;
+
+      function rebuildPool() {
+        const trackVal = document.getElementById('q-track').value;
+        const filterVal = document.getElementById('q-filter').value;
+        const st = loadQuiz();
+        pool = ALL.filter(item => {
+          if (trackVal === 'domain:harness' && item.domain !== 'harness') return false;
+          if (trackVal !== 'all' && trackVal !== 'domain:harness' && item.track !== trackVal) return false;
+          if (filterVal === 'unmastered' && st[item.id] === 'easy') return false;
+          if (filterVal === 'hard' && st[item.id] !== 'hard') return false;
+          return true;
+        });
+        idx = 0;
+        renderCard();
+      }
+
+      function renderCard() {
+        const st = loadQuiz();
+        const masteredAll = ALL.filter(x => st[x.id] === 'easy').length;
+        const hardAll = ALL.filter(x => st[x.id] === 'hard').length;
+        document.getElementById('q-stats').textContent = `总进度：已吃透 ${masteredAll} / ${ALL.length} · 需复习 ${hardAll}`;
+
+        const ansEl = document.getElementById('q-answer');
+        ansEl.classList.remove('visible');
+        document.getElementById('q-reveal').textContent = '展开参考答案（Space）';
+
+        if (!pool.length) {
+          document.getElementById('q-source').textContent = '当前筛选无剩余题目';
+          document.getElementById('q-counter').textContent = '0 / 0';
+          document.getElementById('q-text').textContent = '当前筛选条件下的题目已经全部刷完！切换其他专题或重置筛选继续巩固。';
+          ansEl.textContent = '';
+          return;
+        }
+        const cur = pool[idx];
+        const tag = st[cur.id] === 'easy' ? ' · ✓ 已吃透' : (st[cur.id] === 'hard' ? ' · ⚑ 需复习' : '');
+        document.getElementById('q-source').textContent = `${cur.trackLabel} / ${cur.no} · ${cur.chapterTitle}${tag}`;
+        document.getElementById('q-counter').textContent = `${idx + 1} / ${pool.length}`;
+        document.getElementById('q-text').textContent = cur.q;
+        ansEl.textContent = cur.a;
+        document.getElementById('q-open-ch').href = cur.path;
+      }
+
+      function revealToggle() {
+        const ansEl = document.getElementById('q-answer');
+        const vis = ansEl.classList.toggle('visible');
+        document.getElementById('q-reveal').textContent = vis ? '收起答案（Space）' : '展开参考答案（Space）';
+      }
+
+      function markCurrent(val) {
+        if (!pool.length) return;
+        const st = loadQuiz();
+        st[pool[idx].id] = val;
+        saveQuiz(st);
+        idx = (idx + 1) % pool.length;
+        renderCard();
+      }
+
+      document.getElementById('q-track').addEventListener('change', rebuildPool);
+      document.getElementById('q-filter').addEventListener('change', rebuildPool);
+      document.getElementById('q-shuffle').addEventListener('click', () => {
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        idx = 0;
+        renderCard();
+      });
+      document.getElementById('q-reveal').addEventListener('click', revealToggle);
+      document.getElementById('q-mark-hard').addEventListener('click', () => markCurrent('hard'));
+      document.getElementById('q-mark-easy').addEventListener('click', () => markCurrent('easy'));
+      document.getElementById('q-prev').addEventListener('click', () => { if (pool.length) { idx = (idx - 1 + pool.length) % pool.length; renderCard(); } });
+      document.getElementById('q-next').addEventListener('click', () => { if (pool.length) { idx = (idx + 1) % pool.length; renderCard(); } });
+
+      document.addEventListener('keydown', e => {
+        if (document.getElementById('view-quiz').style.display === 'none') return;
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target && e.target.tagName) || '')) return;
+        if (e.code === 'Space') { e.preventDefault(); revealToggle(); }
+        else if (e.key === '1') markCurrent('hard');
+        else if (e.key === '2') markCurrent('easy');
+        else if (e.key === 'ArrowRight') { if (pool.length) { idx = (idx + 1) % pool.length; renderCard(); } }
+        else if (e.key === 'ArrowLeft') { if (pool.length) { idx = (idx - 1 + pool.length) % pool.length; renderCard(); } }
+      });
+
+      // Notes & Bookmarks Tab
+      function renderNotes() {
+        let data = { notes: {}, stars: {} };
+        try { data = Object.assign(data, JSON.parse(localStorage.getItem(NOTES_KEY) || '{}')); } catch {}
+        const cat = window.AI_NOTEBOOK_CATALOG;
+        const byPath = {};
+        if (cat) cat.tracks.forEach(t => t.items.forEach(it => { byPath[it.path] = { track: t.title, item: it }; }));
+
+        const keys = Array.from(new Set([...Object.keys(data.notes || {}), ...Object.keys(data.stars || {})]))
+          .filter(k => (data.notes && data.notes[k] && data.notes[k].trim()) || (data.stars && data.stars[k]));
+
+        const wrap = document.getElementById('notes-container');
+        if (!keys.length) {
+          wrap.innerHTML = '<div class="st-note-card" style="grid-column:1/-1;"><h3>还没有个人笔记或收藏章节</h3><p style="margin:0;color:var(--ink-secondary);font-size:14px;">打开任意一章讲义，点击顶部的「笔记」按钮或按快捷键 <kbd>N</kbd> 即可记录你的工程思考或点亮 ★ 收藏。</p></div>';
+          return;
+        }
+        wrap.innerHTML = keys.map(p => {
+          const info = byPath[p];
+          const title = info ? `${info.track} · ${info.item.no} ${info.item.title}` : p;
+          const star = data.stars && data.stars[p] ? '★ ' : '';
+          const body = (data.notes && data.notes[p]) ? data.notes[p] : '（已收藏本章节，尚未填写文字笔记）';
+          return `<div class="st-note-card">
+            <h3><a href="${p}">${star}${title}</a></h3>
+            <pre>${body.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</pre>
+          </div>`;
+        }).join('');
+      }
+
+      document.getElementById('export-notes-md').addEventListener('click', () => {
+        let data = { notes: {}, stars: {} };
+        try { data = Object.assign(data, JSON.parse(localStorage.getItem(NOTES_KEY) || '{}')); } catch {}
+        const keys = Array.from(new Set([...Object.keys(data.notes || {}), ...Object.keys(data.stars || {})]));
+        const md = '# AI Fieldnotes 个人工程笔记与收藏\\n\\n' + keys.map(k => `## ${data.stars?.[k] ? '★ ' : ''}${k}\\n\\n${data.notes?.[k] || '（已收藏）'}\\n`).join('\\n');
+        const blob = new Blob([md], { type: 'text/markdown' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'ai-fieldnotes-my-notes.md';
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      const tQuiz = document.getElementById('tab-quiz');
+      const tNotes = document.getElementById('tab-notes');
+      tQuiz.addEventListener('click', () => {
+        tQuiz.classList.add('active'); tNotes.classList.remove('active');
+        document.getElementById('view-quiz').style.display = '';
+        document.getElementById('view-notes').style.display = 'none';
+      });
+      tNotes.addEventListener('click', () => {
+        tNotes.classList.add('active'); tQuiz.classList.remove('active');
+        document.getElementById('view-quiz').style.display = 'none';
+        document.getElementById('view-notes').style.display = '';
+        renderNotes();
+      });
+
+      rebuildPool();
+    })();
+  </script>
+</body>
+</html>

@@ -316,6 +316,7 @@ window.AI_NOTEBOOK_CATALOG = {
     }
   ],
   docs: [
+    { id: 'doc-harness-bench', title: '跨六大 nano-* 统一工程压力基准套件 (benchmark_all_nanos.py)', path: 'courses/harness/benchmark_all_nanos.py', group: 'Agent Harness 0→1 可运行源码', tags: 'benchmark stress test pi opencode cline codex goose openhands' },
     { id: 'doc-harness-hub', title: 'Agent Harness 七大开源产品大专题总纲', path: 'courses/harness/README.md', group: 'Agent Harness 大专题与递进实战', tags: 'harness hub pi opencode cline codex goose openhands dsh' },
     { id: 'doc-pi-lab', title: 'nano-pi 从 0 到 1 六层微内核实战指南 (s01→s06)', path: 'courses/pi/labs/nano-pi/README.md', group: 'Agent Harness 大专题与递进实战', tags: 'pi nano-pi dag jsonl reload rpc lab' },
     { id: 'doc-opencode-lab', title: 'nano-opencode 从 0 到 1 守护进程与容错编辑实战 (s01→s06)', path: 'courses/opencode/labs/nano-opencode/README.md', group: 'Agent Harness 大专题与递进实战', tags: 'opencode nano-opencode 9-stage edit sqlite acp lab' },

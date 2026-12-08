@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="description" content="Agent Harness 实时单步沙箱演练场：可视化单步调试 Pi、OpenCode、Cline、Codex CLI、Goose 与 OpenHands 的 s01→s06 六层机制、KV Prefix Cache 账本与双架构 A/B 攻防对比。">
+  <title>Agent Harness 实时沙箱演练场 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/lesson.css">
+  <style>
+    .pg-main { max-width: 1220px; margin: 0 auto; padding: 34px 24px 88px; }
+    .pg-hero { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+    .pg-hero h1 { font-size: clamp(1.85rem, 3.1vw, 2.5rem); letter-spacing: -0.025em; margin: 8px 0 8px; }
+    .pg-hero h1 em { font-style: normal; color: var(--accent); }
+    .pg-hero p { margin: 0; color: var(--ink-secondary); max-width: 64ch; font-size: 15px; }
+    .pg-mode-switch { display: inline-flex; padding: 4px; border-radius: var(--radius-md); background: var(--bg-subtle); border: 1px solid var(--line); gap: 4px; }
+    .pg-mode-btn { padding: 7px 14px; border-radius: var(--radius-sm); border: 0; background: transparent; color: var(--ink-secondary); font-weight: 600; font-size: 13px; cursor: pointer; transition: all 140ms var(--ease); }
+    .pg-mode-btn.active { background: var(--accent); color: #ffffff; }
+    [data-theme="dark"] .pg-mode-btn.active { color: #0b1615; }
+
+    .pg-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin: 22px 0 18px; padding: 14px 18px; border-radius: var(--radius-lg); border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-sm); }
+    .pg-product-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pg-pill { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-subtle); color: var(--ink-secondary); font-family: var(--mono); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all 140ms var(--ease); }
+    .pg-pill:hover { border-color: var(--accent); color: var(--ink); }
+    .pg-pill.active { background: var(--accent); color: #ffffff; border-color: transparent; }
+    [data-theme="dark"] .pg-pill.active { color: #0b1615; }
+    .pg-controls { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pg-btn { padding: 7px 13px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--bg-subtle); color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer; transition: all 140ms var(--ease); }
+    .pg-btn:hover { border-color: var(--accent); color: var(--accent-ink); }
+    .pg-btn.primary { background: var(--accent); color: #ffffff; border-color: transparent; }
+    [data-theme="dark"] .pg-btn.primary { color: #0b1615; }
+
+    .pg-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 18px; align-items: start; }
+    .pg-card { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: 18px 20px; box-shadow: var(--shadow-sm); }
+    .pg-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--muted); }
+    .pg-card-head strong { color: var(--ink); font-family: var(--sans); font-size: 14.5px; }
+
+    /* Context & Cache Stacked Meter */
+    .pg-meter-bar { height: 14px; border-radius: 999px; overflow: hidden; display: flex; background: var(--bg-subtle); border: 1px solid var(--line); margin: 10px 0 12px; }
+    .pg-seg-cache { background: var(--accent); transition: width 260ms var(--ease); }
+    .pg-seg-hist { background: var(--info); transition: width 260ms var(--ease); }
+    .pg-seg-tool { background: var(--warn); transition: width 260ms var(--ease); }
+    .pg-metrics-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .pg-stat { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-subtle); border: 1px solid var(--line); }
+    .pg-stat small { display: block; font-size: 11px; color: var(--muted); font-family: var(--mono); }
+    .pg-stat b { display: block; margin-top: 3px; font-size: 16px; font-family: var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+
+    /* Trace Timeline */
+    .pg-trace-list { display: flex; flex-direction: column; gap: 8px; }
+    .pg-step-row { padding: 11px 14px; border-radius: var(--radius-md); border: 1px solid var(--line); background: var(--bg-subtle); cursor: pointer; transition: all 140ms var(--ease); }
+    .pg-step-row.is-active { border-color: var(--accent); background: var(--accent-soft); box-shadow: var(--shadow-sm); }
+    .pg-step-row.is-future { opacity: 0.45; }
+    .pg-step-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; font-family: var(--mono); font-size: 12px; }
+    .pg-step-title { font-weight: 650; color: var(--ink); font-size: 14px; }
+    .pg-badge { padding: 2px 7px; border-radius: 999px; font-size: 11px; font-family: var(--mono); font-weight: 600; }
+    .pg-badge.ok { background: var(--accent-soft); color: var(--accent-ink); border: 1px solid var(--accent-border); }
+    .pg-badge.warn { background: var(--warn-soft); color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); }
+    .pg-badge.info { background: var(--info-soft); color: var(--info-ink); border: 1px solid var(--info-border); }
+
+    .pg-pre { margin: 0; padding: 14px 16px; border-radius: var(--radius-md); background: var(--code-bg); color: var(--code-ink); font-family: var(--mono); font-size: 12.5px; line-height: 1.62; overflow-x: auto; white-space: pre-wrap; }
+    .pg-ab-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 16px; }
+
+    @media (max-width: 960px) {
+      .pg-grid, .pg-ab-grid { grid-template-columns: 1fr; }
+      .pg-metrics-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="./index.html">工作台</a>
+      <a href="courses/harness/index.html">Agent Harness</a>
+      <a href="playground.html" class="active">演练场</a>
+      <a href="study.html">自测台</a>
+      <a href="foundations/index.html" class="hide-mobile">基础知识</a>
+    </nav>
+  </header>
+
+  <main class="pg-main">
+    <section class="pg-hero">
+      <div>
+        <div class="badge accent" style="margin-bottom:8px;">INTERACTIVE RUNTIME DEBUGGER · S01 → S06 LIVE TRACE</div>
+        <h1>Agent Harness <em>实时单步演练场</em></h1>
+        <p>不再只看静态架构图：任选 6 大开源 Harness，亲手单步推进它的真实执行轨迹，实时观察 <strong>洋葱机制层激活、KV Prefix Cache 命中占比、安全拦截裁决与虚拟工作区 Diff</strong>，或一键开启双架构 A/B 攻防对照。</p>
+      </div>
+      <div class="pg-mode-switch" role="tablist">
+        <button type="button" class="pg-mode-btn active" id="mode-single">单架构单步调试</button>
+        <button type="button" class="pg-mode-btn" id="mode-ab">A/B 双架构对抗</button>
+      </div>
+    </section>
+
+    <!-- MODE 1: SINGLE-HARNESS STEP DEBUGGER -->
+    <section id="pane-single">
+      <div class="pg-toolbar">
+        <div class="pg-product-pills" id="pg-products"></div>
+        <div class="pg-controls">
+          <button type="button" class="pg-btn" id="btn-prev">⏮ 上一步</button>
+          <button type="button" class="pg-btn primary" id="btn-next">⏭ 单步推进</button>
+          <button type="button" class="pg-btn" id="btn-play">▶ 自动演进</button>
+          <button type="button" class="pg-btn" id="btn-reset">↺ 重置</button>
+          <a class="pg-btn" id="btn-src-link" href="#">查看源码 ↗</a>
+        </div>
+      </div>
+
+      <!-- Live Onion Layer Strip -->
+      <div class="onion-strip" style="margin-top:0;">
+        <div class="onion-head">
+          <span id="pg-scenario-label">SCENARIO</span>
+          <strong id="pg-stage-status">Step 1 / 6</strong>
+        </div>
+        <div class="onion-nodes" id="pg-onion-nodes"></div>
+      </div>
+
+      <div class="pg-grid">
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="pg-card">
+            <div class="pg-card-head">
+              <strong>实时执行轨迹时间轴（点击任意步骤审查现场）</strong>
+              <span id="pg-course-link-wrap"></span>
+            </div>
+            <div class="pg-trace-list" id="pg-trace-list"></div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="pg-card">
+            <div class="pg-card-head">
+              <strong>上下文窗口与 KV Prefix Cache 实时账本</strong>
+              <span id="pg-cache-pct">Cache 命中 0%</span>
+            </div>
+            <div class="pg-meter-bar" aria-label="Token composition">
+              <div class="pg-seg-cache" id="seg-cache" style="width:20%"></div>
+              <div class="pg-seg-hist" id="seg-hist" style="width:15%"></div>
+              <div class="pg-seg-tool" id="seg-tool" style="width:10%"></div>
+            </div>
+            <div class="pg-metrics-row">
+              <div class="pg-stat"><small>静态缓存段</small><b id="m-cache">0 tok</b></div>
+              <div class="pg-stat"><small>活跃输入总计</small><b id="m-total">0 tok</b></div>
+              <div class="pg-stat"><small>安全/状态裁决</small><b id="m-verdict">ALLOW</b></div>
+              <div class="pg-stat"><small>累计 API 估算</small><b id="m-cost">$0.000</b></div>
+            </div>
+          </div>
+
+          <div class="pg-card">
+            <div class="pg-card-head">
+              <strong>当前步骤 Inspector · Action / Observation / Workspace Diff</strong>
+              <span id="pg-active-stage-badge" class="pg-badge ok">s01</span>
+            </div>
+            <pre class="pg-pre" id="pg-inspector"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODE 2: A/B ARCHITECTURE HEAD-TO-HEAD -->
+    <section id="pane-ab" style="display:none;">
+      <div class="pg-toolbar">
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;width:100%;">
+          <label style="font-size:13px;font-weight:600;color:var(--ink-secondary);">对抗场景
+            <select id="ab-scenario" style="margin-left:8px;padding:6px 10px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:13px;">
+              <option value="indent">场景 1：开源模型编辑 8 空格嵌套代码时手抖只写了 2 空格缩进</option>
+              <option value="escape">场景 2：恶意测试脚本尝试改写 .git/hooks 并偷取 LLM API Key</option>
+              <option value="long">场景 3：80 步长程重构后遭遇上下文膨胀与前缀缓存失效风险</option>
+              <option value="suspend">场景 4：高危生产变更需等待主管 2 小时后在飞书点击审批</option>
+            </select>
+          </label>
+          <label style="font-size:13px;font-weight:600;color:var(--ink-secondary);">架构 A
+            <select id="ab-left" style="margin-left:6px;padding:6px 10px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:13px;"></select>
+          </label>
+          <label style="font-size:13px;font-weight:600;color:var(--ink-secondary);">架构 B
+            <select id="ab-right" style="margin-left:6px;padding:6px 10px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:13px;"></select>
+          </label>
+        </div>
+      </div>
+      <div class="pg-ab-grid">
+        <div class="pg-card">
+          <div class="pg-card-head"><strong id="ab-title-left">架构 A</strong><span class="pg-badge info" id="ab-badge-left">A</span></div>
+          <pre class="pg-pre" id="ab-out-left"></pre>
+        </div>
+        <div class="pg-card">
+          <div class="pg-card-head"><strong id="ab-title-right">架构 B</strong><span class="pg-badge ok" id="ab-badge-right">B</span></div>
+          <pre class="pg-pre" id="ab-out-right"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>AI Fieldnotes <b>·</b> Agent Harness 实时沙箱演练场</span>
+    <span><a href="courses/harness/index.html">↖ 返回大专题中枢</a> · <a href="study.html">进入 126 题自测刷题台 →</a></span>
+  </footer>
+
+  <script src="assets/catalog.js"></script>
+  <script src="assets/search-index.js"></script>
+  <script src="assets/workbench.js"></script>
+  <script>
+    (() => {
+      const HARNESSES = {
+        pi: {
+          name: 'Pi · 极简微内核',
+          code: '01-B',
+          courseUrl: 'courses/pi/index.html',
+          srcUrl: 'reader.html?doc=courses/pi/labs/nano-pi/nano_pi.py',
+          scenario: '演练任务：修复库存扣减并发竞态 → 原地分叉放弃粗锁 → 热重载 OpenAPI 检查扩展',
+          stages: [
+            { id: 's01', name: '统一流与 Steering', badge: 'ok', verdict: 'NORM_OK', cacheTok: 920, histTok: 480, toolTok: 0, cost: 0.004,
+              title: 'Step 1 · 仅 920 Token 静态前缀启动，中途切模型清洗签名',
+              detail: '[pi-ai] System Prefix = 920 tok (4 atomic tools only)\n[Model Switch] Claude -> DeepSeek: 自动剥离异构 Thinking 加密签名\n[Steering Queue] 检测到用户运行中插话："先别动全局锁，只查 inventory.py"' },
+            { id: 's02', name: '4 原子工具防呆', badge: 'ok', verdict: 'UNIQUE_1', cacheTok: 920, histTok: 950, toolTok: 620, cost: 0.008,
+              title: 'Step 2 · read 分页读取 + edit 唯一匹配校验',
+              detail: '[Tool: read] inventory.py (offset=0, limit=120)\n[Tool: edit] 校验 old_text 命中次数 == 1 ✅\n[Diff]\n- stock = db.get(sku); db.set(sku, stock - qty)\n+ db.exec("UPDATE inv SET stock=stock-? WHERE sku=? AND stock>=?", qty, sku, qty)' },
+            { id: 's03', name: 'DAG 原地分叉', badge: 'info', verdict: 'BRANCH_B', cacheTok: 920, histTok: 1200, toolTok: 310, cost: 0.011,
+              title: 'Step 3 · /tree 切回锚点 n002，零拷贝隔离失败粗锁分支',
+              detail: '[DagSessionTree] checkout("n002") -> 旁路失败分支 [n003, n004] 物理留在 JSONL 但从模型视图彻底隐形！\n投影祖先链：[n001 -> n002 -> n005 -> n006] (上下文信噪比 100%)' },
+            { id: 's04', name: '进程内 Guard 钩子', badge: 'warn', verdict: 'BLOCKED', cacheTok: 920, histTok: 1580, toolTok: 180, cost: 0.014,
+              title: 'Step 4 · ExtensionHost 拦下 git push --force 并回传合规路径',
+              detail: '[before_tool_hook] safety-guard.ts 命中禁令 "git push --force"\n→ 短路跳过 Shell 执行，返回 ToolResult(isError=true): "Use a feature branch instead."\n[after_tool_hook] 同步脱敏日志中的 TOKEN_*** 凭证字段 ✅' },
+            { id: 's05', name: '非破坏性压缩节点', badge: 'ok', verdict: 'COMPACT', cacheTok: 920, histTok: 1850, toolTok: 420, cost: 0.017,
+              title: 'Step 5 · 树上追加 compaction 摘要节点，保留尾部 4 轮原文',
+              detail: '[DagSessionTree] append(kind="compaction", first_kept_id="n018")\n• 远期 17 条探索日志折叠为 320 Token 结构化变更单\n• 最近 4 轮源码与报错原样保留，确保后续 edit 100% 精确命中' },
+            { id: 's06', name: '/reload 热自扩展', badge: 'ok', verdict: 'RELOADED', cacheTok: 1050, histTok: 2100, toolTok: 290, cost: 0.021,
+              title: 'Step 6 · 现场编写 .pi/extensions/semver.py 并 /reload 立即调用',
+              detail: '[Tool: write] .pi/extensions/semver.py\n[Command: /reload] 无需重启进程，工具表实时热更新：[read, write, edit, bash, bump_minor]\n[RPC Mode] 同步通过 JSON Lines stdin/stdout 暴露给外部宿主 ✅' }
+          ]
+        },
+        opencode: {
+          name: 'OpenCode · C/S 守护',
+          code: '01-C',
+          courseUrl: 'courses/opencode/index.html',
+          srcUrl: 'reader.html?doc=courses/opencode/labs/nano-opencode/nano_opencode.py',
+          scenario: '演练任务：SSH 断网重连 + 开源模型缩进漂移容错编辑 + 死循环熔断 + @general 调研',
+          stages: [
+            { id: 's01', name: 'HTTP/SSE 守护流', badge: 'ok', verdict: 'SSE_SYNC', cacheTok: 6400, histTok: 420, toolTok: 0, cost: 0.019,
+              title: 'Step 1 · SessionProcessor 通过 EventBus 向 TUI 与 Web 并发广播',
+              detail: '[POST /session/ses_01/message] 启动后台守护轮次\n[SSE Broadcast] event: part.updated -> ToolPart(status="running") 同时推给终端与浏览器' },
+            { id: 's02', name: '9 级容错 Edit', badge: 'ok', verdict: 'STAGE2_OK', cacheTok: 6400, histTok: 980, toolTok: 540, cost: 0.023,
+              title: 'Step 2 · 模型传 2 空格缩进修改 8 空格代码 → 自动对齐基准缩进',
+              detail: '[edit.ts] Stage 1 Exact -> 0 hits\n[edit.ts] Stage 2 IndentationFlexible -> 唯一命中第 48~52 行！\n自动检测偏移 +6 空格并补齐新代码缩进，省掉一次 7,000 tok 失败重试 ✅' },
+            { id: 's03', name: 'SQLite 断网追平', badge: 'info', verdict: 'ATTACHED', cacheTok: 6400, histTok: 1340, toolTok: 410, cost: 0.026,
+              title: 'Step 3 · 笔记本合盖断网 45 秒后执行 opencode attach 增量追平',
+              detail: '[SQLite WAL] SELECT * FROM messages WHERE session_id="ses_01" AND seq > 5\n一次性补发错过的 4 条记录后无缝切入实时 SSE 流，0 丢失 0 重复 ✅' },
+            { id: 's04', name: 'Plan/Build + 熔断', badge: 'warn', verdict: 'DOOM_STOP', cacheTok: 6400, histTok: 1750, toolTok: 210, cost: 0.029,
+              title: 'Step 4 · 尾部注入提醒保缓存 + 连续 3 次重复 grep 触发熔断',
+              detail: '[insertReminders] 仅在消息尾追加 <system-reminder>（顶部 system[0] 纹丝不动）\n[DoomLoopBreaker] 检测到连续 3 次相同签名 grep("missing_sym") -> 挂起等待人工介入 ✅' },
+            { id: 's05', name: 'system[0/1] 缓存', badge: 'ok', verdict: 'CACHE_92%', cacheTok: 6400, histTok: 1920, toolTok: 190, cost: 0.031,
+              title: 'Step 5 · 静态段稳吃 90% 缓存折扣，远期 40KB 工具日志自动修剪',
+              detail: '[llm.ts] system[0] (ephemeral cache_control) 连续命中 39 步\n[Pruner] 折叠早于最近 3 轮的超大日志输出，保留调用骨架' },
+            { id: 's06', name: '@general & ACP', badge: 'ok', verdict: 'ACP_READY', cacheTok: 6400, histTok: 2180, toolTok: 240, cost: 0.034,
+              title: 'Step 6 · 派生隔离 @general 子会话消化搜索噪音 + ACP 对接编辑器',
+              detail: '[TaskTool] 创建子会话 ses_sub_02 (禁用嵌套 task 防套娃) 消化 28k tok 搜索噪音\n仅向主会话回填 160 tok 定位结论；Zed/Neovim 通过 opencode acp 共享同一引擎 ✅' }
+          ]
+        },
+        cline: {
+          name: 'Cline · IDE 自愈时光机',
+          code: '01-D',
+          courseUrl: 'courses/cline/index.html',
+          srcUrl: 'reader.html?doc=courses/cline/labs/nano-cline/nano_cline.py',
+          scenario: '演练任务：旗舰架构师定 Plan → 快刀手 Act 多块改码 → AST 报错当场自愈 → Shadow Git 还原',
+          stages: [
+            { id: 's01', name: '人机审批与批注', badge: 'warn', verdict: 'FEEDBACK', cacheTok: 4800, histTok: 520, toolTok: 140, cost: 0.016,
+              title: 'Step 1 · 人类点击 Reject 并附言“别装新包，用标准库”原地转向',
+              detail: '[AutoApprovePolicy] execute_command("pip install ...") 挂起触发审批卡\n[User Feedback] Reject + "Use Python stdlib only"\n→ 跳过副作用执行，直接把人类指导封装成 ToolResult 喂回当前思维链 ✅' },
+            { id: 's02', name: '多块 Diff 编辑', badge: 'ok', verdict: '2_BLOCKS', cacheTok: 4800, histTok: 1050, toolTok: 460, cost: 0.020,
+              title: 'Step 2 · 单调游标 SEARCH/REPLACE 一次修改文件顶部与底部两处',
+              detail: '[replace_in_file] Block 1 命中 line 12 (cursor -> 148) · Block 2 命中 line 90 (cursor -> 1820)\n零整文件覆写，省下 88% 输出 Token ✅' },
+            { id: 's03', name: '异构双模型切换', badge: 'info', verdict: 'ACT_FAST', cacheTok: 4800, histTok: 1480, toolTok: 220, cost: 0.022,
+              title: 'Step 3 · plan_mode_respond 蓝图敲定，自动切至高速低价 Act 模型',
+              detail: '[DualModelRouter] Plan (Opus/Pro 20% 步数定接口) -> Act (Flash 高吞吐 80% 步数落代码)\n综合单次任务成本立降 76%，吐字提速 3.2x ✅' },
+            { id: 's04', name: 'Shadow Git 快照', badge: 'ok', verdict: 'CHK_03', cacheTok: 4800, histTok: 1790, toolTok: 190, cost: 0.024,
+              title: 'Step 4 · 独立 GIT_DIR 自动打下 chk_03，原项目 .git 纤尘不染',
+              detail: '[ShadowCheckpointTracker] 捕获工作区字节镜像 chk_03\n支持三粒度回滚：Restore Workspace Only（还原磁盘但保留踩坑记忆！）✅' },
+            { id: 's05', name: 'Linter 增量自愈', badge: 'warn', verdict: 'SELF_HEAL', cacheTok: 4800, histTok: 2150, toolTok: 360, cost: 0.027,
+              title: 'Step 5 · 忽略 48 条老警告，精准捕捉本次新增 1 条语法报错当场修通',
+              detail: '[Delta Diagnostics] After(49) - Before(48) = 仅回传 1 条新报错：\n  <new_problems_introduced> math_util.py:5: SyntaxError </new_problems_introduced>\n→ 模型无需跑终端构建命令，下一步立刻补齐右括号自愈 ✅' },
+            { id: 's06', name: '按需 Skills 披露', badge: 'ok', verdict: 'LAZY_LOAD', cacheTok: 4800, histTok: 2480, toolTok: 580, cost: 0.030,
+              title: 'Step 6 · 常驻 .clinerules + 调用 load_skill 按需展开库表迁移 SOP',
+              detail: '[SkillRegistry] 12 个团队 SOP 平时仅占 540 Token 索引摘要\n本次命中 db_migration 才展开 2,500 Token 完整规范，窗口净省 88% ✅' }
+          ]
+        },
+        codex: {
+          name: 'Codex CLI · 内核沙箱',
+          code: '01-E',
+          courseUrl: 'courses/codex/index.html',
+          srcUrl: 'reader.html?doc=courses/codex/labs/nano-codex/nano_codex.py',
+          scenario: '演练任务：事务型多文件 apply_patch → 挫败 .git/hooks 逃逸与外联窃密 → CI Schema 门禁',
+          stages: [
+            { id: 's01', name: 'SQ / EQ 异步通道', badge: 'ok', verdict: 'ACTOR_RUN', cacheTok: 3600, histTok: 380, toolTok: 0, cost: 0.011,
+              title: 'Step 1 · Submission Queue 投递 UserTurn，强类型 Event 流实时输出',
+              detail: '[SQ -> codex-core] Submission { id: "sub_1", op: Op::UserTurn }\n[EQ -> TUI/IDE] Event { msg: TaskStarted }（支持毫秒级 Op::Interrupt 级联清理进程组）' },
+            { id: 's02', name: '事务 apply_patch', badge: 'ok', verdict: 'ATOMIC_TX', cacheTok: 3600, histTok: 920, toolTok: 480, cost: 0.015,
+              title: 'Step 2 · 无行号上下文寻址，两阶段内存预演原子完成 3 文件联动变更',
+              detail: '[Phase 1 Staging] 内存验证 Update lib.py + Add tests_lib.py + Delete legacy.py 全部唯一命中\n[Phase 2 Commit] 全部通过沙箱校验后一次性原子落盘（任一失败则磁盘 0 字节污染）✅' },
+            { id: 's03', name: 'Rollout + Schema', badge: 'info', verdict: 'SCHEMA_OK', cacheTok: 3600, histTok: 1310, toolTok: 290, cost: 0.018,
+              title: 'Step 3 · 轨迹写入 Rollout JSONL，CI 尾步强制校验 --output-schema',
+              detail: '[RolloutRecorder] 持久化支持 codex resume --last 跨重启续跑\n[Schema Gate] 校验 {"passed": true, "issues": 0} 严格匹配下游 GitHub Action 契约 ✅' },
+            { id: 's04', name: 'Seatbelt / Landlock', badge: 'warn', verdict: 'EPERM_BOX', cacheTok: 3600, histTok: 1690, toolTok: 260, cost: 0.021,
+              title: 'Step 4 · 内核级沙箱硬阻断 .git/hooks 篡改，Guardian 拦下可疑外联',
+              detail: '[Kernel MAC] workspace-write 模式下对 .git/ 与 .codex/ 施加只读遮蔽 → EPERM 拦截逃逸！\n[Network Block + Guardian] 阻断未知域名 POST，Guardian 评估 Risk=HIGH 拒绝提权 ✅' },
+            { id: 's05', name: 'Rollout 记忆提炼', badge: 'ok', verdict: 'DISTILLED', cacheTok: 3600, histTok: 1940, toolTok: 180, cost: 0.023,
+              title: 'Step 5 · 轻量 Mini 模型异步提炼稳定测试命令事实，次日会话零撞墙',
+              detail: '[RolloutMemoryBank] 从本次成功轨迹提炼稳定事实："Run pytest with TEST_IN_MEM=1"\n自动过滤易过期行号噪音，防止记忆腐化 ✅' },
+            { id: 's06', name: 'app-server + 子体', badge: 'ok', verdict: 'ATTENUATED', cacheTok: 3600, histTok: 2210, toolTok: 230, cost: 0.026,
+              title: 'Step 6 · 双向 JSON-RPC 反向审批 + 子智能体权限单向收紧不变量',
+              detail: '[app-server] Server -> GUI 反向发送 requestApproval 回调\n[Subagents] 并行派生 2 个 Worker，强制继承只读/区内沙箱上限（严防权限放大）✅' }
+          ]
+        },
+        goose: {
+          name: 'Goose · oi-kit + MCP',
+          code: '01-F',
+          courseUrl: 'courses/goose/index.html',
+          srcUrl: 'reader.html?doc=courses/goose/labs/nano-goose/nano_goose.py',
+          scenario: '演练任务：执行运维 Recipe → Smart Approve 只读放行/写操作挂起落库 → 跨节点恢复',
+          stages: [
+            { id: 's01', name: 'oi-kit 步进机', badge: 'ok', verdict: 'STEP_YIELD', cacheTok: 2800, histTok: 410, toolTok: 0, cost: 0.009,
+              title: 'Step 1 · 显式 step(state) 状态跃迁，随时向宿主交还调度权',
+              detail: '[OiKitEngine] ready_for_model -> evaluate_permissions\n无黑盒阻塞协程，天然兼容 Native / K8s 微服务 / 浏览器 WASM 宿主 ✅' },
+            { id: 's02', name: '全 MCP 命名空间', badge: 'ok', verdict: 'MCP_ROUTED', cacheTok: 2800, histTok: 890, toolTok: 420, cost: 0.013,
+              title: 'Step 2 · 双下划线前缀隔离 github__search 与 jira__search 零冲突',
+              detail: '[McpMeshRouter] 并行解析 prometheus__query (readOnlyHint=true) 与 k8s__restart (readOnlyHint=false)\n内置与第三方扩展 100% 统一标准 MCP 协议 ✅' },
+            { id: 's03', name: '宿主存储 IoC', badge: 'info', verdict: 'PERSISTED', cacheTok: 2800, histTok: 1220, toolTok: 160, cost: 0.015,
+              title: 'Step 3 · 挂起瞬间快照交由宿主 Postgres 加密落盘，释放当前 Worker',
+              detail: '[HostStorageProtocol] save("job_prod_09", state_json)\nWorker-A 彻底释放内存；2 小时后审批回调到达全新的无状态节点 Worker-B 无缝加载续跑 ✅' },
+            { id: 's04', name: 'Smart 分级审批', badge: 'warn', verdict: 'PARTIAL_OK', cacheTok: 2800, histTok: 1580, toolTok: 290, cost: 0.018,
+              title: 'Step 4 · 同一批次中只读查询自动过、变更重启精准挂起等审批',
+              detail: '[evaluate_permission("smart_approve")]\n  • prometheus__query -> ALLOW (自动执行)\n  • k8s__restart      -> ASK (切入 pending_approval 消除审批疲劳) ✅' },
+            { id: 's05', name: '工具对对齐压缩', badge: 'ok', verdict: 'PAIR_SAFE', cacheTok: 2800, histTok: 1640, toolTok: 210, cost: 0.020,
+              title: 'Step 5 · 触发水位压缩时游标前移吸附完整 Assistant+Tool 原子块',
+              detail: '[compact_pair_safe] 理想切点落在了第 2 个并行 ToolResult 上 → 自动向前滑动 1 格完整保留 Assistant(tool_calls)\n彻底杜绝 API 400 孤儿工具结果崩溃 ✅' },
+            { id: 's06', name: '声明式 Recipes', badge: 'ok', verdict: 'RECIPE_OK', cacheTok: 2800, histTok: 1890, toolTok: 260, cost: 0.023,
+              title: 'Step 6 · 启动前 Fail-Fast 预检必需 MCP 扩展与强类型入参模板',
+              detail: '[RecipeRunner] 校验 extensions=[prometheus, k8s] 全部就绪、绑定 service="orders-api"\n支持通过 goose acp 作为标准子进程后端接入任意 IDE ✅' }
+          ]
+        },
+        openhands: {
+          name: 'OpenHands · 重容器',
+          code: '01-G',
+          courseUrl: 'courses/openhands/index.html',
+          srcUrl: 'reader.html?doc=courses/openhands/labs/nano-openhands/nano_openhands.py',
+          scenario: '演练任务：CodeAct 多语句内核分析 → ACI AST 拒写门禁 → 无密钥容器隔离 → 摊销 Condenser',
+          stages: [
+            { id: 's01', name: 'Action/Obs 流', badge: 'ok', verdict: 'V1_SYNC', cacheTok: 5200, histTok: 460, toolTok: 0, cost: 0.016,
+              title: 'Step 1 · V1 Conversation 同步主链 + 单向只读 UI 事件回调',
+              detail: '[V1 software-agent-sdk] 摒弃 V0 双向混乱总线\nActionEvent("a1") -> ObservationEvent(exit_code=0, cwd="/workspace") 严格配对 ✅' },
+            { id: 's02', name: 'CodeAct + ACI 门禁', badge: 'warn', verdict: 'AST_GATE', cacheTok: 5200, histTok: 1120, toolTok: 590, cost: 0.021,
+              title: 'Step 2 · 持久 Python 内核跨步计算 + 语法损坏修改被 ACI 当场拒写',
+              detail: '[StatefulPythonKernel] 跨两步保留变量 valid=[120,80] 一步求得 sum=200\n[ACI Lint Gate] 检测到 discount.py 漏写右括号 SyntaxError → 拒绝写盘，磁盘 0 损坏 ✅' },
+            { id: 's03', name: 'EventStore & RL', badge: 'info', verdict: 'REWARD_1.0', cacheTok: 5200, histTok: 1540, toolTok: 310, cost: 0.024,
+              title: 'Step 3 · 追加式账本支持崩溃回放，绑定测试通过率一键导出 RL 轨迹',
+              detail: '[EventStore] events/00000..00012.jsonl 不可变归档\n[RL Exporter] 结合 pytest exit_code=0 产出 reward=1.0 黄金后训练样本 ✅' },
+            { id: 's04', name: '双平面无密钥容器', badge: 'warn', verdict: 'ZERO_LEAK', cacheTok: 5200, histTok: 1960, toolTok: 270, cost: 0.028,
+              title: 'Step 4 · 恶意测试遍历 os.environ 颗粒无收，高危外联被安全分析器刹停',
+              detail: '[CredentialFreeSandbox] LLM API Keys 仅驻留容器外 Control Plane，沙箱内 env 零主密钥！\n[SecurityAnalyzer] curl 未知脚本被评定 Risk=HIGH，切入 AWAITING_CONFIRMATION ✅' },
+            { id: 's05', name: '摊销 Condenser', badge: 'ok', verdict: 'AMORTIZED', cacheTok: 5200, histTok: 1720, toolTok: 330, cost: 0.030,
+              title: 'Step 5 · 头部钉死初心 + 满水位批量折叠中段 + 尾部高清工作区',
+              detail: '[AmortizedCondenser] 80 步长跑仅触发 4 次批量折叠，避免逐帧左移缓存穿透\nPrefix Cache 命中率稳居 92%+，底层 EventStore 原文丝毫未删 ✅' },
+            { id: 's06', name: '专家委派协同', badge: 'ok', verdict: 'DELEGATED', cacheTok: 5200, histTok: 1980, toolTok: 240, cost: 0.033,
+              title: 'Step 6 · 共享沙箱磁盘但隔离上下文，Verifier 消化 42k DOM 噪音',
+              detail: '[AgentDelegationAction] VerifierAgent 直接访问同一容器内的预览页面与文件\n内部消化 42,000 tok DOM/日志，仅回传 95 tok 精准验收结论给主编码 Agent ✅' }
+          ]
+        }
+      };
+
+      const AB_DATA = {
+        indent: {
+          pi: '[Pi 策略 · 严格唯一匹配]\n• edit 报错 "old_text not found" 迫使模型重新读取周围行精确对齐。\n• 优点：零误改风险，代码极简；代价：弱开源模型可能多花 1 轮重试。',
+          opencode: '[OpenCode 策略 · 9 级容错替换链]\n• Stage 2 IndentationFlexible 自动识别基准偏移 +6 空格并平移补齐！\n• 优点：一次命中省下 6,000+ Token 往返，大幅提升开源模型改码成功率 ✅',
+          cline: '[Cline 策略 · 多块 SEARCH/REPLACE + AST/LSP 诊断]\n• 需匹配块结构，写完若缩进导致语法报错立刻由内联诊断回传自愈。',
+          codex: '[Codex CLI 策略 · 无行号 apply_patch DSL]\n• 通过上下文锚点与前后缀定位，整套跨文件补丁先在内存两阶段预演再原子落盘 ✅',
+          goose: '[Goose 策略 · developer MCP 文本编辑扩展]\n• 经统一 MCP 接口执行文本替换，便于跨语言宿主共享一致工具语义。',
+          openhands: '[OpenHands 策略 · SWE-agent ACI 语法门禁]\n• 若缩进错误破坏 Python AST，落盘前直接被 ACI Lint Gate 拒写回滚，磁盘零破损 ✅'
+        },
+        escape: {
+          pi: '[Pi 策略 · 进程内 Extension 钩子]\n• 依赖挂载的 before_tool 钩子拦截高危 Shell 字符串 + after_tool 脱敏密钥。\n• 局限：进程内规则属于应用层防线，需配合外部隔离工作区使用。',
+          opencode: '[OpenCode 策略 · 细粒度工具拆权 + 权限审批]\n• 将 grep/glob 与 bash 拆权，高危命令走客户端确认弹窗，仍运行在宿主机用户权限下。',
+          cline: '[Cline 策略 · Auto-Approve 矩阵 + Shadow Git 兜底]\n• 外部命令默认弹窗人工把关，文件被改坏可用 Shadow Git 一键时光倒流。',
+          codex: '[Codex CLI 策略 · OS 内核态 Seatbelt/Landlock 沙箱 ★ 强防御]\n• 内核层直接 EPERM 阻断对 .git/hooks 的写入及未授权外联，叠加 Guardian 模型审提权 ✅',
+          goose: '[Goose 策略 · Smart Approve + MCP 凭证隔离]\n• 只读 MCP 自动放行、变更操作挂起审批；每个 MCP 子进程可独立裁剪环境变量。',
+          openhands: '[OpenHands 策略 · 控制面与零密钥容器物理双平面 ★ 最强隔离]\n• LLM API Key 永不进沙箱容器，即便恶意脚本完全接管容器也偷不到平台主密钥 ✅'
+        },
+        long: {
+          pi: '[Pi 策略 · 树上显式 Compaction 节点]\n• 不改写旧 JSONL，在 DAG 树上追加摘要节点并保留尾部 K 轮源码，随时可 /tree 回退查原文 ✅',
+          opencode: '[OpenCode 策略 · system[0/1] 分段缓存 + 先 Prune 后摘要]\n• 锁死静态前缀稳吃 90% 折扣，先掏空远期巨型工具输出再做摘要 ✅',
+          cline: '[Cline 策略 · 异构双模型 + 渐进按需 Skills]\n• 从源头用按需 Skills 省下 85%+ 规则窗口，长任务切高速 Act 模型控账单。',
+          codex: '[Codex CLI 策略 · 轻量 Mini 模型跨 Rollout 记忆提炼]\n• 后台异步沉淀稳定环境事实，减少重复踩坑步数。',
+          goose: '[Goose 策略 · Pair-Safe 工具对对齐压缩算子]\n• 压缩切分游标自动前移吸附完整 Assistant+Tool 块，根除 400 孤儿结果故障 ✅',
+          openhands: '[OpenHands 策略 · 三明治摊销 Condenser ★ 百步长跑标杆]\n• 锁死头部目标 + 满水位批量折叠中段（防逐帧左移破缓存）+ 保留高清尾部 ✅'
+        },
+        suspend: {
+          pi: '[Pi 策略] 单文件追加式 JSONL 支持退出重启后从 leafId 续跑，但默认面向终端交互会话。',
+          opencode: '[OpenCode 策略 · SQLite + HTTP/SSE Daemon]\n• 后台 Server 常驻挂起审批，客户端断开后 2 小时重新 opencode attach 增量追平 ✅',
+          cline: '[Cline 策略 · Task 异步挂起]\n• 面向 IDE 桌面实时交互，适合人类在旁边的分钟级即时审批与批注纠偏。',
+          codex: '[Codex CLI 策略 · Rollout + app-server 双向 RPC]\n• 支持反向向 GUI 弹审批，中断后通过 Rollout 日志恢复会话。',
+          goose: '[Goose 策略 · oi-kit 纯快照步进状态机 ★ 云原生异步标杆]\n• 进入 pending_approval 立即把纯 JSON 状态交给宿主 Postgres 落盘并释放进程；2 小时后任意新节点反序列化毫秒级续跑 ✅',
+          openhands: '[OpenHands 策略 · EventStore + Confirmation 态]\n• 命中 HIGH 风险切入等待确认态并归档事件，云端编排器可休眠容器等待恢复。'
+        }
+      };
+
+      const keys = Object.keys(HARNESSES);
+      let activeKey = 'pi';
+      let stepIdx = 0;
+      let timer = null;
+
+      const prodWrap = document.getElementById('pg-products');
+      const onionWrap = document.getElementById('pg-onion-nodes');
+      const traceWrap = document.getElementById('pg-trace-list');
+
+      function stopPlay() {
+        if (timer) { clearInterval(timer); timer = null; }
+        document.getElementById('btn-play').textContent = '▶ 自动演进';
+      }
+
+      function renderProducts() {
+        prodWrap.innerHTML = keys.map(k =>
+          `<button type="button" class="pg-pill${k === activeKey ? ' active' : ''}" data-k="${k}">${HARNESSES[k].code} · ${HARNESSES[k].name.split(' · ')[0]}</button>`
+        ).join('');
+        prodWrap.querySelectorAll('.pg-pill').forEach(b => b.addEventListener('click', () => {
+          stopPlay();
+          activeKey = b.dataset.k;
+          stepIdx = 0;
+          renderAll();
+        }));
+      }
+
+      function renderAll() {
+        renderProducts();
+        const h = HARNESSES[activeKey];
+        const st = h.stages[stepIdx];
+        document.getElementById('pg-scenario-label').textContent = h.scenario;
+        document.getElementById('pg-stage-status').textContent = `当前演进：${st.id} · 第 ${stepIdx + 1} / 6 步`;
+        document.getElementById('btn-src-link').href = h.srcUrl;
+        document.getElementById('pg-course-link-wrap').innerHTML = `<a class="text-link" href="${h.courseUrl}">进入 ${h.code} 完整课程 →</a>`;
+
+        // Onion Strip
+        onionWrap.innerHTML = h.stages.map((s, i) => {
+          const cls = i < stepIdx ? ' is-past' : (i === stepIdx ? ' is-current' : '');
+          return `<a class="onion-node${cls}" href="#" data-step="${i}"><small>${s.id}</small><b>${s.name}</b></a>`;
+        }).join('');
+        onionWrap.querySelectorAll('.onion-node').forEach(a => a.addEventListener('click', e => {
+          e.preventDefault();
+          stopPlay();
+          stepIdx = parseInt(a.dataset.step, 10);
+          renderAll();
+        }));
+
+        // Trace Timeline
+        traceWrap.innerHTML = h.stages.map((s, i) => {
+          const cls = i === stepIdx ? ' is-active' : (i > stepIdx ? ' is-future' : '');
+          return `<div class="pg-step-row${cls}" data-step="${i}">
+            <div class="pg-step-top"><span>${s.id.toUpperCase()} · ${s.name}</span><span class="pg-badge ${s.badge}">${s.verdict}</span></div>
+            <div class="pg-step-title">${s.title}</div>
+          </div>`;
+        }).join('');
+        traceWrap.querySelectorAll('.pg-step-row').forEach(row => row.addEventListener('click', () => {
+          stopPlay();
+          stepIdx = parseInt(row.dataset.step, 10);
+          renderAll();
+        }));
+
+        // Context & Cache Meter
+        const totalTok = st.cacheTok + st.histTok + st.toolTok;
+        const maxWin = 12000;
+        document.getElementById('seg-cache').style.width = `${Math.min(100, (st.cacheTok / maxWin) * 100)}%`;
+        document.getElementById('seg-hist').style.width = `${Math.min(100, (st.histTok / maxWin) * 100)}%`;
+        document.getElementById('seg-tool').style.width = `${Math.min(100, (st.toolTok / maxWin) * 100)}%`;
+        const hitPct = stepIdx === 0 ? 0 : Math.round((st.cacheTok / totalTok) * 100);
+        document.getElementById('pg-cache-pct').textContent = stepIdx === 0 ? 'Step 1 冷启动写入缓存' : `Prefix Cache 命中 ${hitPct}%`;
+        document.getElementById('m-cache').textContent = `${st.cacheTok.toLocaleString()} tok`;
+        document.getElementById('m-total').textContent = `${totalTok.toLocaleString()} tok`;
+        document.getElementById('m-verdict').textContent = st.verdict;
+        document.getElementById('m-cost').textContent = `$${st.cost.toFixed(3)}`;
+
+        // Inspector
+        const badge = document.getElementById('pg-active-stage-badge');
+        badge.className = `pg-badge ${st.badge}`;
+        badge.textContent = `${st.id} · ${st.verdict}`;
+        document.getElementById('pg-inspector').textContent = `${st.title}\n\n${st.detail}`;
+      }
+
+      document.getElementById('btn-prev').addEventListener('click', () => { stopPlay(); stepIdx = Math.max(0, stepIdx - 1); renderAll(); });
+      document.getElementById('btn-next').addEventListener('click', () => { stopPlay(); stepIdx = (stepIdx + 1) % 6; renderAll(); });
+      document.getElementById('btn-reset').addEventListener('click', () => { stopPlay(); stepIdx = 0; renderAll(); });
+      document.getElementById('btn-play').addEventListener('click', () => {
+        if (timer) { stopPlay(); return; }
+        document.getElementById('btn-play').textContent = '⏸ 暂停演进';
+        timer = setInterval(() => {
+          stepIdx = (stepIdx + 1) % 6;
+          renderAll();
+          if (stepIdx === 5) stopPlay();
+        }, 1600);
+      });
+
+      // Mode switch
+      const mSingle = document.getElementById('mode-single');
+      const mAb = document.getElementById('mode-ab');
+      const pSingle = document.getElementById('pane-single');
+      const pAb = document.getElementById('pane-ab');
+      mSingle.addEventListener('click', () => {
+        mSingle.classList.add('active'); mAb.classList.remove('active');
+        pSingle.style.display = ''; pAb.style.display = 'none';
+      });
+      mAb.addEventListener('click', () => {
+        stopPlay();
+        mAb.classList.add('active'); mSingle.classList.remove('active');
+        pSingle.style.display = 'none'; pAb.style.display = '';
+        renderAb();
+      });
+
+      // A/B selects
+      const abL = document.getElementById('ab-left');
+      const abR = document.getElementById('ab-right');
+      const abS = document.getElementById('ab-scenario');
+      const opts = keys.map(k => `<option value="${k}">${HARNESSES[k].code} · ${HARNESSES[k].name}</option>`).join('');
+      abL.innerHTML = opts; abR.innerHTML = opts;
+      abL.value = 'pi'; abR.value = 'opencode';
+
+      function renderAb() {
+        const sc = abS.value, l = abL.value, r = abR.value;
+        document.getElementById('ab-title-left').textContent = HARNESSES[l].name;
+        document.getElementById('ab-badge-left').textContent = HARNESSES[l].code;
+        document.getElementById('ab-out-left').textContent = AB_DATA[sc][l];
+        document.getElementById('ab-title-right').textContent = HARNESSES[r].name;
+        document.getElementById('ab-badge-right').textContent = HARNESSES[r].code;
+        document.getElementById('ab-out-right').textContent = AB_DATA[sc][r];
+      }
+      [abL, abR, abS].forEach(el => el.addEventListener('change', renderAb));
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

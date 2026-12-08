@@ -117,6 +117,8 @@
       const navItems = [
         { label: '工作台', href: 'index.html', active: false, mobileHide: false },
         { label: 'Agent Harness', href: 'courses/harness/index.html', active: isHarness, mobileHide: true },
+        { label: '演练场', href: 'playground.html', active: curPath === 'playground.html', mobileHide: false },
+        { label: '自测台', href: 'study.html', active: curPath === 'study.html', mobileHide: false },
         { label: '知识系统', href: 'courses/knowledge-base/index.html', active: curPath.startsWith('courses/knowledge-base/'), mobileHide: true },
         { label: '智能体平台', href: 'courses/agent-platforms/index.html', active: curPath.startsWith('courses/agent-platforms/'), mobileHide: true },
         { label: '模型部署', href: 'courses/model-deployment/index.html', active: curPath.startsWith('courses/model-deployment/'), mobileHide: true },
@@ -233,6 +235,45 @@
         search: `${doc.title} ${doc.tags || ''} ${doc.path}`.toLowerCase(),
         done: false
       });
+    }
+
+    entries.unshift(
+      {
+        kind: 'harness',
+        group: '交互演练工作台',
+        no: 'LAB',
+        title: 'Agent Harness 实时单步沙箱演练场 · 6 大开源架构可视化调试与 A/B 对抗',
+        meta: '演练场',
+        url: toSiteUrl('playground.html'),
+        search: 'playground 演练场 沙箱 单步调试 a/b 对抗 pi opencode cline codex goose openhands'.toLowerCase(),
+        done: false
+      },
+      {
+        kind: 'chapters',
+        group: '交互演练工作台',
+        no: 'QUIZ',
+        title: '工程自测刷题与个人笔记台 · 全站 126 道源码检查点间隔复习',
+        meta: '自测台',
+        url: toSiteUrl('study.html'),
+        search: 'study quiz 自测 刷题 面试 检查点 笔记 收藏 复习'.toLowerCase(),
+        done: false
+      }
+    );
+
+    // Append 674 H2 deep-section anchors when search-index.js is loaded
+    if (Array.isArray(window.AI_NOTEBOOK_SECTIONS)) {
+      for (const sec of window.AI_NOTEBOOK_SECTIONS) {
+        entries.push({
+          kind: sec.d === 'harness' ? 'harness' : 'chapters',
+          group: `小节深链 · ${sec.tl}`,
+          no: `#${sec.no}`,
+          title: `${sec.st} — ${sec.ct}`,
+          meta: '直达本节',
+          url: toSiteUrl(sec.p),
+          search: `${sec.st} ${sec.ct} ${sec.tl} ${sec.t}`.toLowerCase(),
+          done: false
+        });
+      }
     }
 
     return entries;
@@ -365,6 +406,16 @@
     return cmdDialog;
   }
 
+  function ensureDeepSearchIndex(onReady) {
+    if (Array.isArray(window.AI_NOTEBOOK_SECTIONS)) { onReady(); return; }
+    if (document.querySelector('script[data-deep-search-idx]')) return;
+    const s = document.createElement('script');
+    s.src = toSiteUrl('assets/search-index.js');
+    s.setAttribute('data-deep-search-idx', '1');
+    s.onload = onReady;
+    document.head.appendChild(s);
+  }
+
   function openCommandPalette() {
     const dlg = ensureCommandPalette();
     const input = dlg.querySelector('.cmd-input');
@@ -372,6 +423,7 @@
     dlg._render('');
     if (!dlg.open) dlg.showModal();
     input.focus();
+    ensureDeepSearchIndex(() => dlg._render(input.value));
   }
 
   // Global keyboard shortcuts
@@ -441,6 +493,7 @@
         </div>
         <div class="study-actions">
           <span class="study-meta-pill" id="wb-read-time"></span>
+          <button type="button" class="focus-btn" id="wb-notes-btn" title="打开本章个人笔记与收藏 (快捷键 N)">笔记</button>
           <button type="button" class="focus-btn" id="wb-focus-btn" title="切换专注阅读模式 (快捷键 Z)">专注</button>
           <button type="button" class="master-btn${isDone ? ' is-done' : ''}" id="wb-master-btn">
             ${CHECK_SVG}<span>${isDone ? '已掌握' : '标记已掌握'}</span>
@@ -454,6 +507,18 @@
         const plainText = (article.innerText || '').replace(/\s+/g, '');
         const mins = Math.max(3, Math.round(plainText.length / 420));
         rtEl.textContent = `约 ${mins} 分钟`;
+      }
+      const notesBtn = studyBar.querySelector('#wb-notes-btn');
+      if (notesBtn) {
+        const refreshNoteBadge = () => {
+          const ns = loadNotesStore();
+          const hasNote = Boolean((ns.notes[currentPath] || '').trim());
+          const starred = Boolean(ns.stars[currentPath]);
+          notesBtn.textContent = (starred ? '★ ' : '') + (hasNote ? '笔记·已记' : '笔记');
+          notesBtn.classList.toggle('active', hasNote || starred);
+        };
+        refreshNoteBadge();
+        notesBtn.addEventListener('click', () => openNotesDrawer(currentPath, match.item.title, refreshNoteBadge));
       }
       const focusBtn = studyBar.querySelector('#wb-focus-btn');
       if (focusBtn) {
@@ -756,6 +821,9 @@
           e.preventDefault();
           toggleFocusMode();
         }
+      } else if (e.key === 'n' || e.key === 'N') {
+        const nb = document.getElementById('wb-notes-btn');
+        if (nb) { e.preventDefault(); nb.click(); }
       }
     });
   }
@@ -767,6 +835,79 @@
     link.type = 'image/svg+xml';
     link.href = toSiteUrl('assets/favicon.svg');
     document.head.appendChild(link);
+  }
+
+  const NOTES_KEY = 'ai_notebook_notes_v1';
+  function loadNotesStore() {
+    try {
+      const p = JSON.parse(localStorage.getItem(NOTES_KEY) || '{}');
+      return { notes: p.notes || {}, stars: p.stars || {} };
+    } catch { return { notes: {}, stars: {} }; }
+  }
+  function saveNotesStore(d) {
+    try { localStorage.setItem(NOTES_KEY, JSON.stringify(d)); } catch {}
+  }
+
+  function openNotesDrawer(pagePath, pageTitle, onChange) {
+    let bd = document.getElementById('wb-notes-backdrop');
+    let dr = document.getElementById('wb-notes-drawer');
+    if (!bd) {
+      bd = document.createElement('div');
+      bd.id = 'wb-notes-backdrop';
+      bd.className = 'notes-drawer-backdrop';
+      dr = document.createElement('aside');
+      dr.id = 'wb-notes-drawer';
+      dr.className = 'notes-drawer';
+      dr.setAttribute('aria-label', '本章个人笔记与收藏');
+      dr.innerHTML = `
+        <div class="notes-drawer-head">
+          <strong id="wb-nd-title">本章笔记</strong>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="wb-mini-btn" id="wb-nd-star">☆ 收藏</button>
+            <button type="button" class="wb-mini-btn" id="wb-nd-close">关闭</button>
+          </div>
+        </div>
+        <textarea id="wb-nd-text" placeholder="记录你的源码洞察、团队落地思考或待验证问题（实时自动保存到本地浏览器）…"></textarea>
+        <div class="notes-drawer-foot">
+          <span id="wb-nd-status">实时自动保存</span>
+          <a href="${toSiteUrl('study.html')}" style="color:var(--accent-ink);text-decoration:none;font-weight:600;">查看全部笔记与刷题台 →</a>
+        </div>
+      `;
+      document.body.appendChild(bd);
+      document.body.appendChild(dr);
+      const close = () => { bd.classList.remove('open'); dr.classList.remove('open'); };
+      bd.addEventListener('click', close);
+      dr.querySelector('#wb-nd-close').addEventListener('click', close);
+    }
+    const store = loadNotesStore();
+    const ta = dr.querySelector('#wb-nd-text');
+    const starBtn = dr.querySelector('#wb-nd-star');
+    const stEl = dr.querySelector('#wb-nd-status');
+    dr.querySelector('#wb-nd-title').textContent = `笔记 · ${pageTitle}`;
+    ta.value = store.notes[pagePath] || '';
+
+    const syncStar = (s) => { starBtn.textContent = s ? '★ 已收藏' : '☆ 收藏'; };
+    syncStar(Boolean(store.stars[pagePath]));
+
+    starBtn.onclick = () => {
+      const cur = loadNotesStore();
+      cur.stars[pagePath] = !cur.stars[pagePath];
+      if (!cur.stars[pagePath]) delete cur.stars[pagePath];
+      saveNotesStore(cur);
+      syncStar(Boolean(cur.stars[pagePath]));
+      if (onChange) onChange();
+      showToast(cur.stars[pagePath] ? '已收藏本章 ★' : '已取消收藏');
+    };
+    ta.oninput = () => {
+      const cur = loadNotesStore();
+      cur.notes[pagePath] = ta.value;
+      saveNotesStore(cur);
+      stEl.textContent = `已保存（${ta.value.length} 字）`;
+      if (onChange) onChange();
+    };
+    bd.classList.add('open');
+    dr.classList.add('open');
+    setTimeout(() => ta.focus(), 120);
   }
 
   function toggleFocusMode() {
@@ -833,7 +974,8 @@
     resumeSlot.parentNode.insertBefore(bar, resumeSlot);
 
     bar.querySelector('#wb-export-prog').addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify(loadProgress(), null, 2)], { type: 'application/json' });
+      const fullBackup = { ...loadProgress(), notesStore: loadNotesStore(), quiz: JSON.parse(localStorage.getItem('ai_notebook_quiz_v1') || '{}') };
+      const blob = new Blob([JSON.stringify(fullBackup, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = 'ai-fieldnotes-progress.json';
@@ -855,6 +997,8 @@
             const parsed = JSON.parse(String(reader.result || '{}'));
             if (parsed && typeof parsed.done === 'object') {
               saveProgress({ done: parsed.done, last: parsed.last || null });
+              if (parsed.notesStore) saveNotesStore(parsed.notesStore);
+              if (parsed.quiz) localStorage.setItem('ai_notebook_quiz_v1', JSON.stringify(parsed.quiz));
               showToast('学习进度导入成功，正在刷新…');
               setTimeout(() => window.location.reload(), 650);
             }

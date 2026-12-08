@@ -15,6 +15,7 @@ jobs:
 
       - name: Run All 10 Python Labs & Harness Suites
         run: |
+          python3 courses/harness/benchmark_all_nanos.py
           python3 -m unittest discover -s courses/dsh/comparisons -v
           python3 -m unittest discover -s courses/pi/labs/nano-pi -v
           python3 -m unittest discover -s courses/opencode/labs/nano-opencode -v
