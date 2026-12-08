@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="实现原子级全双工打断控制环，彻底解决“AI 以为自己说完了，其实用户根本没听见”的记忆错位问题。">
+  <title>03 · s03 · 全双工打断（Barge-In）：瞬时清队列与“已播报文本”精确状态回滚 · Voice &amp; Edge AI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 实时语音与端侧多模态智能体 总览</a><div class="nav-group-label">500ms 生死线与语义端点检测</div><a href="00-voice-edge-overview.html">00 · 实时语音与端侧全景</a><a href="01-webrtc-and-latency-budget.html">01 · s01 · WebRTC 与 500ms 延迟预算</a><a href="02-vad-and-semantic-turn-detection.html">02 · s02 · VAD 与语义轮次检测</a><div class="nav-group-label">全双工打断回滚、流式播报与端侧推理</div><a class="selected" href="03-barge-in-and-state-rollback.html">03 · s03 · 全双工打断与状态回滚</a><a href="04-streaming-tts-and-tool-fillers.html">04 · s04 · 句首流式 TTS 与异步工具过渡</a><a href="05-edge-inference-mlx-llamacpp.html">05 · s05 · 端侧推理 MLX 与 llama.cpp</a><div class="nav-group-label">四大标杆横评与 nano-voice-agent 合体</div><a href="06-voice-edge-landscape.html">06 · s06 · 四大语音与端侧生态横评</a><a href="07-nano-voice-agent-capstone.html">07 · 07 · nano-voice-agent 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 03 <span>TRACK 09 · 全双工打断回滚、流式播报与端侧推理 · 约 40 分钟</span></div>
+      <h1>s03 · 全双工打断（Barge-In）：瞬时清队列与“已播报文本”精确状态回滚</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s03 · CANCELLATION &amp; COMMITTED HISTORY</span><span>LiveKit Agents / Pipecat / Apple MLX / llama.cpp</span></div>
+        <div class="motto-quote">“If the user interrupts at word 5 of a 50-word reply, never leave words 6–50 in the LLM history.”</div>
+        <div class="motto-sub">揭示语音 Agent 最隐蔽也最致命的状态一致性 Bug：大模型早就生成了整段 100 字并写进了历史，但用户在听到第 12 个字时就插话打断了——必须把历史精确回滚到第 12 个字！</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-s03" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_voice_agent.py 源码 ↗</a></span>
+          <strong>当前点亮：s03</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-past" href="01-webrtc-and-latency-budget.html"><small>s01</small><b>s01 · WebRTC 与 500ms 延迟预算</b></a><a class="onion-node is-past" href="02-vad-and-semantic-turn-detection.html"><small>s02</small><b>s02 · VAD 与语义轮次检测</b></a><a class="onion-node is-current" href="03-barge-in-and-state-rollback.html"><small>s03</small><b>s03 · 全双工打断与状态回滚</b></a><a class="onion-node" href="04-streaming-tts-and-tool-fillers.html"><small>s04</small><b>s04 · 句首流式 TTS 与异步工具过渡</b></a><a class="onion-node" href="05-edge-inference-mlx-llamacpp.html"><small>s05</small><b>s05 · 端侧推理 MLX 与 llama.cpp</b></a><a class="onion-node" href="06-voice-edge-landscape.html"><small>s06</small><b>s06 · 四大语音与端侧生态横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>用户刚听到第一句就打断说“停，换个方案”，但对话历史里存着模型没来得及念出来的后 80 个字，导致下一轮 AI 以为用户听完了全部内容，牛头不对马嘴！</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>构建带播报游标（Playout Cursor）的 <code>BargeInSession</code>：打断瞬间同步执行 <code>Abort LLM + Clear Audio Buffer + Truncate History to Spoken Text</code>。</p></div>
+</div>
+      <p class="lead">LLM 生成文本的速度（~80 字/秒）比人类听觉播报速度（~5 字/秒）快 <strong>15 倍以上</strong>！这意味着当 AI 才刚念到第 10 个字时，后台 LLM 往往早就把 150 字全吐完并塞进 <code>messages</code> 历史里了。如果用户在第 10 字插话打断，不回滚历史就会产生严重的<strong>“已说 vs 已听”幻觉错位</strong>。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：事务提交边界与流式取消传播（AbortSignal）</summary>
+        <p>与 DSH 的 Commit Boundary 一脉相承：只有真正送达用户耳膜的音频对应文本才算已提交事实。</p>
+        <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-s03">在站内源码阅读器打开 <code>nano_voice_agent.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p><strong>全双工打断三步原子动作（< 50ms 完成）：</strong>1) 立刻向客户端发送 <code>CLEAR_AUDIO_BUFFER</code> 指令静音止声；2) 取消仍在飞行中的 LLM/TTS 流式请求（释放算力）；3) 根据音频播放器上报的 <code>played_ms / word_timestamps</code>，将历史记录中的本轮 Assistant 消息<strong>精确截断到已实际播报的最后一个词</strong>并附注 <code>[interrupted]</code>！</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>BARGE-IN THREE-STEP ATOMIC ROLLBACK</span><span>瞬时止声 (&lt;50ms) → 取消在途生成 → 历史精确回滚至已听见游标</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>1. Flush Playout Buffer</strong><span>立即清空 WebRTC 音频出队缓冲，让 AI 50ms 内闭嘴</span></div><div class="arch-box"><strong>2. Abort In-Flight Streams</strong><span>传播取消信号中止剩余 LLM 生成与 TTS 合成，省钱防脏帧</span></div><div class="arch-box"><strong>3. Truncate to Spoken</strong><span>按播报时间戳回滚 <code>messages[-1]</code>，只保留用户真听见的文字</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-voice-agent</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py · 阶段 03 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>def commit_interrupted_turn(generated_words: list[str], spoken_count: int) -&gt; str:
+    spoken = &#x27; &#x27;.join(generated_words[:spoken_count])
+    return f&#x27;{spoken} [interrupted by user]&#x27;</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="ve03-lab"><div class="lab-head"><span>INTERACTIVE BARGE-IN ROLLBACK SIMULATOR</span><b>拖动用户打断时刻（已播报字数），观察对话历史如何精确截断防错位</b></div><div class="lab-grid-inputs"><label>AI 原生成 40 字回复，用户在第 X 字插话打断<input type="range" id="ve03-w" min="2" max="40" value="10"></label></div><pre id="ve03-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>止声延迟低于 100ms</td><td>收到有效打断信号后必须在 100ms 内清空客户端播放缓冲</td><td>用户插话后 AI 依然自顾自又念了 2 秒才闭嘴，体验极度糟糕</td></tr><tr><td>历史只记已听见内容</td><td>截断后的历史不得包含任何未播放出的后半段文字</td><td>下一轮用户问“那价格是多少”，AI 反问“我刚才不是刚报过 299 元了吗？”</td></tr><tr><td>防误打断最小持续时间</td><td>要求连续有效人声 >= 250ms 或至少 2 个音节才触发正式打断</td><td>一声轻咳或杯子碰桌就把长回复打断清零</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：只在前端把声音静音了，却忘了通知后端取消 TTS 合成和回滚对话历史</b><p>只做前端静音会造成双倍灾难：后台 TTS 还在继续烧钱合成没人听的 500 个字，同时对话历史里塞满了“用户从未听过的幽灵回复”。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py --stage s03</code> 或点击 <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-s03">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么说语音 Agent 的对话历史提交边界（Commit Boundary）不是“LLM 生成完成”，而是“客户端音频真正播报完成”？</p><details><summary>展开参考答案</summary><p>因为 LLM 生成比人耳收听快十余倍；任何已生成但因用户打断而未播出的文本在用户的客观现实中从未发生过，若留在上下文里会让后续对话彻底失真。</p></details></div>
+
+      <div class="lesson-footer"><a href="02-vad-and-semantic-turn-detection.html">← 02 · s02 · VAD 与语义轮次检测</a><a class="next" href="04-streaming-tts-and-tool-fillers.html">下一章：04 · s04 · 句首流式 TTS 与异步工具过渡 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const s=document.getElementById('ve03-w'),o=document.getElementById('ve03-out');const full='您好！为您查到三趟航班：第一趟早八点直飞价格六百八，第二趟下午两点价格五百二，第三趟晚九点含餐食。';function c(){const k=+s.value;const shown=full.slice(0,k);const dropped=full.length-k;o.textContent=`[Barge-In 触发 · 已清空音频缓冲 & 取消在途 TTS]\n• 写入对话历史的真实已听内容：“${shown} [interrupted]”\n• 精确回滚丢弃未播报幽灵文本：${dropped} 字 ✅`;}s.oninput=c;c();})();</script>
+</body>
+</html>

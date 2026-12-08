@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="在本机一键跑通 nano-voice-agent 全部六层核心机制与单元测试，完成全站 10 大工程域全栈闭环。">
+  <title>07 · 从 0 到 1 复刻 nano-voice-agent：六层全双工语音与端侧智能体闭环 · Voice &amp; Edge AI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 实时语音与端侧多模态智能体 总览</a><div class="nav-group-label">500ms 生死线与语义端点检测</div><a href="00-voice-edge-overview.html">00 · 实时语音与端侧全景</a><a href="01-webrtc-and-latency-budget.html">01 · s01 · WebRTC 与 500ms 延迟预算</a><a href="02-vad-and-semantic-turn-detection.html">02 · s02 · VAD 与语义轮次检测</a><div class="nav-group-label">全双工打断回滚、流式播报与端侧推理</div><a href="03-barge-in-and-state-rollback.html">03 · s03 · 全双工打断与状态回滚</a><a href="04-streaming-tts-and-tool-fillers.html">04 · s04 · 句首流式 TTS 与异步工具过渡</a><a href="05-edge-inference-mlx-llamacpp.html">05 · s05 · 端侧推理 MLX 与 llama.cpp</a><div class="nav-group-label">四大标杆横评与 nano-voice-agent 合体</div><a href="06-voice-edge-landscape.html">06 · s06 · 四大语音与端侧生态横评</a><a class="selected" href="07-nano-voice-agent-capstone.html">07 · 07 · nano-voice-agent 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 07 <span>TRACK 09 · 四大标杆横评与 nano-voice-agent 合体 · 约 45 分钟</span></div>
+      <h1>从 0 到 1 复刻 nano-voice-agent：六层全双工语音与端侧智能体闭环</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>CAPSTONE · NANO-VOICE-AGENT (S01 → S06 INTEGRATED)</span><span>LiveKit Agents / Pipecat / Apple MLX / llama.cpp</span></div>
+        <div class="motto-quote">“Fast latency makes voice usable; clean barge-in and local privacy make voice magical.”</div>
+        <div class="motto-sub">将 500ms 延迟账本、语义端点检测、全双工打断状态回滚、句首流式 TTS 切分、Apple Silicon 端侧带宽精算与技术栈路由合体为可运行的 <code>nano-voice-agent</code>。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-top" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_voice_agent.py 源码 ↗</a></span>
+          <strong>s01 → s06 全层已合体</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-past" href="01-webrtc-and-latency-budget.html"><small>s01</small><b>s01 · WebRTC 与 500ms 延迟预算</b></a><a class="onion-node is-past" href="02-vad-and-semantic-turn-detection.html"><small>s02</small><b>s02 · VAD 与语义轮次检测</b></a><a class="onion-node is-past" href="03-barge-in-and-state-rollback.html"><small>s03</small><b>s03 · 全双工打断与状态回滚</b></a><a class="onion-node is-past" href="04-streaming-tts-and-tool-fillers.html"><small>s04</small><b>s04 · 句首流式 TTS 与异步工具过渡</b></a><a class="onion-node is-past" href="05-edge-inference-mlx-llamacpp.html"><small>s05</small><b>s05 · 端侧推理 MLX 与 llama.cpp</b></a><a class="onion-node is-past" href="06-voice-edge-landscape.html"><small>s06</small><b>s06 · 四大语音与端侧生态横评</b></a></div>
+      </div>
+      
+      <p class="lead">运行配套的 <code>courses/voice-edge-ai/labs/nano-voice-agent/</code>，无需麦克风与 GPU 即可毫秒级验证全双工实时语音与端侧推理的六大工程不变量。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：全站 10 大工程域闭环总览</summary>
+        <p>至此已打通文本 Harness、RAG、平台、部署、评测、记忆、后训练、GUI 与实时语音/端侧全栈拼图。</p>
+        <a href="../../../graph.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-top">在站内源码阅读器打开 <code>nano_voice_agent.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p>在终端执行下方命令即可完整验证 <code>nano-voice-agent</code> 全部六层机制与自动化单测。</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>NANO-VOICE-AGENT S01→S06 CONTROL LOOP</span><span>courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>s01–s02 · Latency &amp; Turn</strong><span>500ms 延迟账本评级 + 声学/语义混合轮次动态耐心器</span></div><div class="arch-box"><strong>s03–s04 · Barge-In &amp; TTS</strong><span>打断清缓冲 + 已播报文本回滚 + 句首流式 TTS 清洗切分</span></div><div class="arch-box"><strong>s05–s06 · Edge &amp; Stack</strong><span>统一内存带宽 tok/s 精算 + LiveKit/Pipecat/MLX 路由</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-voice-agent</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py · 阶段 07 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>python3 -m unittest discover -s courses/voice-edge-ai/labs/nano-voice-agent -v
+python3 courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py --stage all</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="ve07-lab"><div class="lab-head"><span>CAPSTONE FULL-DUPLEX CALL TRACE</span><b>回放一通真实实时语音客服电话在六层机制护航下的全流程事件流</b></div><div class="lab-grid-inputs"><label>选择通话关键瞬间<select id="ve07-e"><option value="pause">瞬间 1：用户说“我的订单号是…”停顿 0.6 秒看手机</option><option value="barge">瞬间 2：AI 念到第 8 个字时用户急切插话“不用念了直接退票！”</option><option value="edge">瞬间 3：涉及本地隐私日程，自动路由至本机 MLX 8B 4-bit 离线处理</option></select></label></div><pre id="ve07-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>s01–s02 验证</td><td><code>compute_voice_latency_budget</code> + <code>SemanticTurnDetector</code></td><td>验证延迟红线告警与未完句动态放宽耐心</td></tr><tr><td>s03–s04 验证</td><td><code>BargeInSession</code> + <code>chunk_streaming_sentences</code></td><td>验证打断后历史精确截断到已听见文本且剔除 Markdown</td></tr><tr><td>s05–s06 验证</td><td><code>estimate_edge_bandwidth_tps</code> + <code>select_voice_edge_stack</code></td><td>验证端侧带宽物理吞吐上限与最优开源选型</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 十全收官：至此，你已经拥有一套覆盖全栈 AI 工程的 10 域可验证作战地图</b><p>从 00 底层硬件数学，到 01–04 推理/RAG/平台/七大 Harness，再到 05–09 评测红队、长期记忆、后训练 RLVR、GUI Computer-Use 与实时语音/端侧推理——每一域都有架构图、源码不变量、交互实验与可运行单测。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py --stage all</code> 或点击 <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-top">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：在设计一个支持“随时插话打断 + 调用 2 秒外部查单 API”的实时语音客服时，如何协同运用本专题的 s01–s04 四层机制？</p><details><summary>展开参考答案</summary><p>用 WebRTC 保障弱网低延迟传输（s01），靠语义 Turn Detector 避免在用户报单号停顿时抢话（s02），在调 2 秒 API 前先流式播一句自然过渡语消除死寂（s04），一旦用户中途插话立刻清空音频缓冲、取消在途流并把历史精确回滚到已听见的字数（s03）。</p></details></div>
+
+      <div class="lesson-footer"><a href="06-voice-edge-landscape.html">← 06 · s06 · 四大语音与端侧生态横评</a><a class="next" href="../../../graph.html">返回全栈知识图谱 ↑</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const m={pause:'[s02 语义端点检测生效] 识别未完句 -> 自动延长等待窗至 1,400ms，等用户顺利报完订单号，零抢话 ✅',barge:'[s03 全双工打断生效] 40ms 清空播放缓冲 + 取消剩余 TTS + 对话历史精确截断至第 8 字并切入退票流程 ✅',edge:'[s05 端侧隐私路由生效] 本地 Apple Silicon MLX 8B 4-bit 以 ~65 tok/s 毫秒级离线处理，个人隐私零上云 ✅'};const s=document.getElementById('ve07-e'),o=document.getElementById('ve07-out');s.onchange=()=>o.textContent=m[s.value];o.textContent=m.barge;})();</script>
+</body>
+</html>

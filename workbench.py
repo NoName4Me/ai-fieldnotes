@@ -45,6 +45,7 @@ UNITTEST_DIRS = [
     "courses/context-memory/labs/nano-memory",
     "courses/post-training/labs/nano-rlvr",
     "courses/computer-use/labs/nano-gui-agent",
+    "courses/voice-edge-ai/labs/nano-voice-agent",
 ]
 
 EXTRA_NANO_SCRIPTS = [
@@ -52,6 +53,7 @@ EXTRA_NANO_SCRIPTS = [
     "courses/context-memory/labs/nano-memory/nano_memory.py",
     "courses/post-training/labs/nano-rlvr/nano_rlvr.py",
     "courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py",
+    "courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py",
 ]
 
 
@@ -153,6 +155,7 @@ def cmd_build_index() -> int:
         "context-memory": ("06 · Context 与长期记忆", "context-memory"),
         "post-training": ("07 · 后训练与 Agent RLVR", "post-training"),
         "computer-use": ("08 · GUI Computer-Use", "computer-use"),
+        "voice-edge-ai": ("09 · 实时语音与端侧 AI", "voice-edge-ai"),
     }
 
     def strip_tags(raw: str) -> str:

@@ -402,6 +402,32 @@ window.AI_NOTEBOOK_CATALOG = {
       ]
     },
     {
+      id: 'voice-edge-ai',
+      code: '09',
+      title: '实时语音与端侧多模态智能体',
+      shortTitle: 'Voice & Edge AI',
+      tagline: 'Budget Every Millisecond. Detect Real Turns. Roll Back on Barge-In. 拆解 LiveKit Agents / Pipecat / Apple MLX / llama.cpp。',
+      url: 'courses/voice-edge-ai/index.html',
+      status: 'active',
+      statusLabel: '8 章 · 含 nano-voice-agent (s01→s06)',
+      upstream: { label: 'LiveKit / Pipecat / Apple MLX / llama.cpp', url: 'https://github.com/livekit/agents' },
+      groups: [
+        { name: '500ms 生死线与语义端点检测', range: '00–02' },
+        { name: '全双工打断回滚、流式播报与端侧推理', range: '03–05' },
+        { name: '四大标杆横评与 nano-voice-agent 合体', range: '06–07' }
+      ],
+      items: [
+        { id: 've-00', no: '00', group: '500ms 生死线与语义端点检测', title: '500ms 生死线：级联语音流水线 vs 原生 Speech-to-Speech 全景', path: 'courses/voice-edge-ai/chapters/00-voice-edge-overview.html', tags: 'voice realtime speech-to-speech cascaded latency 语音全景' },
+        { id: 've-01', no: '01', group: '500ms 生死线与语义端点检测', title: 's01 · WebRTC 实时传输与 500ms 端到端语音延迟预算精算', path: 'courses/voice-edge-ai/chapters/01-webrtc-and-latency-budget.html', tags: 'webrtc udp opus ttft ttfb latency budget 延迟预算' },
+        { id: 've-02', no: '02', group: '500ms 生死线与语义端点检测', title: 's02 · VAD 语音端点检测与语义轮次切分：告别粗暴抢话与漫长冷场', path: 'courses/voice-edge-ai/chapters/02-vad-and-semantic-turn-detection.html', tags: 'vad silero semantic turn detection eot 端点检测' },
+        { id: 've-03', no: '03', group: '全双工打断回滚、流式播报与端侧推理', title: 's03 · 全双工打断（Barge-In）：瞬时清队列与“已播报文本”精确状态回滚', path: 'courses/voice-edge-ai/chapters/03-barge-in-and-state-rollback.html', tags: 'barge-in interrupt rollback playout cursor 全双工打断' },
+        { id: 've-04', no: '04', group: '全双工打断回滚、流式播报与端侧推理', title: 's04 · 句首流式 TTS 切分、文本规范化与异步工具调用的自然过渡', path: 'courses/voice-edge-ai/chapters/04-streaming-tts-and-tool-fillers.html', tags: 'streaming tts clause chunking filler markdown 流式播报' },
+        { id: 've-05', no: '05', group: '全双工打断回滚、流式播报与端侧推理', title: 's05 · 端侧与本地多模态推理：Apple Silicon MLX、内存带宽天花板与端云协同', path: 'courses/voice-edge-ai/chapters/05-edge-inference-mlx-llamacpp.html', tags: 'edge apple silicon mlx llama.cpp memory bandwidth 端侧推理' },
+        { id: 've-06', no: '06', group: '四大标杆横评与 nano-voice-agent 合体', title: 's06 · 生态源码横评：LiveKit Agents / Pipecat / Apple MLX / llama.cpp', path: 'courses/voice-edge-ai/chapters/06-voice-edge-landscape.html', tags: 'livekit pipecat mlx llama.cpp comparison 生态横评' },
+        { id: 've-07', no: '07', group: '四大标杆横评与 nano-voice-agent 合体', title: '从 0 到 1 复刻 nano-voice-agent：六层全双工语音与端侧智能体闭环', path: 'courses/voice-edge-ai/chapters/07-nano-voice-agent-capstone.html', tags: 'nano-voice-agent capstone s01 s06 实战复盘' }
+      ]
+    },
+    {
       id: 'foundations',
       code: '00',
       title: 'AI Foundations',
@@ -428,7 +454,9 @@ window.AI_NOTEBOOK_CATALOG = {
     { id: 'doc-rlvr-lab', title: 'nano-rlvr 六层后训练与 GRPO 数据飞轮实战 (s01→s06)', path: 'courses/post-training/labs/nano-rlvr/README.md', group: '四大新专题 0→1 递进实战', tags: 'nano-rlvr rft dpo grpo rlvr reward hacking lab' },
     { id: 'doc-rlvr-src', title: 'nano_rlvr.py 完整六层后训练与 GRPO 源码', path: 'courses/post-training/labs/nano-rlvr/nano_rlvr.py', group: '四大新专题 0→1 可运行源码', tags: 'nano_rlvr.py source code s01 s06 python' },
     { id: 'doc-gui-lab', title: 'nano-gui-agent 六层 GUI 智能体感知与护栏实战 (s01→s06)', path: 'courses/computer-use/labs/nano-gui-agent/README.md', group: '四大新专题 0→1 递进实战', tags: 'nano-gui-agent som axtree safety takeover lab' },
-    { id: 'doc-gui-src', title: 'nano_gui_agent.py 完整六层 GUI 智能体源码', path: 'courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py', group: '四大新专题 0→1 可运行源码', tags: 'nano_gui_agent.py source code s01 s06 python' },
+    { id: 'doc-gui-src', title: 'nano_gui_agent.py 完整六层 GUI 智能体源码', path: 'courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py', group: '五大新专题 0→1 可运行源码', tags: 'nano_gui_agent.py source code s01 s06 python' },
+    { id: 'doc-voice-lab', title: 'nano-voice-agent 六层全双工语音与端侧推理实战 (s01→s06)', path: 'courses/voice-edge-ai/labs/nano-voice-agent/README.md', group: '五大新专题 0→1 递进实战', tags: 'nano-voice-agent webrtc vad barge-in mlx lab' },
+    { id: 'doc-voice-src', title: 'nano_voice_agent.py 完整六层实时语音与端侧源码', path: 'courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py', group: '五大新专题 0→1 可运行源码', tags: 'nano_voice_agent.py source code s01 s06 python' },
     { id: 'doc-harness-bench', title: '跨六大 nano-* 统一工程压力基准套件 (benchmark_all_nanos.py)', path: 'courses/harness/benchmark_all_nanos.py', group: 'Agent Harness 0→1 可运行源码', tags: 'benchmark stress test pi opencode cline codex goose openhands' },
     { id: 'doc-harness-hub', title: 'Agent Harness 七大开源产品大专题总纲', path: 'courses/harness/README.md', group: 'Agent Harness 大专题与递进实战', tags: 'harness hub pi opencode cline codex goose openhands dsh' },
     { id: 'doc-pi-lab', title: 'nano-pi 从 0 到 1 六层微内核实战指南 (s01→s06)', path: 'courses/pi/labs/nano-pi/README.md', group: 'Agent Harness 大专题与递进实战', tags: 'pi nano-pi dag jsonl reload rpc lab' },
@@ -457,19 +485,5 @@ window.AI_NOTEBOOK_CATALOG = {
     { id: 'doc-dsh-road', title: 'DSH 深度研究路线（19–22）', path: 'docs/dsh-deep-dive-roadmap.md', group: '深度讲义与研究笔记', tags: 'roadmap concurrency durability protocol' },
     { id: 'doc-kb-ap-ev', title: 'WeKnora 与开源智能体平台源码核验基线', path: 'docs/weknora-and-platforms-evidence.md', group: '深度讲义与研究笔记', tags: 'weknora coze dify langgraph fastgpt commit source evidence' },
     { id: 'doc-fn-map', title: 'AI Foundations 知识映射表', path: 'docs/ai-foundations-map.md', group: '深度讲义与研究笔记', tags: 'foundations mapping' }
-  ],
-  queue: [
-    {
-      code: '09',
-      title: '实时语音与端侧多模态智能体（WebRTC / LiveKit / MLX）',
-      scope: '超低延迟全双工语音打断（Barge-In）、VAD 端点检测与 Apple Silicon 本地端侧推理',
-      status: '远期候选'
-    },
-    {
-      code: '10',
-      title: 'GPU 算子与 AI 编译器工程（Triton / Cutlass / FlashAttention）',
-      scope: '从 SRAM 分块融合、Warp 调度到自定义 FP8/NVFP4 推理与训练内核',
-      status: '远期候选'
-    }
   ]
 };

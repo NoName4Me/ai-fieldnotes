@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f8f7f4">
+  <meta name="theme-color" content="#08090e">
   <meta name="description" content="AI Fieldnotes：个人 AI 工程学习工作台，涵盖 Agent Harness 七大开源代表产品（DSH / Pi / OpenCode / Cline / Codex CLI / Goose / OpenHands）、知识库与 RAG、智能体平台架构、DeepSeek Flash 原理与部署及计算机底层基础。">
   <title>AI Fieldnotes · 个人 AI 工程学习工作台</title>
   <link rel="stylesheet" href="assets/style.css">
@@ -22,7 +22,7 @@
       <a href="graph.html" class="hide-mobile">图谱</a>
       <a href="#atlas" class="hide-mobile">全栈地图</a>
       <a href="foundations/index.html" class="hide-mobile">基础知识</a>
-      <a href="#queue" class="hide-mobile">待学队列</a>
+      <a href="#labs" class="hide-mobile">实战手册</a>
       <a class="github" href="https://github.com/NoName4Me/learn-ai-notebook" target="_blank" rel="noreferrer">GitHub ↗</a>
     </nav>
   </header>
@@ -41,10 +41,10 @@
           </button>
         </div>
         <div class="wb-hero-stats">
-          <span><strong>9</strong> 大工程域 · <strong>15</strong> 门独立课</span>
-          <span><strong>156</strong> 篇源码级深度讲义</span>
-          <span><strong>130+</strong> 个交互实验 · <strong>14</strong> 套单测</span>
-          <span><strong>10</strong> 套 s01→s06 剥洋葱实战</span>
+          <span><strong>10</strong> 大工程域 · <strong>16</strong> 门独立课</span>
+          <span><strong>164</strong> 篇源码级深度讲义</span>
+          <span><strong>140+</strong> 个交互实验 · <strong>15</strong> 套单测</span>
+          <span><strong>11</strong> 套 s01→s06 剥洋葱实战</span>
         </div>
         <div class="wb-studio-strip">
           <a class="wb-studio-card" href="playground.html">
@@ -52,7 +52,7 @@
             <span>→</span>
           </a>
           <a class="wb-studio-card" href="study.html">
-            <div><strong>🎯 158 题自测刷题与笔记台</strong><small>全站 15 门课检查点间隔复习 · 笔记与收藏导出</small></div>
+            <div><strong>🎯 166 题自测刷题与笔记台</strong><small>全站 16 门课检查点间隔复习 · 笔记与收藏导出</small></div>
             <span>→</span>
           </a>
           <a class="wb-studio-card" href="builder.html">
@@ -69,12 +69,12 @@
 
       <div class="wb-map-panel" aria-label="全站知识结构图">
         <div class="wb-map-head">
-          <span>全站知识结构（9 大工程域）</span>
+          <span>全站知识结构（10 大工程域）</span>
           <span>点击任意模块直达</span>
         </div>
 
         <div class="wb-map-tier">
-          <div class="wb-tier-label">八大工程专题域 · 纵深源码拆解与从 0 到 1 复刻</div>
+          <div class="wb-tier-label">九大工程专题域 · 纵深源码拆解与从 0 到 1 复刻</div>
           <div class="wb-tier-grid">
             <a class="wb-map-node" href="courses/harness/index.html">
               <strong>01 · Agent Harness 体系</strong>
@@ -108,6 +108,10 @@
               <strong>08 · GUI Computer-Use</strong>
               <small>AXTree/SoM/UI-TARS（8 章）</small>
             </a>
+            <a class="wb-map-node" href="courses/voice-edge-ai/index.html" style="grid-column: 1 / -1;">
+              <strong>09 · 实时语音与端侧多模态智能体</strong>
+              <small>WebRTC 500ms 延迟预算 · VAD 语义轮次 · Barge-In 状态回滚 · Apple MLX / llama.cpp（8 章）</small>
+            </a>
           </div>
         </div>
 
@@ -137,14 +141,21 @@
     <section id="tracks" class="wb-section">
       <div class="wb-section-head">
         <div>
-          <h2>核心学习专题</h2>
-          <p>每个专题兼顾全局架构视野、上游源码证据与本地零依赖可验证实验；阅读进度自动保存在本地浏览器。</p>
+          <h2>核心工程专题域（01 — 09）</h2>
+          <p>按源码与机制拆解全栈 AI 工程，支持按领域瞬间筛选；所有进度与笔记均自动本地持久化。</p>
+        </div>
+        <div class="wb-filter-bar" id="wb-track-filters" role="tablist" aria-label="按工程领域筛选专题">
+          <button type="button" class="wb-filter-pill active" data-cat="all">全部 9 大域</button>
+          <button type="button" class="wb-filter-pill" data-cat="agent">Agent · GUI · 语音</button>
+          <button type="button" class="wb-filter-pill" data-cat="data">数据与记忆</button>
+          <button type="button" class="wb-filter-pill" data-cat="model">模型与后训练</button>
+          <button type="button" class="wb-filter-pill" data-cat="safety">评测与安全</button>
         </div>
       </div>
 
       <div class="wb-tracks-grid">
         <!-- Track 01: Upgraded Agent Harness Domain Hub -->
-        <article class="wb-track-card">
+        <article class="wb-track-card" data-hue="indigo" data-cat="agent">
           <div class="wb-track-top">
             <span class="wb-track-code">TRACK 01 · DOMAIN HUB</span>
             <span class="badge accent">7 门独立子课 · 71 章 + 7 套实战</span>
@@ -183,7 +194,7 @@
         </article>
 
         <!-- Track 02: Knowledge Systems -->
-        <article class="wb-track-card">
+        <article class="wb-track-card" data-hue="sky" data-cat="data">
           <div class="wb-track-top">
             <span class="wb-track-code">TRACK 02</span>
             <span class="badge info">30 章 · 13 个交互实验 + Python Lab</span>
@@ -218,7 +229,7 @@
         </article>
 
         <!-- Track 03: Agent Platforms -->
-        <article class="wb-track-card">
+        <article class="wb-track-card" data-hue="violet" data-cat="agent">
           <div class="wb-track-top">
             <span class="wb-track-code">TRACK 03</span>
             <span class="badge accent">10 章 · 深度与广度并重</span>
@@ -253,7 +264,7 @@
         </article>
 
         <!-- Track 04: DeepSeek Flash Architecture & Deployment -->
-        <article class="wb-track-card">
+        <article class="wb-track-card" data-hue="amber" data-cat="model">
           <div class="wb-track-top">
             <span class="wb-track-code">TRACK 04</span>
             <span class="badge warn">8 章 · 模型原理 × 生产部署</span>
@@ -288,7 +299,7 @@
         </article>
 
         <!-- Track 05: Eval, Observability & Red-Teaming -->
-        <article class="wb-track-card">
+        <article class="wb-track-card" data-hue="rose" data-cat="safety">
           <div class="wb-track-top">
             <span class="wb-track-code">TRACK 05</span>
             <span class="badge accent">8 章 · 含 nano-eval (s01→s06)</span>
@@ -323,7 +334,7 @@
         </article>
 
         <!-- Track 06: Context & Long-Term Memory -->
-        <article class="wb-track-card">
+        <article class="wb-track-card" data-hue="cyan" data-cat="data,agent">
           <div class="wb-track-top">
             <span class="wb-track-code">TRACK 06</span>
             <span class="badge info">8 章 · 含 nano-memory (s01→s06)</span>
@@ -358,7 +369,7 @@
         </article>
 
         <!-- Track 07: Post-Training & Agentic RLVR -->
-        <article class="wb-track-card">
+        <article class="wb-track-card" data-hue="emerald" data-cat="model">
           <div class="wb-track-top">
             <span class="wb-track-code">TRACK 07</span>
             <span class="badge warn">8 章 · 含 nano-rlvr (s01→s06)</span>
@@ -393,7 +404,7 @@
         </article>
 
         <!-- Track 08: Multimodal & GUI Computer-Use -->
-        <article class="wb-track-card">
+        <article class="wb-track-card" data-hue="teal" data-cat="agent,safety">
           <div class="wb-track-top">
             <span class="wb-track-code">TRACK 08</span>
             <span class="badge accent">8 章 · 含 nano-gui-agent (s01→s06)</span>
@@ -423,6 +434,41 @@
               <a href="courses/computer-use/chapters/01-hybrid-perception-som.html">AXTree+SoM</a>
               <a href="courses/computer-use/chapters/04-high-risk-action-guard.html">防误点接管</a>
               <a href="courses/computer-use/chapters/07-nano-gui-agent-capstone.html">nano-gui</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- Track 09: Realtime Voice & Edge AI -->
+        <article class="wb-track-card" data-hue="sky" data-cat="agent,model" style="grid-column: 1 / -1;">
+          <div class="wb-track-top">
+            <span class="wb-track-code">TRACK 09</span>
+            <span class="badge info">8 章 · 含 nano-voice-agent (s01→s06)</span>
+          </div>
+          <div>
+            <h3><a href="courses/voice-edge-ai/index.html">实时语音与端侧多模态智能体</a></h3>
+            <p class="wb-track-desc">
+              攻克文本与 GUI 之外的第三大交互模态：围绕 <strong>LiveKit Agents / Pipecat / Apple MLX / llama.cpp</strong>，拆解 WebRTC 500ms 延迟预算、VAD + 语义轮次检测、全双工打断（Barge-In）与已播报文本状态回滚、流式句首 TTS 及 Apple Silicon 统一内存带宽端侧推理。
+            </p>
+          </div>
+          <div class="wb-track-modules">
+            <span><strong>00–02</strong>500ms 延迟与语义轮次</span>
+            <span><strong>03–04</strong>Barge-In 回滚与流式 TTS</span>
+            <span><strong>05</strong>MLX / llama.cpp 端侧带宽</span>
+            <span><strong>06–07</strong>生态横评与 nano-voice</span>
+          </div>
+          <div class="wb-progress-wrap" data-track-progress="voice-edge-ai">
+            <div class="wb-progress-meta">
+              <span data-progress-count>已掌握 0 / 8</span>
+              <span data-progress-pct>0%</span>
+            </div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+          <div class="wb-track-foot">
+            <a class="btn-primary" href="courses/voice-edge-ai/index.html">打开专题 →</a>
+            <div class="wb-quick-links">
+              <a href="courses/voice-edge-ai/chapters/03-barge-in-and-state-rollback.html">Barge-In 回滚</a>
+              <a href="courses/voice-edge-ai/chapters/05-edge-inference-mlx-llamacpp.html">MLX 带宽速算</a>
+              <a href="courses/voice-edge-ai/chapters/07-nano-voice-agent-capstone.html">nano-voice</a>
             </div>
           </div>
         </article>
@@ -532,39 +578,20 @@
       </div>
     </section>
 
-    <section id="queue" class="wb-section">
+    <section id="labs" class="wb-section">
       <div class="wb-section-head">
         <div>
-          <h2>后续待学队列与研究资料</h2>
-          <p>按个人兴趣随时新增的专题候选池，以及可直接在站内阅读的深度 Markdown 笔记与实战说明。</p>
+          <h2>站内 0→1 实战手册与生产事故复盘</h2>
+          <p>所有配套 <code>nano-*</code> 零依赖 Python 实战文档、跨架构压测基准与真实生产故障剧本，均支持站内直读。</p>
         </div>
       </div>
 
       <div class="wb-split">
-        <div class="wb-queue-list">
-          <div class="wb-queue-item">
-            <span class="wb-queue-no">09</span>
-            <div>
-              <strong>实时语音与端侧多模态智能体（WebRTC / LiveKit / MLX）</strong>
-              <p>超低延迟全双工语音打断（Barge-In）、VAD 端点检测与 Apple Silicon 本地端侧推理优化。</p>
-            </div>
-            <span class="badge">远期候选</span>
-          </div>
-          <div class="wb-queue-item">
-            <span class="wb-queue-no">10</span>
-            <div>
-              <strong>GPU 算子与 AI 编译器工程（Triton / Cutlass / FlashAttention）</strong>
-              <p>从 SRAM 分块融合、Warp 调度到自定义 FP8/NVFP4 推理与后训练内核实战。</p>
-            </div>
-            <span class="badge">远期候选</span>
-          </div>
-        </div>
-
-        <aside class="wb-docs-box">
-          <h3>站内深度研究与 0→1 实战手册</h3>
+        <div class="wb-docs-box">
+          <h3>生产事故复盘与 05–08 新专题实战</h3>
           <a href="reader.html?doc=docs/production-postmortems.md">
             🔥 AI 工程八大真实生产事故复盘剧本
-            <span>实战 →</span>
+            <span>复盘 →</span>
           </a>
           <a href="reader.html?doc=courses/eval-observability/labs/nano-eval/README.md">
             nano-eval 评测、OTel 与红队门禁实战 (s01→s06)
@@ -582,6 +609,18 @@
             nano-gui-agent GUI 感知与防误点实战 (s01→s06)
             <span>Lab →</span>
           </a>
+          <a href="reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/README.md">
+            nano-voice-agent 全双工语音与端侧实战 (s01→s06)
+            <span>Lab →</span>
+          </a>
+          <a href="reader.html?doc=courses/harness/benchmark_all_nanos.py">
+            ⚡ 跨六大 Harness 统一工程压力基准套件
+            <span>Code →</span>
+          </a>
+        </div>
+
+        <div class="wb-docs-box">
+          <h3>Agent Harness 六大开源流派 0→1 实战</h3>
           <a href="reader.html?doc=courses/harness/README.md">
             Agent Harness 七大开源代表作总纲
             <span>MD →</span>
@@ -610,7 +649,7 @@
             nano-openhands CodeAct/ACI 与容器实战
             <span>Lab →</span>
           </a>
-        </aside>
+        </div>
       </div>
     </section>
   </main>

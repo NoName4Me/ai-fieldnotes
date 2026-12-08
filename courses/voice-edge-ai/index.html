@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="打通文本与 GUI 之外的第三大交互模态：深入拆解 WebRTC 传输与 500ms 延迟预算、VAD 与语义轮次检测、全双工打断（Barge-In）与未播报文本状态回滚、流式句首 TTS 切分、Apple Silicon MLX 与 llama.cpp 端侧本地推理，以及 LiveKit / Pipecat 生态横评，配套 nano-voice-agent 实战。">
+  <title>09 · 实时语音与端侧多模态智能体 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../assets/style.css">
+  <link rel="stylesheet" href="course.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../index.html">工作台</a>
+      <a href="../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../playground.html">演练场</a>
+      <a href="../../study.html">自测台</a>
+      <a href="../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main>
+    <section class="course-hero">
+      <div class="eyebrow"><i></i> TRACK 09 / REALTIME VOICE &amp; EDGE MULTIMODAL AGENTS <span><a href="../../index.html">↖ 返回 AI Fieldnotes 工作台</a></span></div>
+      <div class="course-hero-grid">
+        <div>
+          <div class="course-label">REALTIME VOICE &amp; EDGE MULTIMODAL AGENTS</div>
+          <h1>实时语音与端侧<br><em>多模态智能体</em>。</h1>
+          <p>语音交互的生死线是 <strong>500 毫秒</strong>——一旦超过 1 秒冷场或无法自然打断，用户就会瞬间出戏。本专题深度拆解 <strong>LiveKit Agents / Pipecat / Apple MLX / llama.cpp</strong> 四大开源标杆，系统攻克全双工打断、语义端点检测与端侧隐私推理，配套可运行 <code>nano-voice-agent</code>。</p>
+          <div class="course-facts">
+            <span><b>8</b> 章体系深潜</span>
+            <span><b>s01→s06</b> 渐进式工程层</span>
+            <span><b>nano-voice-agent</b> 可运行实战套件</span>
+          </div>
+          <div class="course-hero-actions">
+            <a class="primary" href="chapters/00-voice-edge-overview.html">从第 00 章全景开始 →</a>
+            <a class="btn-secondary" href="../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py">站内阅读 nano_voice_agent.py 源码</a>
+          </div>
+        </div>
+        <div class="course-stamp">
+          <div class="stamp-ring">TRACK 09 <small>WEBRTC · VAD · BARGE-IN · MLX</small></div>
+          <div class="stamp-copy">Budget Every Millisecond.<br>Detect Real Turns.<br>Roll Back on Barge-In.<span>— LiveKit Agents / Pipecat / Apple MLX / llama.cpp</span></div>
+          <div class="wb-progress-wrap" data-track-progress="voice-edge-ai">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="course-disclaimer">本专题围绕开源代表项目 <a href="https://github.com/livekit/agents" target="_blank" rel="noreferrer">LiveKit Agents</a>、<a href="https://github.com/pipecat-ai/pipecat" target="_blank" rel="noreferrer">Pipecat</a>、<a href="https://github.com/ml-explore/mlx-lm" target="_blank" rel="noreferrer">Apple MLX</a> 与 <a href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noreferrer">llama.cpp</a> 的核心源码与生产实践整理，并配套零依赖 Python 3 递进式实战套件 <code>courses/voice-edge-ai/labs/nano-voice-agent/</code>。</div>
+    </section>
+
+    <section id="architecture" class="section course-map">
+      <div class="section-head">
+        <div><div class="kicker">SYSTEM ANATOMY / 核心架构总图</div><h2>一句话看穿 Voice &amp; Edge AI 的工程主干</h2></div>
+        <a class="text-link" href="chapters/01-webrtc-and-latency-budget.html">直接进入 s01 第一层 →</a>
+      </div>
+      <div class="map-grid">
+        <div class="map-sidebar"><span>TRANSPORT</span><b>WebRTC &amp; 500ms Budget</b><small>UDP 实时音频流 + 全链路毫秒级延迟拆解与预算红线</small><span>ENDPOINTING</span><b>VAD + Semantic Turn</b><small>声学静音叠加语义完整性模型，杜绝抢话与僵硬冷场</small><span>BARGE-IN</span><b>Interrupt &amp; Rollback</b><small>用户插话瞬间清空播放队列，并把对话历史精确截断到已听见位置</small><span>EDGE LOCAL</span><b>Apple MLX &amp; llama.cpp</b><small>统一内存带宽估算、4-bit 量化与离线隐私端云协同路由</small></div>
+        <div class="map-diagram">
+          <div class="map-label">FULL-DUPLEX REALTIME VOICE &amp; EDGE PIPELINE</div>
+          <div class="pipeline-visual"><div class="pipe-node">WebRTC Audio In (Opus 20ms Frames) + AEC Echo Cancellation<small>先消除扬声器回声，防止智能体自己把自己打断</small></div><i>↓</i><div class="pipe-node">VAD + Semantic Turn Detector (Silero VAD + Turn Model)<small>精准区分“思考停顿 0.4s”与“真正说完交棒”</small></div><i>↓</i><div class="pipe-node">Streaming LLM / Edge MLX + Clause-Level Streaming TTS<small>边生成边按标点切分首句送入 TTS，压低首音延迟 TTFB</small></div><i>↓</i><div class="pipe-node pipe-final">Barge-In Interrupt Controller &amp; Committed Transcript Sync<small>打断瞬间 Abort 推理 + 清空 Audio Buffer + 回滚未播报文本</small></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section"><div class="section-head"><div><div class="kicker">LATENCY &amp; TURN DETECTION / 500ms 生死线与语义端点检测</div><h2>语音范式全景、WebRTC 延迟预算与 VAD/语义轮次切分</h2></div><span class="section-index">00 — 02</span></div><div class="chapter-list"><a class="chapter" href="chapters/00-voice-edge-overview.html"><span class="chapter-no">00</span><div><small>OVERVIEW · REALTIME VOICE PARADIGMS</small><b>500ms 生死线：级联语音流水线 vs 原生 Speech-to-Speech 全景</b><p>建立实时语音与端侧 AI 的完整工程坐标系，厘清级联架构在工具调用可控性上的优势与原生音频在情感韵律上的突破。</p></div><span class="chapter-meta">约 30 分钟 ↗</span></a><a class="chapter" href="chapters/01-webrtc-and-latency-budget.html"><span class="chapter-no">01</span><div><small>LAYER S01 · WEBRTC &amp; LATENCY BUDGET</small><b>s01 · WebRTC 实时传输与 500ms 端到端语音延迟预算精算</b><p>剖析 WebRTC vs WebSocket 在弱网丢包下的本质差异，精准拆解语音交互全链路延迟账本。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a><a class="chapter" href="chapters/02-vad-and-semantic-turn-detection.html"><span class="chapter-no">02</span><div><small>LAYER S02 · VAD &amp; SEMANTIC TURN DETECTION</small><b>s02 · VAD 语音端点检测与语义轮次切分：告别粗暴抢话与漫长冷场</b><p>对比纯声学 VAD 阈值与语义端点检测（Semantic Endpointing）的工程效果，实现动态停顿耐心策略。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">BARGE-IN, TTS &amp; EDGE / 全双工打断回滚、流式播报与端侧推理</div><h2>打断状态回滚、句首流式 TTS 与 Apple MLX / llama.cpp 端侧加速</h2></div><span class="section-index">03 — 05</span></div><div class="chapter-list"><a class="chapter" href="chapters/03-barge-in-and-state-rollback.html"><span class="chapter-no">03</span><div><small>LAYER S03 · BARGE-IN &amp; TRANSCRIPT ROLLBACK</small><b>s03 · 全双工打断（Barge-In）：瞬时清队列与“已播报文本”精确状态回滚</b><p>实现原子级全双工打断控制环，彻底解决“AI 以为自己说完了，其实用户根本没听见”的记忆错位问题。</p></div><span class="chapter-meta">约 40 分钟 ↗</span></a><a class="chapter" href="chapters/04-streaming-tts-and-tool-fillers.html"><span class="chapter-no">04</span><div><small>LAYER S04 · STREAMING TTS &amp; TOOL FILLERS</small><b>s04 · 句首流式 TTS 切分、文本规范化与异步工具调用的自然过渡</b><p>掌握流式 TTS 分句策略、语音口语化清洗（去除 Markdown 符号）与长耗时工具的异步衔接设计。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a><a class="chapter" href="chapters/05-edge-inference-mlx-llamacpp.html"><span class="chapter-no">05</span><div><small>LAYER S05 · EDGE INFERENCE (MLX &amp; LLAMA.CPP)</small><b>s05 · 端侧与本地多模态推理：Apple Silicon MLX、内存带宽天花板与端云协同</b><p>深入拆解 Apple MLX 与 llama.cpp 的端侧推理物理公式，量化模型参数、量化位宽与统一内存带宽之间的硬关系。</p></div><span class="chapter-meta">约 40 分钟 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">ECOSYSTEM &amp; CAPSTONE / 四大标杆横评与 nano-voice-agent 合体</div><h2>LiveKit / Pipecat / MLX / llama.cpp 选型与全栈实战复盘</h2></div><span class="section-index">06 — 07</span></div><div class="chapter-list"><a class="chapter" href="chapters/06-voice-edge-landscape.html"><span class="chapter-no">06</span><div><small>LAYER S06 · VOICE &amp; EDGE ECOSYSTEM</small><b>s06 · 生态源码横评：LiveKit Agents / Pipecat / Apple MLX / llama.cpp</b><p>深度对比四大语音与端侧开源引擎的工程优势与互补关系。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a><a class="chapter" href="chapters/07-nano-voice-agent-capstone.html"><span class="chapter-no">07</span><div><small>CAPSTONE · NANO-VOICE-AGENT INTEGRATED</small><b>从 0 到 1 复刻 nano-voice-agent：六层全双工语音与端侧智能体闭环</b><p>在本机一键跑通 nano-voice-agent 全部六层核心机制与单元测试，完成全站 10 大工程域全栈闭环。</p></div><span class="chapter-meta">约 45 分钟 ↗</span></a></div></section>
+
+    <section class="course-bottom">
+      <div><div class="kicker">BUILD TO UNDERSTAND</div><h2>理论透彻，更要<em>亲手跑通 nano-voice-agent 实战闭环。</em></h2></div>
+      <div><p>每一章对应 <code>courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py</code> 中的一层独立可测机制（支持 <code>--stage s01..s06</code> 分阶段运行），读完即刻验证不变量。</p><a href="chapters/07-nano-voice-agent-capstone.html">直达第 07 章全栈合体复盘 →</a></div>
+    </section>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> Track 09 实时语音与端侧多模态智能体</span>
+    <span><a href="../../graph.html">查看全栈知识图谱 →</a> · <a href="../../index.html">工作台首页 ↑</a></span>
+  </footer>
+  <script src="../../assets/catalog.js"></script>
+  <script src="../../assets/workbench.js"></script>
+</body>
+</html>

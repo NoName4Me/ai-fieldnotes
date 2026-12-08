@@ -52,6 +52,7 @@ jobs:
               "courses/context-memory/chapters",
               "courses/post-training/chapters",
               "courses/computer-use/chapters",
+              "courses/voice-edge-ai/chapters",
           ]:
               for f in sorted(os.listdir(d)):
                   if f.endswith(".html") and f != "index.html":

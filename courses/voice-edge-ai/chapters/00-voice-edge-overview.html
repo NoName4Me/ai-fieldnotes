@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="建立实时语音与端侧 AI 的完整工程坐标系，厘清级联架构在工具调用可控性上的优势与原生音频在情感韵律上的突破。">
+  <title>00 · 500ms 生死线：级联语音流水线 vs 原生 Speech-to-Speech 全景 · Voice &amp; Edge AI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 实时语音与端侧多模态智能体 总览</a><div class="nav-group-label">500ms 生死线与语义端点检测</div><a class="selected" href="00-voice-edge-overview.html">00 · 实时语音与端侧全景</a><a href="01-webrtc-and-latency-budget.html">01 · s01 · WebRTC 与 500ms 延迟预算</a><a href="02-vad-and-semantic-turn-detection.html">02 · s02 · VAD 与语义轮次检测</a><div class="nav-group-label">全双工打断回滚、流式播报与端侧推理</div><a href="03-barge-in-and-state-rollback.html">03 · s03 · 全双工打断与状态回滚</a><a href="04-streaming-tts-and-tool-fillers.html">04 · s04 · 句首流式 TTS 与异步工具过渡</a><a href="05-edge-inference-mlx-llamacpp.html">05 · s05 · 端侧推理 MLX 与 llama.cpp</a><div class="nav-group-label">四大标杆横评与 nano-voice-agent 合体</div><a href="06-voice-edge-landscape.html">06 · s06 · 四大语音与端侧生态横评</a><a href="07-nano-voice-agent-capstone.html">07 · 07 · nano-voice-agent 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 00 <span>TRACK 09 · 500ms 生死线与语义端点检测 · 约 30 分钟</span></div>
+      <h1>500ms 生死线：级联语音流水线 vs 原生 Speech-to-Speech 全景</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>OVERVIEW · CASCADED VS NATIVE AUDIO</span><span>LiveKit Agents / Pipecat / Apple MLX / llama.cpp</span></div>
+        <div class="motto-quote">“In text chat, 2 seconds feels fast; in live voice, 1.2 seconds feels broken.”</div>
+        <div class="motto-sub">对比“STT → LLM → TTS 级联流水线”与“端到端原生 Speech-to-Speech 模型”的工程取舍，明确何时用云端实时流、何时用端侧本地模型。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-top" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_voice_agent.py 源码 ↗</a></span>
+          <strong>全局鸟瞰 · 准备进入 s01</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node" href="01-webrtc-and-latency-budget.html"><small>s01</small><b>s01 · WebRTC 与 500ms 延迟预算</b></a><a class="onion-node" href="02-vad-and-semantic-turn-detection.html"><small>s02</small><b>s02 · VAD 与语义轮次检测</b></a><a class="onion-node" href="03-barge-in-and-state-rollback.html"><small>s03</small><b>s03 · 全双工打断与状态回滚</b></a><a class="onion-node" href="04-streaming-tts-and-tool-fillers.html"><small>s04</small><b>s04 · 句首流式 TTS 与异步工具过渡</b></a><a class="onion-node" href="05-edge-inference-mlx-llamacpp.html"><small>s05</small><b>s05 · 端侧推理 MLX 与 llama.cpp</b></a><a class="onion-node" href="06-voice-edge-landscape.html"><small>s06</small><b>s06 · 四大语音与端侧生态横评</b></a></div>
+      </div>
+      
+      <p class="lead">人类日常对话的平均轮换间隙（Turn-taking Gap）只有 <strong>200–350 毫秒</strong>。当把 Agent 从文本对话框搬进电话、车载或桌面实时语音时，整个系统立刻变成了一台严苛的<strong>硬实时流式状态机</strong>。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：流式并发流水线与端到端延迟（TTFT/TTFB）</summary>
+        <p>通过帧级重叠流水线（Pipeline Overlap）让 STT、LLM 与 TTS 并行流动而非串行死等。</p>
+        <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-top">在站内源码阅读器打开 <code>nano_voice_agent.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p>目前业界存在两条主流路线：1) <strong>级联流水线（VAD + Streaming STT + LLM + Streaming TTS）</strong>：组件可自由热插拔、工具调用与 RAG 极其可控、成本低 5 倍，通过流水线重叠可将端到端首音延迟压至 <code>550–800ms</code>；2) <strong>原生音频模型（Speech-to-Speech）</strong>：保留笑声/语气/打断韵律且延迟低至 <code>~320ms</code>，但昂贵且复杂工具链控制较弱。</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>VOICE AGENT TWO ARCHITECTURE PARADIGMS</span><span>级联流水线赢在可控与成本 · 原生音频赢在情绪与超低延迟</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>Cascaded Pipeline</strong><span>STT → LLM (Tools/RAG) → TTS：可控、便宜、适合企业客服与业务办理</span></div><div class="arch-box"><strong>Native Speech-to-Speech</strong><span>直接音频进出：保留语气情绪与自然插话，适合陪伴与口语教练</span></div><div class="arch-box"><strong>Hybrid Edge-Cloud</strong><span>本地 MLX/Silero 跑唤醒与隐私意图，云端处理复杂推理</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-voice-agent</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py · 阶段 00 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>def pick_voice_paradigm(needs_complex_tools: bool, budget_sensitive: bool) -&gt; str:
+    if needs_complex_tools or budget_sensitive:
+        return &#x27;CASCADED_STREAMING (STT -&gt; LLM -&gt; TTS)&#x27;
+    return &#x27;NATIVE_SPEECH_TO_SPEECH&#x27;</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="ve00-lab"><div class="lab-head"><span>INTERACTIVE PARADIGM COMPARATOR</span><b>切换业务场景，对比级联流水线与原生 Speech-to-Speech 的综合工程指标</b></div><div class="lab-grid-inputs"><label>选择语音智能体场景<select id="ve00-s"><option value="biz">企业客服与订单查询（需强工具调用、查 RAG 与严格合规审计）</option><option value="coach">英语口语陪练与情感陪伴（重语气自然、超低延迟响应）</option></select></label></div><pre id="ve00-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>回声消除（AEC）前置</td><td>客户端必须开启硬件/WebRTC AEC 回声消除</td><td>扬声器放出的 AI 声音被麦克风录回，导致 AI 自己无限打断自己</td></tr><tr><td>全链路流式化</td><td>STT、LLM、TTS 三段严禁任一段等待整句结束再传下游</td><td>只要有一段做成同步批处理，延迟瞬间从 600ms 恶化到 3.5 秒</td></tr><tr><td>可审计文本轨留存</td><td>即便用原生音频模型也要同步落盘文本转写日志</td><td>线上合规审查或排查工具误调时完全无据可查</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：用 HTTP POST 录完一整段 WAV 上传转文字，再等大模型全吐完再整段合成 MP3</b><p>这种“伪语音机器人”每次对话都要让用户干等 4–6 秒，体验还不如打字！真正的实时语音必须全程基于 20ms 音频帧与 WebRTC/WebSocket 双工流式管道。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py --stage all</code> 或点击 <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-top">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么很多生产级企业语音客服即便面对原生 Speech-to-Speech 模型，依然首选“Streaming STT + LLM + Streaming TTS”级联架构？</p><details><summary>展开参考答案</summary><p>级联架构可以自由复用团队已打磨好的 RAG、MCP 工具链、安全护栏与低成本小模型，每分钟 API 成本仅为原生音频模型的 1/5 到 1/3，且每个环节均可独立观测与替换。</p></details></div>
+
+      <div class="lesson-footer"><a href="../index.html">← 返回专题总览</a><a class="next" href="01-webrtc-and-latency-budget.html">下一章：01 · s01 · WebRTC 与 500ms 延迟预算 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const m={biz:'[推荐：级联流式架构] LiveKit/Pipecat + Deepgram/Whisper流式 + 8B/旗舰LLM + Cartesia/ElevenLabs流式TTS（延迟 ~650ms，工具调用与合规100%可控）✅',coach:'[推荐：原生 Speech-to-Speech] 延迟 ~320ms，天然感知语调停顿与情绪，适合强陪伴交互 ✅'};const s=document.getElementById('ve00-s'),o=document.getElementById('ve00-out');s.onchange=()=>o.textContent=m[s.value];o.textContent=m.biz;})();</script>
+</body>
+</html>

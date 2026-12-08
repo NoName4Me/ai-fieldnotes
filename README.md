@@ -52,14 +52,18 @@
 
 深入剖析 AXTree/DOM 与 Set-of-Mark（SoM）混合感知、0–1000 归一化原子动作、视觉上下文滑动窗口 GC、支付/删除/2FA 防误点与人工接管、死循环熔断及 Browser-Use / Playwright MCP / UI-TARS / OSWorld 横评，配套 [`labs/nano-gui-agent`](courses/computer-use/labs/nano-gui-agent/README.md)。
 
+### 09 · 实时语音与端侧多模态智能体（8 章）
+
+拆解 WebRTC 500ms 延迟预算、VAD + 语义轮次检测、全双工打断（Barge-In）与已播报文本回滚、流式句首 TTS、Apple Silicon MLX / llama.cpp 端侧推理及 LiveKit / Pipecat 横评，配套 [`labs/nano-voice-agent`](courses/voice-edge-ai/labs/nano-voice-agent/README.md)。
+
 ## 本地预览与全量实验运行
 
-零构建静态架构，直接使用 Python 3 标准库即可预览全站并跑通全部 14 套自动化测试套件：
+零构建静态架构，直接使用 Python 3 标准库即可预览全站并跑通全部 15 套自动化测试套件：
 
 ```bash
 # 1. 使用统一零依赖 CLI 一键启动本地预览、跑全量测试或压测基准
 python3 workbench.py serve 8000   # 打开工作台、playground.html、study.html 与 graph.html
-python3 workbench.py all          # 一键跑完 14 套单测 + 10 套 nano-* 演练 + 全站完整性门禁
+python3 workbench.py all          # 一键跑完 15 套单测 + 11 套 nano-* 演练 + 全站完整性门禁
 # 浏览器打开 http://localhost:8000
 
 # 2. 运行 Agent Harness 六大开源产品 0->1 nano-* 递进实战测试
@@ -99,5 +103,6 @@ python3 -m unittest discover -s courses/model-deployment/labs/flash-deploy-kit -
     ├── eval-observability/      # 专题 05：AI 评测、可观测性与红队安全（8 章 + labs/nano-eval）
     ├── context-memory/          # 专题 06：Context 与长期记忆工程（8 章 + labs/nano-memory）
     ├── post-training/           # 专题 07：开源模型后训练与 Agent RLVR（8 章 + labs/nano-rlvr）
-    └── computer-use/            # 专题 08：多模态与 GUI Computer-Use（8 章 + labs/nano-gui-agent）
+    ├── computer-use/            # 专题 08：多模态与 GUI Computer-Use（8 章 + labs/nano-gui-agent）
+    └── voice-edge-ai/           # 专题 09：实时语音与端侧多模态智能体（8 章 + labs/nano-voice-agent）
 ```

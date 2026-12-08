@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="剖析 WebRTC vs WebSocket 在弱网丢包下的本质差异，精准拆解语音交互全链路延迟账本。">
+  <title>01 · s01 · WebRTC 实时传输与 500ms 端到端语音延迟预算精算 · Voice &amp; Edge AI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 实时语音与端侧多模态智能体 总览</a><div class="nav-group-label">500ms 生死线与语义端点检测</div><a href="00-voice-edge-overview.html">00 · 实时语音与端侧全景</a><a class="selected" href="01-webrtc-and-latency-budget.html">01 · s01 · WebRTC 与 500ms 延迟预算</a><a href="02-vad-and-semantic-turn-detection.html">02 · s02 · VAD 与语义轮次检测</a><div class="nav-group-label">全双工打断回滚、流式播报与端侧推理</div><a href="03-barge-in-and-state-rollback.html">03 · s03 · 全双工打断与状态回滚</a><a href="04-streaming-tts-and-tool-fillers.html">04 · s04 · 句首流式 TTS 与异步工具过渡</a><a href="05-edge-inference-mlx-llamacpp.html">05 · s05 · 端侧推理 MLX 与 llama.cpp</a><div class="nav-group-label">四大标杆横评与 nano-voice-agent 合体</div><a href="06-voice-edge-landscape.html">06 · s06 · 四大语音与端侧生态横评</a><a href="07-nano-voice-agent-capstone.html">07 · 07 · nano-voice-agent 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 01 <span>TRACK 09 · 500ms 生死线与语义端点检测 · 约 35 分钟</span></div>
+      <h1>s01 · WebRTC 实时传输与 500ms 端到端语音延迟预算精算</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s01 · MILLISECOND LATENCY LEDGER</span><span>LiveKit Agents / Pipecat / Apple MLX / llama.cpp</span></div>
+        <div class="motto-quote">“Never ship voice over TCP WebSockets when users are on flaky cellular networks — use WebRTC UDP.”</div>
+        <div class="motto-sub">第一层剥洋葱：为什么生产级语音必须用 WebRTC 取代普通 WebSocket，并把 600ms 总延迟精确拆解到 VAD / STT / LLM TTFT / TTS TTFB 四段账本。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-s01" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_voice_agent.py 源码 ↗</a></span>
+          <strong>当前点亮：s01</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-current" href="01-webrtc-and-latency-budget.html"><small>s01</small><b>s01 · WebRTC 与 500ms 延迟预算</b></a><a class="onion-node" href="02-vad-and-semantic-turn-detection.html"><small>s02</small><b>s02 · VAD 与语义轮次检测</b></a><a class="onion-node" href="03-barge-in-and-state-rollback.html"><small>s03</small><b>s03 · 全双工打断与状态回滚</b></a><a class="onion-node" href="04-streaming-tts-and-tool-fillers.html"><small>s04</small><b>s04 · 句首流式 TTS 与异步工具过渡</b></a><a class="onion-node" href="05-edge-inference-mlx-llamacpp.html"><small>s05</small><b>s05 · 端侧推理 MLX 与 llama.cpp</b></a><a class="onion-node" href="06-voice-edge-landscape.html"><small>s06</small><b>s06 · 四大语音与端侧生态横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>手机 4G 电梯里稍微丢一个包，TCP WebSocket 队头阻塞（Head-of-Line Blocking）直接把语音卡死 3 秒钟，随后突然像快进一样爆吐出来。</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>采用基于 UDP + Opus + Jitter Buffer 的 WebRTC 边缘接入，并建立精确到毫秒的 <code>compute_voice_latency_budget()</code> 延迟监控账本。</p></div>
+</div>
+      <p class="lead">实时音视频领域有一条铁律：<strong>在弱网下，丢掉 20ms 的过时音频帧远比为了重传它而把后面 2 秒音频全卡住好一万倍</strong>。这就是 <a href="https://github.com/livekit/agents" target="_blank" rel="noreferrer">LiveKit Agents</a> 坚持客户端到边缘节点必须走 WebRTC（UDP）的核心原因。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：TCP 队头阻塞 vs UDP 实时流与抖动缓冲</summary>
+        <p>TCP 保证有序可靠交付但会放大弱网延迟抖动；WebRTC 基于 SRTP/UDP + Opus FEC 优先保实时性。</p>
+        <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-s01">在站内源码阅读器打开 <code>nano_voice_agent.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p><strong>端到端首音延迟公式（Voice-to-Voice Latency）：</strong>$$L_{\text{total}} = L_{\text{endpoint}} + L_{\text{STT}} + L_{\text{LLM\_TTFT}} + L_{\text{TTS\_TTFB}} + L_{\text{net}}$$ 想要逼近 600ms 黄金线，四段预算必须严格控死：端点确认 <code>~250ms</code> + 流式 STT 尾帧 <code>~120ms</code> + LLM TTFT <code>~180ms</code> + 流式 TTS TTFB <code>~110ms</code> + 边缘网络 <code>~40ms</code>。</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>VOICE-TO-VOICE MILLISECOND BUDGET</span><span>每一段延迟都必须用独立 OTel Span 监控 P95</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>Edge WebRTC (UDP)</strong><span>就近接入 SFU 边缘节点，Opus 20ms 帧 + 前向纠错 FEC</span></div><div class="arch-box"><strong>Streaming STT + LLM</strong><span>边说边转写，停顿瞬间即刻触发带 Prefix Cache 的低 TTFT 模型</span></div><div class="arch-box"><strong>Streaming TTS</strong><span>首句标点一落立刻出首包 PCM 音频推送回 WebRTC 轨道</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-voice-agent</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py · 阶段 01 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>def voice_latency_budget(vad_ms: int, stt_ms: int, llm_ttft_ms: int, tts_ttfb_ms: int, net_ms: int = 40) -&gt; dict:
+    total = vad_ms + stt_ms + llm_ttft_ms + tts_ttfb_ms + net_ms
+    return {&#x27;total_ms&#x27;: total, &#x27;grade&#x27;: &#x27;EXCELLENT&#x27; if total &lt;= 650 else (&#x27;OK&#x27; if total &lt;= 1000 else &#x27;SLOWER_THAN_HUMAN&#x27;)}</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="ve01-lab"><div class="lab-head"><span>INTERACTIVE LATENCY BUDGET SIMULATOR</span><b>拖动四个环节的毫秒耗时，实时评估整条语音链路的体感流畅度</b></div><div class="lab-grid-inputs"><label>端点停顿等待 VAD (ms)<input type="range" id="ve01-v" min="150" max="800" step="50" value="300"></label><label>LLM 首字延迟 TTFT (ms)<input type="range" id="ve01-l" min="100" max="900" step="50" value="200"></label></div><pre id="ve01-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>边缘节点就近接入</td><td>WebRTC 媒体面必须部署在离用户 50ms 以内的边缘 PoP，再走内网专线连推理集群</td><td>用户跨洋直连单点服务器，仅 RTT 来回就吃掉 300ms</td></tr><tr><td>P95 而非均值监控</td><td>按 P95 监控四段耗时，单段超预算自动告警</td><td>平均延迟 650ms 看似不错，但 10% 对话卡顿 2.5 秒让用户直接挂断</td></tr><tr><td>预热持久连接</td><td>STT 与 TTS 的 WebSocket 后端连接在会话建立时预先握手保持</td><td>每次说话重新 TLS 握手平白浪费 180ms</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：在语音主链路上用慢速“深度思考推理模型（Reasoning Model）”直接开口回复</b><p>思考模型在吐出第一句人话前往往先内部思考 3–8 秒——在实时电话里 4 秒钟的死寂等于掉线！正确架构是<strong>快模型（8B/Flash，TTFT < 200ms）负责前台实时对话</strong>，慢推理作为后台异步工具执行。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py --stage s01</code> 或点击 <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-s01">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么说客户端到媒体服务器之间优先用 WebRTC（UDP），而媒体服务器到云端 STT/TTS API 之间则可以安心使用 WebSocket（TCP）？</p><details><summary>展开参考答案</summary><p>客户端处于不可控的移动 4G/Wi-Fi 弱网，极易丢包触发 TCP 队头阻塞；而媒体服务器到云 API 走的是机房高速低丢包骨干专线，TCP WebSocket 几乎无丢包重传风险且协议简单易维护。</p></details></div>
+
+      <div class="lesson-footer"><a href="00-voice-edge-overview.html">← 00 · 实时语音与端侧全景</a><a class="next" href="02-vad-and-semantic-turn-detection.html">下一章：02 · s02 · VAD 与语义轮次检测 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const v=+$('ve01-v').value,l=+$('ve01-l').value,stt=110,tts=100,net=40;const tot=v+l+stt+tts+net;const g=tot<=650?'⚡ 极速类人对话体验（<=650ms）✅':(tot<=1000?'✅ 流畅可用（<=1000ms）':'⚠️ 明显卡顿冷场（>1s），需压低 VAD 阈值或换低 TTFT 模型！');$('ve01-out').textContent=`端到端首音延迟：${tot} ms (VAD ${v} + STT ${stt} + LLM ${l} + TTS ${tts} + Net ${net})\n体感评级：${g}`;}$('ve01-v').oninput=$('ve01-l').oninput=c;c();})();</script>
+</body>
+</html>

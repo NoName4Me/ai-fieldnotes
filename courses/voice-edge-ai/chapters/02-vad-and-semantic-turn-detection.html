@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="对比纯声学 VAD 阈值与语义端点检测（Semantic Endpointing）的工程效果，实现动态停顿耐心策略。">
+  <title>02 · s02 · VAD 语音端点检测与语义轮次切分：告别粗暴抢话与漫长冷场 · Voice &amp; Edge AI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 实时语音与端侧多模态智能体 总览</a><div class="nav-group-label">500ms 生死线与语义端点检测</div><a href="00-voice-edge-overview.html">00 · 实时语音与端侧全景</a><a href="01-webrtc-and-latency-budget.html">01 · s01 · WebRTC 与 500ms 延迟预算</a><a class="selected" href="02-vad-and-semantic-turn-detection.html">02 · s02 · VAD 与语义轮次检测</a><div class="nav-group-label">全双工打断回滚、流式播报与端侧推理</div><a href="03-barge-in-and-state-rollback.html">03 · s03 · 全双工打断与状态回滚</a><a href="04-streaming-tts-and-tool-fillers.html">04 · s04 · 句首流式 TTS 与异步工具过渡</a><a href="05-edge-inference-mlx-llamacpp.html">05 · s05 · 端侧推理 MLX 与 llama.cpp</a><div class="nav-group-label">四大标杆横评与 nano-voice-agent 合体</div><a href="06-voice-edge-landscape.html">06 · s06 · 四大语音与端侧生态横评</a><a href="07-nano-voice-agent-capstone.html">07 · 07 · nano-voice-agent 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 02 <span>TRACK 09 · 500ms 生死线与语义端点检测 · 约 35 分钟</span></div>
+      <h1>s02 · VAD 语音端点检测与语义轮次切分：告别粗暴抢话与漫长冷场</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s02 · ACOUSTIC + SEMANTIC ENDPOINTING</span><span>LiveKit Agents / Pipecat / Apple MLX / llama.cpp</span></div>
+        <div class="motto-quote">“Silence alone does not mean the user finished speaking — semantics do.”</div>
+        <div class="motto-sub">拆解 LiveKit Turn Detector 的杀手级设计：为什么仅靠 Silero VAD 静音计时器永远陷入“设短了抢话、设长了冷场”的两难，必须叠加轻量化语义轮次分类器。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-s02" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_voice_agent.py 源码 ↗</a></span>
+          <strong>当前点亮：s02</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-past" href="01-webrtc-and-latency-budget.html"><small>s01</small><b>s01 · WebRTC 与 500ms 延迟预算</b></a><a class="onion-node is-current" href="02-vad-and-semantic-turn-detection.html"><small>s02</small><b>s02 · VAD 与语义轮次检测</b></a><a class="onion-node" href="03-barge-in-and-state-rollback.html"><small>s03</small><b>s03 · 全双工打断与状态回滚</b></a><a class="onion-node" href="04-streaming-tts-and-tool-fillers.html"><small>s04</small><b>s04 · 句首流式 TTS 与异步工具过渡</b></a><a class="onion-node" href="05-edge-inference-mlx-llamacpp.html"><small>s05</small><b>s05 · 端侧推理 MLX 与 llama.cpp</b></a><a class="onion-node" href="06-voice-edge-landscape.html"><small>s06</small><b>s06 · 四大语音与端侧生态横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>固定设置“静音 500ms 就抢答”：结果用户刚说“我的订单号是……（停顿 0.6s 看手机）”，AI 立刻粗暴抢话打断用户！</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>引入两级 <code>SemanticTurnDetector</code>：静音触发后仅用 15ms 小模型评估当前半句是否语义完整，动态延长或立即交棒。</p></div>
+</div>
+      <p class="lead">语音交互中最让人抓狂的体验叫<strong>“抢话”</strong>：当你报手机号、查账单或刚说出“我想订一张去……”稍微停顿半秒思考时，死板的固定静音计时器会误以为你说完了而立刻插嘴。而如果你把静音阈值硬拉到 1.5 秒，每次正常问完“明天天气怎么样？”又得干等 1.5 秒冷场！</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：语音活动检测（Silero VAD）与轻量因果语言模型</summary>
+        <p>本地运行 100M 级轻量小模型计算当前转写文本的句末结束概率 $P(\text{EOT})$，耗时仅 ~15ms。</p>
+        <a href="../../../foundations/llm-and-inference.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-s02">在站内源码阅读器打开 <code>nano_voice_agent.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p><strong>动态耐心策略公式：</strong>当声学 VAD 检测到静音开始后，立刻把当前流式转写文本喂给语义 EOT（End-of-Turn）小模型：若判断<strong>语义已完整</strong>（如“帮我查一下余额。”），只需等 <code>250ms</code> 立刻抢答；若判断<strong>语义未完</strong>（如“我的卡号是 4242……”），自动把耐心窗口动态延长至 <code>1,400ms</code> 等用户报完！</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>HYBRID ACOUSTIC + SEMANTIC TURN DETECTOR</span><span>声学 VAD 检测停顿 → 15ms 语义模型判完整度 → 动态调整等待窗</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>Silero VAD (Acoustic)</strong><span>20ms 逐帧检测人声能量，过滤键盘声与背景环境噪音</span></div><div class="arch-box"><strong>Semantic EOT Model</strong><span>识别连接词（因为/而且/那个）与未报完的数字序列</span></div><div class="arch-box"><strong>Adaptive Patience</strong><span>完整句 250ms 极速响应 · 未完句自动放宽至 1400ms 绝不抢话</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-voice-agent</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py · 阶段 02 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>INCOMPLETE_ENDINGS = (&#x27;因为&#x27;, &#x27;但是&#x27;, &#x27;然后&#x27;, &#x27;就是&#x27;, &#x27;号码是&#x27;, &#x27;and&#x27;, &#x27;so&#x27;, &#x27;because&#x27;, &#x27;my number is&#x27;)
+def dynamic_endpoint_wait_ms(transcript: str) -&gt; int:
+    t = transcript.strip().lower()
+    if any(t.endswith(w) for w in INCOMPLETE_ENDINGS) or t.endswith((&#x27;…&#x27;, &#x27;,&#x27;)):
+        return 1400
+    return 250</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="ve02-lab"><div class="lab-head"><span>INTERACTIVE TURN DETECTOR · ACOUSTIC VS SEMANTIC</span><b>切换不同用户停顿片段，对比纯静音阈值与语义轮次检测的响应策略</b></div><div class="lab-grid-inputs"><label>用户当前已说出的转写文本（随后停顿 0.5 秒）<select id="ve02-t"><option value="done">“帮我取消明天上午十点的会议”</option><option value="mid">“我想改签一下航班，我的订单号是”</option><option value="hes">“嗯……我觉得这个方案不错，但是”</option></select></label></div><pre id="ve02-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>语义检测必须在端侧或同机房</td><td>EOT 小模型推理耗时严控在 20ms 以内，绝不跨公网调大模型判断</td><td>为了判断是否说完又多花了 300ms 网络延迟，得不偿失</td></tr><tr><td>噪音门限自适应</td><td>结合置信度与连续帧计数（如连续 3 帧人声才触发 Start-of-Speech）</td><td>一声咳嗽或关门声误触发打断</td></tr><tr><td>兜底最大耐心上限</td><td>即便语义未完，超过 2.0 秒完全静音也要温和追问而非永久死等</td><td>用户其实已经说完或走开了，系统永远沉默卡死</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：把“啊 / 嗯 / 好的”这类短促附和词（Backchannel）当成正式抢话指令</b><p>当 AI 正在念一段 20 秒的说明时，人类习惯自然地说一声“嗯”、“对”表示在听。若未对极短附和词做防误打断过滤，AI 每念 3 秒就被用户的一声“嗯”彻底打断闭嘴。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py --stage s02</code> 或点击 <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-s02">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么结合“Silero VAD（声学）”与“语义 EOT 小模型（文本）”可以同时做到“正常问答极快不冷场”和“思考停顿绝不抢话”？</p><details><summary>展开参考答案</summary><p>声学 VAD 只能感知声音停了，不知道意思完没完；语义 EOT 在停顿瞬间只需十余毫秒就能看穿句子是否悬在半空，从而在完整句用 250ms 极速接话、在未完句动态放宽到 1.4s 耐心等待。</p></details></div>
+
+      <div class="lesson-footer"><a href="01-webrtc-and-latency-budget.html">← 01 · s01 · WebRTC 与 500ms 延迟预算</a><a class="next" href="03-barge-in-and-state-rollback.html">下一章：03 · s03 · 全双工打断与状态回滚 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const m={done:'[语义完整 · EOT=0.96] 动态等待窗口收紧至 250ms → 0.25 秒后极速自然接话，零冷场 ✅',mid:'[语义未完 · EOT=0.08] 检测到悬空引导词“订单号是” → 动态放宽等待窗至 1,400ms，耐心等用户看手机报完数字，绝不抢话 ✅',hes:'[语义未完 · EOT=0.14] 检测到转折连词“但是” → 延迟交棒至 1,300ms 等用户说完后半句 ✅'};const s=document.getElementById('ve02-t'),o=document.getElementById('ve02-out');s.onchange=()=>o.textContent=m[s.value];o.textContent=m.mid;})();</script>
+</body>
+</html>

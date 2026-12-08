@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="掌握流式 TTS 分句策略、语音口语化清洗（去除 Markdown 符号）与长耗时工具的异步衔接设计。">
+  <title>04 · s04 · 句首流式 TTS 切分、文本规范化与异步工具调用的自然过渡 · Voice &amp; Edge AI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 实时语音与端侧多模态智能体 总览</a><div class="nav-group-label">500ms 生死线与语义端点检测</div><a href="00-voice-edge-overview.html">00 · 实时语音与端侧全景</a><a href="01-webrtc-and-latency-budget.html">01 · s01 · WebRTC 与 500ms 延迟预算</a><a href="02-vad-and-semantic-turn-detection.html">02 · s02 · VAD 与语义轮次检测</a><div class="nav-group-label">全双工打断回滚、流式播报与端侧推理</div><a href="03-barge-in-and-state-rollback.html">03 · s03 · 全双工打断与状态回滚</a><a class="selected" href="04-streaming-tts-and-tool-fillers.html">04 · s04 · 句首流式 TTS 与异步工具过渡</a><a href="05-edge-inference-mlx-llamacpp.html">05 · s05 · 端侧推理 MLX 与 llama.cpp</a><div class="nav-group-label">四大标杆横评与 nano-voice-agent 合体</div><a href="06-voice-edge-landscape.html">06 · s06 · 四大语音与端侧生态横评</a><a href="07-nano-voice-agent-capstone.html">07 · 07 · nano-voice-agent 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 04 <span>TRACK 09 · 全双工打断回滚、流式播报与端侧推理 · 约 35 分钟</span></div>
+      <h1>s04 · 句首流式 TTS 切分、文本规范化与异步工具调用的自然过渡</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s04 · CLAUSE CHUNKING &amp; ASYNC TOOLS</span><span>LiveKit Agents / Pipecat / Apple MLX / llama.cpp</span></div>
+        <div class="motto-quote">“Flush the first short clause to TTS in 150ms, and speak a natural filler before calling a 2-second tool.”</div>
+        <div class="motto-sub">拆解如何把 LLM 流式 Token 实时按标点分句送入 TTS 压榨首音延迟，以及在语音中调用耗时 2 秒的外部查询工具时如何消除“死寂感”。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-s04" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_voice_agent.py 源码 ↗</a></span>
+          <strong>当前点亮：s04</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-past" href="01-webrtc-and-latency-budget.html"><small>s01</small><b>s01 · WebRTC 与 500ms 延迟预算</b></a><a class="onion-node is-past" href="02-vad-and-semantic-turn-detection.html"><small>s02</small><b>s02 · VAD 与语义轮次检测</b></a><a class="onion-node is-past" href="03-barge-in-and-state-rollback.html"><small>s03</small><b>s03 · 全双工打断与状态回滚</b></a><a class="onion-node is-current" href="04-streaming-tts-and-tool-fillers.html"><small>s04</small><b>s04 · 句首流式 TTS 与异步工具过渡</b></a><a class="onion-node" href="05-edge-inference-mlx-llamacpp.html"><small>s05</small><b>s05 · 端侧推理 MLX 与 llama.cpp</b></a><a class="onion-node" href="06-voice-edge-landscape.html"><small>s06</small><b>s06 · 四大语音与端侧生态横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>等 LLM 整段吐完才送 TTS 导致首音延迟 2 秒；或者调查票 API 时沉默 3 秒，用户以为电话断了不停喊“喂？喂？”。</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>构建 <code>SentenceClauseSplitter</code>（首句短切优先出声）+ Markdown 语音清洗器 + 工具前自然过渡语（<code>“好的，我马上帮您查一下”</code>）。</p></div>
+</div>
+      <p class="lead">大模型天生爱写 Markdown（<code>**重点**</code>、代码块、列表符号 <code>- 1.</code>）和长段落——如果直接把原始输出喂给 TTS，语音引擎会把星号、井号和 URL 逐字念出来，听起来像坏掉的收音机！</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：流式状态机分块与正则清洗</summary>
+        <p>首句采用激进短切（逗号/句号/问号即刻 Flush）保首音速度，后续句采用完整句切分保韵律连贯。</p>
+        <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-s04">在站内源码阅读器打开 <code>nano_voice_agent.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p><strong>生产级流式 TTS 三原则：</strong>1) <strong>首句抢跑切分</strong>（第一块只要达到 6–12 字遇逗号/句号立刻送 TTS，把首音提前 400ms）；2) <strong>口语化清洗</strong>（剥离 <code>** / # / ```</code> 并把数字、日期、缩写转为口语读法）；3) <strong>工具前自然填充（Tool Filler）</strong>（当即将调用耗时 > 500ms 的外部工具时，先播一句极短过渡语再并行执行工具）。</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>STREAMING CLAUSE TTS &amp;amp; TOOL FILLER</span><span>首句短切抢首音 → 清洗 Markdown → 长工具前先发安抚短句</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>Aggressive First Chunk</strong><span>首句遇逗号/叹号即刻 Flush，把首音提前 300–500ms</span></div><div class="arch-box"><strong>Voice Text Normalizer</strong><span>过滤 Markdown/URL/代码符号，避免念出“星号星号”</span></div><div class="arch-box"><strong>Async Tool Filler</strong><span>耗时工具调用前自动口头确认“正在为您查询”，彻底消灭死寂</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-voice-agent</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py · 阶段 04 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>def split_tts_clauses(text: str) -&gt; list[str]:
+    import re
+    cleaned = re.sub(r&#x27;[#*`]+&#x27;, &#x27;&#x27;, text)
+    return [c.strip() for c in re.split(r&#x27;(?&lt;=[。！？!?，,])&#x27;, cleaned) if c.strip()]</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="ve04-lab"><div class="lab-head"><span>INTERACTIVE TTS CLAUSE SPLITTER</span><b>观察一段带 Markdown 的模型回复如何被实时清洗并切分为首音优先的播报块</b></div><div class="lab-grid-inputs"><label>选择模型原始流式输出<select id="ve04-s"><option value="md">“**好的**，马上为您查询明天的航班！查到了：早 8:00 直飞，价格 680 元。”</option><option value="tool">[Tool Call: query_order_status(id=9912)]（预计耗时 2.2 秒）</option></select></label></div><pre id="ve04-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>首块过短防破音</td><td>切分最小长度不少于 4 个汉字或 3 个英文词</td><td>只送 1 个字去合成导致 TTS 韵律严重机械化与停顿卡顿</td></tr><tr><td>绝不把原始 URL 送进 TTS</td><td>检测到链接时口语化为“已把链接发到您的屏幕”</td><td>语音引擎疯狂念出“h-t-t-p-s 冒号斜杠斜杠……”长达 15 秒</td></tr><tr><td>过渡语不重复</td><td>从多条自然过渡语池轮换抽取，避免每次都像复读机</td><td>连查三次每次都一字不差念“正在为您查询请稍候”</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：语音系统的 System Prompt 直接复用文本聊天机器人的长篇大论模板</b><p>人类听觉记忆极短，一次听超过 3 句话就会走神！语音 Agent 的系统提示词必须明确约束：<strong>“每次回复不超过 2–3 句自然口语，严禁输出列表、表格与 Markdown，复杂详情主动询问后再分步展开”</strong>。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py --stage s04</code> 或点击 <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-s04">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么流式 TTS 常常对“第一句”采用更短的切分阈值（遇逗号即送），而对后面的句子则等完整句号再送？</p><details><summary>展开参考答案</summary><p>第一块决定了用户体感最敏感的首音延迟（TTFB），越早送出越快开口；一旦第一块开始播放，就赢得了 1.5–2 秒的音频缓冲时间，后续按完整句送入既零卡顿又能让 TTS 合成出最自然的语调韵律。</p></details></div>
+
+      <div class="lesson-footer"><a href="03-barge-in-and-state-rollback.html">← 03 · s03 · 全双工打断与状态回滚</a><a class="next" href="05-edge-inference-mlx-llamacpp.html">下一章：05 · s05 · 端侧推理 MLX 与 llama.cpp →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const m={md:'[清洗后流式 TTS 分块推送]\nChunk #1 (t+120ms 抢跑首音): “好的，”\nChunk #2 (t+260ms): “马上为您查询明天的航班！”\nChunk #3 (t+410ms): “查到了：早 8:00 直飞，价格 680 元。” ✅（已自动剔除 ** 星号）',tool:'[异步工具衔接策略]\n1. t+110ms 立即播报 Filler：“好的，我这就帮您查一下订单状态。”\n2. 并行执行 query_order_status(9912)（2.2s）\n3. 工具返回瞬间无缝衔接播报真实结果，全程零死寂冷场 ✅'};const s=document.getElementById('ve04-s'),o=document.getElementById('ve04-out');s.onchange=()=>o.textContent=m[s.value];o.textContent=m.md;})();</script>
+</body>
+</html>

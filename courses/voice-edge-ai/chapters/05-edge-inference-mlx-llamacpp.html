@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="深入拆解 Apple MLX 与 llama.cpp 的端侧推理物理公式，量化模型参数、量化位宽与统一内存带宽之间的硬关系。">
+  <title>05 · s05 · 端侧与本地多模态推理：Apple Silicon MLX、内存带宽天花板与端云协同 · Voice &amp; Edge AI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 实时语音与端侧多模态智能体 总览</a><div class="nav-group-label">500ms 生死线与语义端点检测</div><a href="00-voice-edge-overview.html">00 · 实时语音与端侧全景</a><a href="01-webrtc-and-latency-budget.html">01 · s01 · WebRTC 与 500ms 延迟预算</a><a href="02-vad-and-semantic-turn-detection.html">02 · s02 · VAD 与语义轮次检测</a><div class="nav-group-label">全双工打断回滚、流式播报与端侧推理</div><a href="03-barge-in-and-state-rollback.html">03 · s03 · 全双工打断与状态回滚</a><a href="04-streaming-tts-and-tool-fillers.html">04 · s04 · 句首流式 TTS 与异步工具过渡</a><a class="selected" href="05-edge-inference-mlx-llamacpp.html">05 · s05 · 端侧推理 MLX 与 llama.cpp</a><div class="nav-group-label">四大标杆横评与 nano-voice-agent 合体</div><a href="06-voice-edge-landscape.html">06 · s06 · 四大语音与端侧生态横评</a><a href="07-nano-voice-agent-capstone.html">07 · 07 · nano-voice-agent 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 05 <span>TRACK 09 · 全双工打断回滚、流式播报与端侧推理 · 约 40 分钟</span></div>
+      <h1>s05 · 端侧与本地多模态推理：Apple Silicon MLX、内存带宽天花板与端云协同</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s05 · UNIFIED MEMORY &amp; BANDWIDTH PHYSICS</span><span>LiveKit Agents / Pipecat / Apple MLX / llama.cpp</span></div>
+        <div class="motto-quote">“Local decode speed is memory-bandwidth bound: tok/s ≈ Memory Bandwidth / Active Quantized Weight Size.”</div>
+        <div class="motto-sub">掌握在 MacBook / Mac Studio / 手机端运行本地大模型的物理第一性原理：为什么统一内存带宽决定了 Decode 速度，以及如何设计端侧隐私 + 云端兜底的混合路由。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-s05" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_voice_agent.py 源码 ↗</a></span>
+          <strong>当前点亮：s05</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-past" href="01-webrtc-and-latency-budget.html"><small>s01</small><b>s01 · WebRTC 与 500ms 延迟预算</b></a><a class="onion-node is-past" href="02-vad-and-semantic-turn-detection.html"><small>s02</small><b>s02 · VAD 与语义轮次检测</b></a><a class="onion-node is-past" href="03-barge-in-and-state-rollback.html"><small>s03</small><b>s03 · 全双工打断与状态回滚</b></a><a class="onion-node is-past" href="04-streaming-tts-and-tool-fillers.html"><small>s04</small><b>s04 · 句首流式 TTS 与异步工具过渡</b></a><a class="onion-node is-current" href="05-edge-inference-mlx-llamacpp.html"><small>s05</small><b>s05 · 端侧推理 MLX 与 llama.cpp</b></a><a class="onion-node" href="06-voice-edge-landscape.html"><small>s06</small><b>s06 · 四大语音与端侧生态横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>买台大内存设备却不明白为什么 70B 模型只能跑 4 tok/s，或者不知道 4-bit 量化对语音端侧 TTFT 带来的巨大红利。</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>实现 <code>estimate_edge_tps()</code> 端侧内存带宽速算器与“端侧隐私优先 + 复杂度超阈无缝升云”路由器。</p></div>
+</div>
+      <p class="lead">语音与端侧多模态场景对<strong>零网络延迟、离线可用与绝对隐私</strong>有着天然诉求。在 Apple Silicon（统一内存架构）上，<a href="https://github.com/ml-explore/mlx-lm" target="_blank" rel="noreferrer">Apple MLX</a> 与 <a href="https://github.com/ggml-org/llama.cpp" target="_blank" rel="noreferrer">llama.cpp</a> 让个人电脑和端侧设备直接变身零 API 费用的高速本地推理引擎。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：内存墙（Memory Wall）与 Roofline 模型</summary>
+        <p>单用户本地 Decode（Batch=1）每生成一个 Token 必须全量扫描一次活跃权重，速度受限于内存带宽而非算力。</p>
+        <a href="../../../foundations/hardware-computing.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-s05">在站内源码阅读器打开 <code>nano_voice_agent.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p><strong>端侧 Decode 速度黄金估算公式：</strong>$$\text{Decode Speed (tok/s)} \approx \frac{\text{Memory Bandwidth (GB/s)} \times \eta}{\text{Active Params (B)} \times \text{Bytes/Param}}$$ 其中有效带宽利用率 $\eta \approx 0.72$。一台 <code>400 GB/s</code> 带宽的 MacBook Pro M4 Max 跑 4-bit（0.55 B/param）的 <strong>8B 模型</strong>，仅需 4.4GB 内存即可飙出 <strong>~65 tok/s</strong>（远超人类语速 10 倍！）。</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>HYBRID EDGE-CLOUD ROUTING ARCHITECTURE</span><span>本地零延迟保隐私 · 复杂长链路无缝切云端旗舰</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>Edge Fast Tier (MLX / llama.cpp)</strong><span>4-bit 3B–14B 模型 + 本地 Whisper/Kokoro，离线零延迟、数据不出端</span></div><div class="arch-box"><strong>Bandwidth &amp; RAM Guard</strong><span>模型权重 + KV Cache 严控在物理内存 65% 以内防 Swap 断崖掉速</span></div><div class="arch-box"><strong>Cloud Escalation</strong><span>遇到超复杂多步规划或联网检索时经用户脱敏授权升云</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-voice-agent</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py · 阶段 05 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>def estimate_edge_tps(mem_bw_gbs: float, active_params_b: float, bits: int = 4) -&gt; dict:
+    weight_gb = round(active_params_b * (bits / 8.0) * 1.12, 2)
+    tps = round((mem_bw_gbs * 0.72) / max(0.2, weight_gb), 1)
+    return {&#x27;weight_gb&#x27;: weight_gb, &#x27;est_tps&#x27;: tps}</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="ve05-lab"><div class="lab-head"><span>INTERACTIVE EDGE BANDWIDTH CALCULATOR · APPLE SILICON / LOCAL</span><b>选择本地设备内存带宽与模型规模，实时估算 4-bit 量化下的真实生成速度</b></div><div class="lab-grid-inputs"><label>设备内存带宽（GB/s；M4=120 / M4 Pro=273 / M4 Max=546 / Ultra=800）<input type="range" id="ve05-bw" min="100" max="800" step="20" value="400"></label><label>活跃参数规模（B；Dense 填总参，MoE 填活跃参）<input type="range" id="ve05-p" min="2" max="32" step="1" value="8"></label></div><pre id="ve05-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>严防触碰 OS Swap 交换区</td><td>模型占用 + KV 缓存必须留出至少 25%–30% 物理内存给操作系统与浏览器</td><td>一旦触发 SSD Swap，生成速度瞬间从 50 tok/s 暴跌至 0.5 tok/s</td></tr><tr><td>端侧优先选 MoE 稀疏小活跃模型</td><td>如总参 30B 但仅激活 3B 的 MoE 模型，既有大知识容量又有 3B 级飞快端侧速度</td><td>盲目选 32B Dense 导致笔记本风扇狂转且首字延迟超过 2 秒</td></tr><tr><td>端侧音频模型常驻内存</td><td>Silero VAD + 轻量本地 ASR 常驻内存避免冷启动加载抖动</td><td>每次唤醒重新从磁盘加载 1.5GB 权重导致首轮响应慢 3 秒</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：看别人宣传“64GB 内存能塞下 70B 4-bit 模型”就拿来当实时语音底座</b><p>“能塞进内存跑起来”和“能用于 500ms 实时语音交互”是两码事！70B 4-bit 权重约 40GB，在 400GB/s 带宽设备上 Decode 只有 ~7 tok/s 且 Prefill 极慢；实时语音端侧底座应锁定 <strong>3B–14B Dense 或 3B 活跃 MoE</strong>。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py --stage s05</code> 或点击 <a href="../../../reader.html?doc=courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py#stage-s05">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么在端侧设备（如 Apple Silicon Mac）上，一个“总参 30B、每 Token 仅激活 3B 参数的 MoE 模型”比“30B Dense 模型”更适合实时语音交互？</p><details><summary>展开参考答案</summary><p>端侧单并发 Decode 受限于内存带宽；MoE 模型生成每个 Token 只需从统一内存读取约 3B 活跃权重而非全部 30B，因此吞吐速度直接快接近 10 倍，同时保留了 30B 级的知识储备。</p></details></div>
+
+      <div class="lesson-footer"><a href="04-streaming-tts-and-tool-fillers.html">← 04 · s04 · 句首流式 TTS 与异步工具过渡</a><a class="next" href="06-voice-edge-landscape.html">下一章：06 · s06 · 四大语音与端侧生态横评 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const bw=+$('ve05-bw').value,p=+$('ve05-p').value;const gb=(p*0.56).toFixed(1),tps=((bw*0.72)/+gb).toFixed(1);const ok=+tps>=25?'⚡ 完美胜任实时语音与端侧流式交互 ✅':(+tps>=12?'✅ 文本可用，语音略紧':'⚠️ 带宽吃紧，建议换更小模型或稀疏 MoE！');$('ve05-out').textContent=`带宽 ${bw} GB/s · 活跃参数 ${p}B (4-bit ≈ ${gb} GB 权重)：\n• 预估端侧 Decode 速度：~${tps} tok/s\n• 实时语音适配结论：${ok}`;}$('ve05-bw').oninput=$('ve05-p').oninput=c;c();})();</script>
+</body>
+</html>
