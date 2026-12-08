@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="实现确定性 Token 预算分配器，平衡静态系统前缀缓存命中与动态长期记忆召回条数。">
+  <title>01 · s01 · 工作记忆装配器：Token 预算切片、优先级抢占与 Prefix Cache 守恒 · Context &amp; Memory · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← Context 与长期记忆工程体系 总览</a><div class="nav-group-label">四层记忆全景与事实验证提炼</div><a href="00-memory-taxonomy.html">00 · 四层记忆全景与边界</a><a class="selected" href="01-working-memory-budget.html">01 · s01 · 工作记忆与前缀预算</a><a href="02-episodic-fact-distillation.html">02 · s02 · 原子事实提炼管线</a><div class="nav-group-label">冲突覆写、双时态图谱与虚拟内存</div><a href="03-conflict-resolution.html">03 · s03 · 冲突覆写与防记忆腐化</a><a href="04-bitemporal-memory-graph.html">04 · s04 · 双时态知识图谱 Graphiti</a><a href="05-os-paging-letta-memgpt.html">05 · s05 · 虚拟内存分页 Letta/MemGPT</a><div class="nav-group-label">遗忘衰减、隐私合规与 nano-memory 合体</div><a href="06-decay-privacy-and-landscape.html">06 · s06 · 遗忘衰减与三大流派横评</a><a href="07-nano-memory-capstone.html">07 · 07 · nano-memory 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 01 <span>TRACK 06 · 四层记忆全景与事实验证提炼 · 约 35 分钟</span></div>
+      <h1>s01 · 工作记忆装配器：Token 预算切片、优先级抢占与 Prefix Cache 守恒</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s01 · PRIORITY-BASED CONTEXT PACKING</span><span>Mem0 / Zep (Graphiti) / Letta (MemGPT)</span></div>
+        <div class="motto-quote">“Assemble working context like a memory allocator: pin static instructions, budget dynamic recalls.”</div>
+        <div class="motto-sub">第一层剥洋葱：把发给大模型的上下文当成一块珍贵的有限内存，设计按优先级槽位分配且不破坏 Prefix Cache 的确定性装配器。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-s01" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_memory.py 源码 ↗</a></span>
+          <strong>当前点亮：s01</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-current" href="01-working-memory-budget.html"><small>s01</small><b>s01 · 工作记忆与前缀预算</b></a><a class="onion-node" href="02-episodic-fact-distillation.html"><small>s02</small><b>s02 · 原子事实提炼管线</b></a><a class="onion-node" href="03-conflict-resolution.html"><small>s03</small><b>s03 · 冲突覆写与防记忆腐化</b></a><a class="onion-node" href="04-bitemporal-memory-graph.html"><small>s04</small><b>s04 · 双时态知识图谱 Graphiti</b></a><a class="onion-node" href="05-os-paging-letta-memgpt.html"><small>s05</small><b>s05 · 虚拟内存分页 Letta/MemGPT</b></a><a class="onion-node" href="06-decay-privacy-and-landscape.html"><small>s06</small><b>s06 · 遗忘衰减与三大流派横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>随手把系统指令、召回记忆和历史对话胡乱拼接，一旦召回太多就直接挤掉最近一轮用户输入或破坏缓存。</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>构建带硬预算上限与优先级槽位的 <code>WorkingMemoryPacker</code>（固定前缀槽 → 近期对话槽 → 召回记忆槽）。</p></div>
+</div>
+      <p class="lead">上下文装配（Context Packing）是所有记忆系统的“最后一公里”。装配顺序哪怕反了——比如把每轮动态变化的检索记忆插在了固定系统指令之前——就会瞬间摧毁整场对话的 KV Prefix Cache！</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：KV Prefix Cache 与 Attention Sink 位置效应</summary>
+        <p>固定前缀放最前吃满缓存，高相关性实时检索与最新提问放靠后充分利用近因注意力（Recency Bias）。</p>
+        <a href="../../../foundations/llm-and-inference.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-s01">在站内源码阅读器打开 <code>nano_memory.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p>标准装配顺序铁律：<code>[Slot 0: 不可变系统指令与工具 Schema] → [Slot 1: 历史对话主干] → [Slot 2: 本轮动态召回的长期记忆块] → [Slot 3: 当前用户输入]</code>。</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>CACHE-SAFE WORKING MEMORY ALLOCATOR</span><span>静态前缀零抖动 · 动态召回严守预算上限</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>Slot 0 · Pinned System</strong><span>字节恒定，稳吃 90% Prefix Cache 折扣</span></div><div class="arch-box"><strong>Slot 1 · Rolling History</strong><span>保留近期高清轮次，超预算时触发安全压缩</span></div><div class="arch-box"><strong>Slot 2 · Dynamic Recall</strong><span>硬限额注入（如最多 1,500 tok），绝不挤占近期对话</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-memory</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/context-memory/labs/nano-memory/nano_memory.py · 阶段 01 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>def pack_working_memory(static_sys: str, history: list[str], recalled: list[str], max_chars: int) -&gt; dict:
+    budget_left = max(0, max_chars - len(static_sys))
+    kept_mem = []
+    for m in recalled:
+        if sum(len(x) for x in kept_mem) + len(m) &lt;= budget_left // 3:
+            kept_mem.append(m)
+    return {&#x27;system&#x27;: static_sys, &#x27;history&#x27;: history, &#x27;recalled&#x27;: kept_mem}</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="mm01-lab"><div class="lab-head"><span>INTERACTIVE ALLOCATOR · CONTEXT SLOT BUDGET</span><b>调节总窗口与记忆配额比例，查看各槽位精确分配结果</b></div><div class="lab-grid-inputs"><label>单轮上下文预算上限（K Tokens）<input type="range" id="mm01-b" min="8" max="128" step="8" value="32"></label><label>长期记忆槽位配额占比（%）<input type="range" id="mm01-r" min="5" max="40" step="5" value="15"></label></div><pre id="mm01-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>动态记忆不污染 Slot 0</td><td>每轮重新检索出的长期记忆严禁插进静态系统提示词顶部</td><td>每轮检索结果微变导致上万 Token 历史缓存全部重算</td></tr><tr><td>配额硬上限保护</td><td>召回记忆最多占用可用预算的 15%–25%</td><td>一次检索塞进 30 条长记忆把当前代码文件挤出窗口</td></tr><tr><td>去重合并</td><td>当前对话里刚刚出现过的事实不再重复从长期库召回</td><td>同一句背景信息在上下文里正反重复出现三次</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：每一轮都把动态检索到的长期记忆塞进 System Prompt 第一段</b><p>这是最隐蔽的性能杀手！正确做法是把相对稳定的 <code>Core Profile</code> 固定在会话初始化快照里，而把随当前提问变化的检索记忆放在最新 User Message 之前的动态块中。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/context-memory/labs/nano-memory/nano_memory.py --stage s01</code> 或点击 <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-s01">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么给动态召回的长期记忆设置硬 Token 上限（如总预算的 15%–20%）比固定取 Top-20 条更安全？</p><details><summary>展开参考答案</summary><p>不同记忆条目的长度差异巨大（有的 15 字，有的是一整段 800 字架构摘要）；按 Token 预算截断能保证无论单条多长，都不会挤占近期活跃对话与回复空间。</p></details></div>
+
+      <div class="lesson-footer"><a href="00-memory-taxonomy.html">← 00 · 四层记忆全景与边界</a><a class="next" href="02-episodic-fact-distillation.html">下一章：02 · s02 · 原子事实提炼管线 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const b=+$('mm01-b').value*1000,r=+$('mm01-r').value/100;const sys=2000,mem=Math.round((b-sys)*r),hist=b-sys-mem;$('mm01-out').textContent=`总预算 ${b.toLocaleString()} tok 分配方案：\n• Slot 0 静态系统前缀：${sys.toLocaleString()} tok (稳吃 Prefix Cache)\n• Slot 1 活跃对话历史：${hist.toLocaleString()} tok\n• Slot 2 动态记忆召回上限：${mem.toLocaleString()} tok（约容纳 ${Math.floor(mem/65)} 条原子事实）✅`;}$('mm01-b').oninput=$('mm01-r').oninput=c;c();})();</script>
+</body>
+</html>

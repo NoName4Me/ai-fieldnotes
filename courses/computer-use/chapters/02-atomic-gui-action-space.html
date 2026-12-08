@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="设计最小完备 GUI 原子动作空间，精确处理逻辑像素（CSS px）、物理像素（DPI Scale）与 0–1000 归一化坐标换算。">
+  <title>02 · s02 · 原子 GUI 动作空间与分辨率无关坐标归一化（0–1000 Grid） · Computer-Use GUI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 多模态与 GUI Computer-Use 智能体 总览</a><div class="nav-group-label">混合感知、视觉接地与坐标归一化</div><a href="00-computer-use-overview.html">00 · Computer-Use 工程全景</a><a href="01-hybrid-perception-som.html">01 · s01 · AXTree 与 SoM 视觉接地</a><a class="selected" href="02-atomic-gui-action-space.html">02 · s02 · 原子动作与坐标归一化</a><div class="nav-group-label">视觉预算、高危门禁与自愈熔断</div><a href="03-visual-context-budget.html">03 · s03 · 视觉上下文预算治理</a><a href="04-high-risk-action-guard.html">04 · s04 · 防误点安全门禁与接管</a><a href="05-async-wait-and-loop-breaker.html">05 · s05 · 异步等待与死循环熔断</a><div class="nav-group-label">四大标杆横评与 nano-gui-agent 合体</div><a href="06-computer-use-landscape.html">06 · s06 · 四大 Computer-Use 生态横评</a><a href="07-nano-gui-agent-capstone.html">07 · 07 · nano-gui-agent 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 02 <span>TRACK 08 · 混合感知、视觉接地与坐标归一化 · 约 35 分钟</span></div>
+      <h1>s02 · 原子 GUI 动作空间与分辨率无关坐标归一化（0–1000 Grid）</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s02 · RESOLUTION-INDEPENDENT ACTUATION</span><span>Browser-Use / Playwright MCP / UI-TARS / OSWorld</span></div>
+        <div class="motto-quote">“Train and prompt in a normalized 0–1000 grid; convert to physical pixels only at the final OS driver.”</div>
+        <div class="motto-sub">拆解 UI-TARS 与主流 Computer-Use API 的坐标工程秘诀：为什么必须用 <code>0–1000</code> 归一化网格屏蔽 macOS Retina 2x、4K 屏与不同窗口尺寸差异。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py#stage-s02" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_gui_agent.py 源码 ↗</a></span>
+          <strong>当前点亮：s02</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-past" href="01-hybrid-perception-som.html"><small>s01</small><b>s01 · AXTree 与 SoM 视觉接地</b></a><a class="onion-node is-current" href="02-atomic-gui-action-space.html"><small>s02</small><b>s02 · 原子动作与坐标归一化</b></a><a class="onion-node" href="03-visual-context-budget.html"><small>s03</small><b>s03 · 视觉上下文预算治理</b></a><a class="onion-node" href="04-high-risk-action-guard.html"><small>s04</small><b>s04 · 防误点安全门禁与接管</b></a><a class="onion-node" href="05-async-wait-and-loop-breaker.html"><small>s05</small><b>s05 · 异步等待与死循环熔断</b></a><a class="onion-node" href="06-computer-use-landscape.html"><small>s06</small><b>s06 · 四大 Computer-Use 生态横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>模型输出原始像素坐标，一旦换到 Retina 2x 屏或用户拖窄浏览器窗口，所有点击坐标瞬间偏移一半点到空气上。</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>定义紧凑原子动作 Schema（<code>click / double_click / type / hotkey / scroll / drag / wait</code>）与双向坐标归一化映射器。</p></div>
+</div>
+      <p class="lead">在 macOS Retina 屏幕上，你截取的 PNG 图像可能是 <code>2880 × 1800</code> 物理像素，但操作系统鼠标驱动接收的却是 <code>1440 × 900</code> 逻辑点坐标！如果不在运行时抽象层做好<strong>分辨率无关坐标归一化</strong>，Agent 换一台显示器就会彻底“眼斜手歪”。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：逻辑点（Logical Points）与 HiDPI 物理像素缩放</summary>
+        <p>区分屏幕逻辑尺寸 <code>(W_log, H_log)</code> 与截图物理尺寸 <code>(W_phys, H_phys)</code>，避免 2x 偏移。</p>
+        <a href="../../../foundations/hardware-computing.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py#stage-s02">在站内源码阅读器打开 <code>nano_gui_agent.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p><strong>归一化换算铁律：</strong>模型永远在统一坐标系 $[0, 1000] \times [0, 1000]$ 中输出 <code>(nx, ny)</code>；执行器在驱动层按当前视口逻辑宽高实时换算：$$x_{\text{click}} = \text{round}\!\left(\frac{nx}{1000} \cdot W_{\text{logical}}\right), \quad y_{\text{click}} = \text{round}\!\left(\frac{ny}{1000} \cdot H_{\text{logical}}\right)$$</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>NORMALIZED ATOMIC GUI ACTION DRIVER</span><span>统一 [0..1000] 语义坐标 → 逻辑像素映射 → 越界钳位保护</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>Atomic Action Set</strong><span>精简 8 个原子原语，覆盖 99% 桌面与网页交互</span></div><div class="arch-box"><strong>0–1000 Normalizer</strong><span>彻底屏蔽 1080p / 4K / Retina 2x 与任意缩放比例差异</span></div><div class="arch-box"><strong>Bounds Clamper</strong><span>强制钳位在视口安全区内，拒绝非法越界或负坐标指令</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-gui-agent</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py · 阶段 02 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>def denormalize_point(nx: int, ny: int, logical_w: int, logical_h: int) -&gt; tuple[int, int]:
+    nx_c = max(0, min(1000, nx))
+    ny_c = max(0, min(1000, ny))
+    return round(nx_c / 1000.0 * logical_w), round(ny_c / 1000.0 * logical_h)</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="cu02-lab"><div class="lab-head"><span>INTERACTIVE COORDINATE MAPPER · 0–1000 TO LOGICAL PX</span><b>调整归一化坐标与目标屏幕分辨率，验证 HiDPI 环境下的零偏移换算</b></div><div class="lab-grid-inputs"><label>模型输出归一化 X (0–1000)<input type="range" id="cu02-x" min="0" max="1000" step="10" value="500"></label><label>目标屏幕逻辑分辨率<select id="cu02-res"><option value="1440x900">macOS Retina 1440×900 逻辑点（物理 2880×1800 @2x）</option><option value="1920x1080">标准 1080p 桌面 1920×1080 (@1x)</option></select></label></div><pre id="cu02-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>输入文本前先聚焦清空</td><td><code>type</code> 动作应支持 <code>clear_first=True</code>（Cmd/Ctrl+A 再输入）</td><td>把新搜索词直接拼在旧文本后面，搜出“旧词新词”乱码</td></tr><tr><td>区分按键与文本输入</td><td>中文与特殊符号走剪贴板/IME 注入而非模拟逐键 ASCII 敲击</td><td>模拟键盘敲击中文直接丢失字符或触发误快捷键</td></tr><tr><td>坐标严格钳位</td><td>对 <code>nx, ny</code> 强制限定在 <code>[0, 1000]</code></td><td>模型幻觉输出 <code>(-50, 9999)</code> 导致底层 GUI 驱动异常崩溃</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：在 macOS 上直接把 2x Retina 截图的像素坐标传给鼠标点击 API</b><p>这是新手写桌面 Agent 最常遇到的“永远点在目标右下方两倍远位置”惨案！记住：<strong>截图分辨率 ≠ 逻辑鼠标坐标系</strong>，始终以操作系统逻辑点宽高作为反归一化基准。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py --stage s02</code> 或点击 <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py#stage-s02">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么 UI-TARS 等现代视觉接地模型普遍采用 <code>[0, 1000]</code> 整数归一化坐标系，而不是让模型输出原生像素值？</p><details><summary>展开参考答案</summary><p>统一归一化到 <code>[0, 1000]</code> 后，训练和推理完全与具体显示器分辨率、窗口缩放比例和 DPI 无关；同时 0–1000 仅需 1–4 位整数 Token，比小数点浮点坐标（如 0.48321）更省 Token 且精度已达 0.1% 屏宽。</p></details></div>
+
+      <div class="lesson-footer"><a href="01-hybrid-perception-som.html">← 01 · s01 · AXTree 与 SoM 视觉接地</a><a class="next" href="03-visual-context-budget.html">下一章：03 · s03 · 视觉上下文预算治理 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const nx=+$('cu02-x').value,r=$('cu02-res').value;[w,h]=r.split('x').map(Number);const px=Math.round(nx/1000*w),py=Math.round(0.35*h);$('cu02-out').textContent=`模型输出归一化点 (${nx}, 350) @ ${r}：\n→ 驱动层精确下发逻辑点击坐标：(${px} px, ${py} px) ✅（自动屏蔽 Retina 2x 物理像素偏差！）`;}$('cu02-x').oninput=$('cu02-res').onchange=c;c();})();</script>
+</body>
+</html>

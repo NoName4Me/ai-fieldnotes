@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="掌握拒绝采样（Rejection Sampling Fine-Tuning）管线，实现结果校验、冗余剪枝与防测试集污染检测。">
+  <title>01 · s01 · 拒绝采样微调（RFT）：从海量探索轨迹中洗出 99% 纯度的黄金训练集 · Post-Training &amp; RLVR · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 开源模型后训练与 Agent RL 数据飞轮 总览</a><div class="nav-group-label">后训练全景、拒绝采样与显存精算</div><a href="00-post-training-overview.html">00 · 后训练与数据飞轮全景</a><a class="selected" href="01-trajectory-rejection-sampling.html">01 · s01 · 轨迹拒绝采样（RFT）</a><a href="02-sft-lora-qlora-vram.html">02 · s02 · SFT 与 LoRA 显存预算</a><div class="nav-group-label">偏好对齐、可验证强化与防作弊</div><a href="03-dpo-simpo-alignment.html">03 · s03 · DPO / SimPO 偏好对齐</a><a href="04-rlvr-and-grpo-math.html">04 · s04 · RLVR 与 GRPO 组内优势</a><a href="05-agentic-rl-reward-hacking.html">05 · s05 · 多轮 Agentic RL 与防作弊</a><div class="nav-group-label">训练框架横评与 nano-rlvr 合体</div><a href="06-post-training-frameworks.html">06 · s06 · 四大训练框架横评</a><a href="07-nano-rlvr-capstone.html">07 · 07 · nano-rlvr 全栈合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 01 <span>TRACK 07 · 后训练全景、拒绝采样与显存精算 · 约 35 分钟</span></div>
+      <h1>s01 · 拒绝采样微调（RFT）：从海量探索轨迹中洗出 99% 纯度的黄金训练集</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s01 · TRAJECTORY FILTERING &amp; DEDUP</span><span>verl / OpenRLHF / TRL / Unsloth</span></div>
+        <div class="motto-quote">“One thousand verified, clean trajectories beat one hundred thousand noisy chat dumps.”</div>
+        <div class="motto-sub">第一层剥洋葱：用当前策略对每道题采样 N 条轨迹，只保留最终通过确定性验证、步数紧凑且无重复废话的黄金样本。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/post-training/labs/nano-rlvr/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/post-training/labs/nano-rlvr/nano_rlvr.py#stage-s01" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_rlvr.py 源码 ↗</a></span>
+          <strong>当前点亮：s01</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-current" href="01-trajectory-rejection-sampling.html"><small>s01</small><b>s01 · 轨迹拒绝采样（RFT）</b></a><a class="onion-node" href="02-sft-lora-qlora-vram.html"><small>s02</small><b>s02 · SFT 与 LoRA 显存预算</b></a><a class="onion-node" href="03-dpo-simpo-alignment.html"><small>s03</small><b>s03 · DPO / SimPO 偏好对齐</b></a><a class="onion-node" href="04-rlvr-and-grpo-math.html"><small>s04</small><b>s04 · RLVR 与 GRPO 组内优势</b></a><a class="onion-node" href="05-agentic-rl-reward-hacking.html"><small>s05</small><b>s05 · 多轮 Agentic RL 与防作弊</b></a><a class="onion-node" href="06-post-training-frameworks.html"><small>s06</small><b>s06 · 四大训练框架横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>直接把原始线上日志全量灌进微调，结果把用户的错别字、模型绕远路试错 15 步的弯路也全学进了权重里。</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>构建四级 <code>TrajectoryFilter</code>（客观结果验证 → 步数效率截断 → 语义去重 → 评测集防泄漏清洗）。</p></div>
+</div>
+      <p class="lead">在后训练的世界里，<strong>数据清洗管线就是核心竞争力</strong>。拒绝采样（RFT / STaR）的思路极其朴素却威力无穷：让教师模型或当前模型对同一问题生成 $K=8$ 条不同推理轨迹，扔进沙箱验明正身，丢掉失败和啰嗦的，只留下最干净高效的胜出轨迹拿来训练。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：去重算法（MinHash / N-gram）与数据污染防治</summary>
+        <p>通过精确哈希与 N-gram 重叠率检测，确保隐藏测试题绝不混入训练集。</p>
+        <a href="../../../foundations/data-and-retrieval.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/post-training/labs/nano-rlvr/nano_rlvr.py#stage-s01">在站内源码阅读器打开 <code>nano_rlvr.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p>一条合格的 RFT 训练轨迹必须闯过四道门：1) <code>verified == True</code>（外部校验器真通过）；2) <code>steps &lt;= max_efficient_steps</code>（淘汰瞎猫碰死耗子的 25 步绕路轨迹）；3) <strong>同题去重保留最短优解</strong>；4) <strong>Benchmark Decontamination</strong>（与评测集做子串查重）。</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>REJECTION SAMPLING (RFT) DATA PIPELINE</span><span>多路 Rollout → 确定性校验器 → 步数与污染清洗 → Golden JSONL</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>Pass@K Rollout</strong><span>以温度 T=0.7–0.9 对每题采样 K 条多样化推理与工具轨迹</span></div><div class="arch-box"><strong>Verifier &amp; Efficiency Filter</strong><span>剔除验证失败与无效重试过多的低效轨迹</span></div><div class="arch-box"><strong>Decontamination Gate</strong><span>与评估集做 N-gram 查重，严防“背考题”假高分</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-rlvr</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/post-training/labs/nano-rlvr/nano_rlvr.py · 阶段 01 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>def rejection_sample(trajectories: list[dict], max_steps: int = 8) -&gt; list[dict]:
+    best_by_prompt = {}
+    for t in trajectories:
+        if not t[&#x27;verified&#x27;] or t[&#x27;steps&#x27;] &gt; max_steps:
+            continue
+        pid = t[&#x27;prompt_id&#x27;]
+        if pid not in best_by_prompt or t[&#x27;steps&#x27;] &lt; best_by_prompt[pid][&#x27;steps&#x27;]:
+            best_by_prompt[pid] = t
+    return list(best_by_prompt.values())</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="pt01-lab"><div class="lab-head"><span>INTERACTIVE RFT FILTER · PURITY VS VOLUME</span><b>调整单题采样路数 K 与最大允许步数，观察黄金训练集产出规模与纯度变化</b></div><div class="lab-grid-inputs"><label>每题采样路数 K（共 500 道种子题）<input type="range" id="pt01-k" min="1" max="16" value="8"></label><label>允许保留的最大步数上限<input type="range" id="pt01-s" min="4" max="20" value="8"></label></div><pre id="pt01-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>严禁混入未验证合成数据</td><td>合成轨迹必须经过外部代码/规则/单测验真才准入库</td><td>用模型自产自销的幻觉数据微调会引发迅速的 Model Collapse（模型崩塌）</td></tr><tr><td>保留多步工具错误恢复样本</td><td>适量保留（~15%）“报错一次后精准修正”的真实自愈轨迹</td><td>只喂一路顺风的完美轨迹，上线后工具稍一报错模型就彻底懵圈</td></tr><tr><td>严格防评测集污染</td><td>训练前对所有样本跑与测试集的 13-gram 重叠扫描</td><td>测试分虚高 20 个点，上线面对新用户真实请求立刻原形毕露</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：迷信“数据越多越好”，把 10 万条未经验证的普通聊天日志直接拿去微调</b><p>LIMA 等大量研究与生产实践早已证明：1,000–3,000 条极高纯度、格式统一、经验证的黄金轨迹，训练效果完胜 100,000 条充满噪音和矛盾的脏日志。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/post-training/labs/nano-rlvr/nano_rlvr.py --stage s01</code> 或点击 <a href="../../../reader.html?doc=courses/post-training/labs/nano-rlvr/nano_rlvr.py#stage-s01">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么在拒绝采样筛选 Agent 轨迹时，除了要求“最终通过测试”，还要额外过滤掉“虽然通过但走了 25 步弯路”的样本？</p><details><summary>展开参考答案</summary><p>SFT 会忠实模仿训练样本里的每一步动作；把冗长试错的弯路当正样本喂进去，会把模型训成爱兜圈子、Token 消耗暴涨的“啰嗦智能体”。</p></details></div>
+
+      <div class="lesson-footer"><a href="00-post-training-overview.html">← 00 · 后训练与数据飞轮全景</a><a class="next" href="02-sft-lora-qlora-vram.html">下一章：02 · s02 · SFT 与 LoRA 显存预算 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const k=+$('pt01-k').value,ms=+$('pt01-s').value;const cov=Math.round(500*(1-Math.pow(0.72,k)));const kept=Math.round(cov*Math.min(1,ms/10));$('pt01-out').textContent=`500 道种子题 × K=${k} 路采样：\n• 至少 1 路通过校验的覆盖题数：${cov} / 500 题\n• 经步数上限 (<=${ms} 步) 剪枝后留存黄金样本：${kept} 条（去重后每题留最短优解）✅`;}$('pt01-k').oninput=$('pt01-s').oninput=c;c();})();</script>
+</body>
+</html>

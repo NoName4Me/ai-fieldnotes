@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="彻底讲透 Graphiti 双时态边（Bi-Temporal Edge）模型，实现既无当前冲突又能回溯任意历史时间点真相的记忆图谱。">
+  <title>04 · s04 · 双时态知识图谱记忆（Zep / Graphiti）：valid_at 与时间旅行查询 · Context &amp; Memory · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← Context 与长期记忆工程体系 总览</a><div class="nav-group-label">四层记忆全景与事实验证提炼</div><a href="00-memory-taxonomy.html">00 · 四层记忆全景与边界</a><a href="01-working-memory-budget.html">01 · s01 · 工作记忆与前缀预算</a><a href="02-episodic-fact-distillation.html">02 · s02 · 原子事实提炼管线</a><div class="nav-group-label">冲突覆写、双时态图谱与虚拟内存</div><a href="03-conflict-resolution.html">03 · s03 · 冲突覆写与防记忆腐化</a><a class="selected" href="04-bitemporal-memory-graph.html">04 · s04 · 双时态知识图谱 Graphiti</a><a href="05-os-paging-letta-memgpt.html">05 · s05 · 虚拟内存分页 Letta/MemGPT</a><div class="nav-group-label">遗忘衰减、隐私合规与 nano-memory 合体</div><a href="06-decay-privacy-and-landscape.html">06 · s06 · 遗忘衰减与三大流派横评</a><a href="07-nano-memory-capstone.html">07 · 07 · nano-memory 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 04 <span>TRACK 06 · 冲突覆写、双时态图谱与虚拟内存 · 约 40 分钟</span></div>
+      <h1>s04 · 双时态知识图谱记忆（Zep / Graphiti）：valid_at 与时间旅行查询</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s04 · BI-TEMPORAL KNOWLEDGE EDGES</span><span>Mem0 / Zep (Graphiti) / Letta (MemGPT)</span></div>
+        <div class="motto-quote">“Don&#x27;t delete the past when facts change — close the old edge&#x27;s invalid_at timestamp and open a new one.”</div>
+        <div class="motto-sub">拆解 Zep 开源引擎 Graphiti 最惊艳的数据库级设计：用<strong>双时态图谱边（Event Time + Ingestion Time）</strong>同时回答“现在是什么”与“上个月发生了什么变化”。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-s04" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_memory.py 源码 ↗</a></span>
+          <strong>当前点亮：s04</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-past" href="01-working-memory-budget.html"><small>s01</small><b>s01 · 工作记忆与前缀预算</b></a><a class="onion-node is-past" href="02-episodic-fact-distillation.html"><small>s02</small><b>s02 · 原子事实提炼管线</b></a><a class="onion-node is-past" href="03-conflict-resolution.html"><small>s03</small><b>s03 · 冲突覆写与防记忆腐化</b></a><a class="onion-node is-current" href="04-bitemporal-memory-graph.html"><small>s04</small><b>s04 · 双时态知识图谱 Graphiti</b></a><a class="onion-node" href="05-os-paging-letta-memgpt.html"><small>s05</small><b>s05 · 虚拟内存分页 Letta/MemGPT</b></a><a class="onion-node" href="06-decay-privacy-and-landscape.html"><small>s06</small><b>s06 · 遗忘衰减与三大流派横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>纯覆写模式（直接把旧值删掉）虽然消除了冲突，但也永久丢失了“系统是怎么一步步演进过来的”历史因果链。</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>为每条实体关系边挂载 <code>valid_at / invalid_at</code>（事实生效区间）与 <code>created_at</code>（系统记录时间），支持当前态无冲突与历史时间旅行双查询。</p></div>
+</div>
+      <p class="lead">如果你问助理“我们项目现在用什么数据库？”答案是 Postgres；但如果审计时问“<strong>今年 1 月上线事故那会儿我们用的是什么数据库？</strong>”如果早期记忆被物理删掉了，助理就会拿今天的真相去张冠李戴回答历史问题！<a href="https://github.com/getzep/graphiti" target="_blank" rel="noreferrer">Zep / Graphiti</a> 用经典数据库双时态模型完美解决了这个难题。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：双时态数据库（Bi-Temporal Modeling）</summary>
+        <p>区分真实世界发生时间（Valid Time）与系统知晓录入时间（Transaction Time），常见于金融账本与审计系统。</p>
+        <a href="../../../foundations/data-and-retrieval.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-s04">在站内源码阅读器打开 <code>nano_memory.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p>当事实变更时，Graphiti <strong>从不物理删除旧边</strong>，而是把旧边的 <code>invalid_at</code> 闭合为新事实的生效时刻，再插入一条 <code>invalid_at = None</code> 的新活跃边。日常查询只过滤 <code>invalid_at is None</code>（零冲突），时间旅行查询则过滤 <code>valid_at &lt;= T &lt; invalid_at</code>（100% 还原历史现场）！</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>GRAPHITI BI-TEMPORAL EDGE MODEL</span><span>当前态查询零冲突 · 任意历史时间点可精确回放</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>Closed Edge (History)</strong><span><code>(App)-[USES]-&gt;(MySQL)</code><br><code>valid: 2025-01 → invalid: 2026-06</code></span></div><div class="arch-box"><strong>Active Edge (Current)</strong><span><code>(App)-[USES]-&gt;(Postgres)</code><br><code>valid: 2026-06 → invalid: NULL</code></span></div><div class="arch-box"><strong>Point-in-Time Query</strong><span>按 <code>as_of=2026-03</code> 自动命中 MySQL；按当前命中 Postgres</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-memory</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/context-memory/labs/nano-memory/nano_memory.py · 阶段 04 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>def query_graph_as_of(edges: list[dict], entity: str, rel: str, as_of: int) -&gt; list[str]:
+    return [e[&#x27;target&#x27;] for e in edges if e[&#x27;src&#x27;] == entity and e[&#x27;rel&#x27;] == rel
+            and e[&#x27;valid_at&#x27;] &lt;= as_of and (e[&#x27;invalid_at&#x27;] is None or as_of &lt; e[&#x27;invalid_at&#x27;])]</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="mm04-lab"><div class="lab-head"><span>INTERACTIVE TIME-TRAVEL GRAPH QUERY</span><b>拖动查询时间点（月份），实时验证双时态图谱如何无冲突还原历史与当下真相</b></div><div class="lab-grid-inputs"><label>查询时间锚点（2026 年第 X 月；6 月迁至 Postgres，10 月加挂 Redis）<input type="range" id="mm04-m" min="1" max="12" value="12"></label></div><pre id="mm04-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>同一单值关系同时仅有一条活跃边</td><td>闭合旧边与打开新边在同一事务内完成</td><td>时间区间重叠导致同一时刻查出两个互相矛盾的现状</td></tr><tr><td>区分补录时间与生效时间</td><td>12 月才补录“8 月换了负责人”时，<code>valid_at=8月</code> 而 <code>created_at=12月</code></td><td>用系统写入时间代替事实发生时间，导致历史时间线错乱</td></tr><tr><td>增量局部更新</td><td>每次新对话只更新相关实体邻域子图，绝不全图重建</td><td>像传统静态 GraphRAG 那样每增一条对话就重跑全库建图，延迟与成本爆炸</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：用静态离线批处理 GraphRAG 当作实时对话长期记忆</b><p>静态 GraphRAG 适合相对不变的静态文档语料库；而对话记忆每分钟都在产生新事实与变更，必须采用像 Graphiti 这样支持秒级增量插入、局部边闭合的双时态引擎。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/context-memory/labs/nano-memory/nano_memory.py --stage s04</code> 或点击 <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-s04">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么双时态图谱必须同时记录“事实生效时间（<code>valid_at</code>）”和“系统录入时间（<code>created_at</code>）”？</p><details><summary>展开参考答案</summary><p>因为人类经常事后补述信息（例如 12 月才提到“其实我们 6 月就换了网关”）；只有把两者分开，系统才能既还原真实的业务演变时间线，又保留“系统在 12 月之前并不知道这件事”的审计真相。</p></details></div>
+
+      <div class="lesson-footer"><a href="03-conflict-resolution.html">← 03 · s03 · 冲突覆写与防记忆腐化</a><a class="next" href="05-os-paging-letta-memgpt.html">下一章：05 · s05 · 虚拟内存分页 Letta/MemGPT →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const s=document.getElementById('mm04-m'),o=document.getElementById('mm04-out');function c(){const m=+s.value;const db=m<6?'MySQL 8.0 (Edge #1: 2026-01..2026-06)':'PostgreSQL 16 (Edge #2: 2026-06..NULL)';const cache=m>=10?' + Redis 7 缓存层 (Edge #3)':'（尚未引入独立缓存）';o.textContent=`[Time-Travel Query: as_of = 2026-${String(m).padStart(2,'0')}]\n• 主数据库：${db}\n• 缓存组件：${cache}\n→ 历史演进与当前活跃态完美共存、零冲突！✅`;}s.oninput=c;c();})();</script>
+</body>
+</html>

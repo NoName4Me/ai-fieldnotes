@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="掌握可交互节点过滤（可见性、遮挡检测、视口裁剪）与 Set-of-Mark 编号接地原理。">
+  <title>01 · s01 · 混合感知引擎：Accessibility Tree 剪枝与 Set-of-Mark（SoM）编号标注 · Computer-Use GUI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 多模态与 GUI Computer-Use 智能体 总览</a><div class="nav-group-label">混合感知、视觉接地与坐标归一化</div><a href="00-computer-use-overview.html">00 · Computer-Use 工程全景</a><a class="selected" href="01-hybrid-perception-som.html">01 · s01 · AXTree 与 SoM 视觉接地</a><a href="02-atomic-gui-action-space.html">02 · s02 · 原子动作与坐标归一化</a><div class="nav-group-label">视觉预算、高危门禁与自愈熔断</div><a href="03-visual-context-budget.html">03 · s03 · 视觉上下文预算治理</a><a href="04-high-risk-action-guard.html">04 · s04 · 防误点安全门禁与接管</a><a href="05-async-wait-and-loop-breaker.html">05 · s05 · 异步等待与死循环熔断</a><div class="nav-group-label">四大标杆横评与 nano-gui-agent 合体</div><a href="06-computer-use-landscape.html">06 · s06 · 四大 Computer-Use 生态横评</a><a href="07-nano-gui-agent-capstone.html">07 · 07 · nano-gui-agent 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 01 <span>TRACK 08 · 混合感知、视觉接地与坐标归一化 · 约 35 分钟</span></div>
+      <h1>s01 · 混合感知引擎：Accessibility Tree 剪枝与 Set-of-Mark（SoM）编号标注</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s01 · INTERACTIVE ELEMENT GROUNDING</span><span>Browser-Use / Playwright MCP / UI-TARS / OSWorld</span></div>
+        <div class="motto-quote">“Never feed raw 500KB HTML to an LLM — prune to interactive AXTree nodes and overlay Set-of-Mark badges.”</div>
+        <div class="motto-sub">第一层剥洋葱：拆解 Browser-Use 与 Playwright MCP 如何把 500KB 杂乱网页压缩成 40 行清爽的可交互索引表，并在截图上叠加醒目的 <code>[1]..[N]</code> 编号框。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py#stage-s01" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_gui_agent.py 源码 ↗</a></span>
+          <strong>当前点亮：s01</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-current" href="01-hybrid-perception-som.html"><small>s01</small><b>s01 · AXTree 与 SoM 视觉接地</b></a><a class="onion-node" href="02-atomic-gui-action-space.html"><small>s02</small><b>s02 · 原子动作与坐标归一化</b></a><a class="onion-node" href="03-visual-context-budget.html"><small>s03</small><b>s03 · 视觉上下文预算治理</b></a><a class="onion-node" href="04-high-risk-action-guard.html"><small>s04</small><b>s04 · 防误点安全门禁与接管</b></a><a class="onion-node" href="05-async-wait-and-loop-breaker.html"><small>s05</small><b>s05 · 异步等待与死循环熔断</b></a><a class="onion-node" href="06-computer-use-landscape.html"><small>s06</small><b>s06 · 四大 Computer-Use 生态横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>直接把 <code>document.body.innerHTML</code> 塞给模型会瞬间撑爆 128K 上下文；纯看无标注截图又经常点偏小图标。</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>构建 <code>prune_ax_tree()</code> 可交互节点剪枝器与 <code>assign_som_marks()</code> 编号映射表，让模型只需输出 <code>click(element_id=7)</code>。</p></div>
+</div>
+      <p class="lead">一个现代电商首页的原始 DOM 往往超过 15,000 个节点，但当前视口里人类真正能点的按钮与输入框通常只有 30–80 个！<strong>Set-of-Mark（SoM）</strong>技术把这 50 个可见交互元素用高对比度彩色框标上 <code>[1]..[50]</code>，把困难的“连续像素坐标回归问题”瞬间降维成了简单的“离散编号选择题”！</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：DOM 布局树与视口命中测试（Hit-Testing）</summary>
+        <p>结合元素边界框与 <code>elementFromPoint</code> 检测，剔除被弹窗或悬浮导航栏遮挡的不可点元素。</p>
+        <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py#stage-s01">在站内源码阅读器打开 <code>nano_gui_agent.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p>混合感知引擎的三步裁剪：1) <strong>仅保留交互角色</strong>（button / link / textbox / combobox / checkbox）；2) <strong>视口与遮挡裁剪</strong>（剔除 <code>width=0</code>、屏幕外或被 Modal 盖住的元素）；3) <strong>生成紧凑文本索引 + SoM 坐标字典</strong>。</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>HYBRID AXTREE + SET-OF-MARK ENGINE</span><span>500KB 原始 DOM → 45 行紧凑交互表 + 离散编号映射</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>DOM / AXTree Pruner</strong><span>剥离纯样式嵌套 div 与不可见隐藏节点，压缩率 > 95%</span></div><div class="arch-box"><strong>Occlusion &amp; Viewport Filter</strong><span>仅标注当前屏幕可见且未被遮罩挡住的真实可点击控件</span></div><div class="arch-box"><strong>SoM ID → BBox Map</strong><span>模型输出 <code>click(id=12)</code>，运行时自动换算精确中心点执行</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-gui-agent</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py · 阶段 01 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>INTERACTIVE_ROLES = {&#x27;button&#x27;, &#x27;link&#x27;, &#x27;textbox&#x27;, &#x27;checkbox&#x27;, &#x27;combobox&#x27;, &#x27;menuitem&#x27;}
+def extract_som_elements(nodes: list[dict]) -&gt; list[dict]:
+    vis = [n for n in nodes if n.get(&#x27;role&#x27;) in INTERACTIVE_ROLES and n.get(&#x27;visible&#x27;) and not n.get(&#x27;occluded&#x27;)]
+    return [{&#x27;som_id&#x27;: i + 1, **n} for i, n in enumerate(vis)]</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="cu01-lab"><div class="lab-head"><span>INTERACTIVE SOM PRUNER · RAW DOM VS INTERACTIVE INDEX</span><b>对比同一网页在原始 HTML 与 AXTree+SoM 剪枝后的 Token 体积与定位精度</b></div><div class="lab-grid-inputs"><label>选择页面复杂度<select id="cu01-p"><option value="shop">电商搜索页（原始 12,400 DOM 节点）</option><option value="saas">SaaS 后台表单页（含 1 个覆盖全屏的确认弹窗）</option></select></label></div><pre id="cu01-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>元素编号每帧刷新</td><td>页面跳页或 DOM 重排后必须重新编号，绝不跨帧复用旧 <code>som_id</code></td><td>页面刷新后 <code>[7]</code> 从“取消”变成了“确认删除”，按旧号误点酿成大祸</td></tr><tr><td>支持 Shadow DOM 与 iframe</td><td>遍历穿透开放 Shadow Root 与同源 iframe 内部按钮</td><td>现代 Web Components 按钮在顶层 DOM 彻底隐身点不到</td></tr><tr><td>标签防遮挡文字</td><td>SoM 编号小角标放在边框外角而非挡住按钮文字本身</td><td>编号贴纸盖住了图标和数字，模型反倒看不清按钮写着啥</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：把屏幕下方还没滚动到的 400 个不可见商品卡片也全部标号塞给模型</b><p>不仅白白浪费上万 Token，还会诱使模型去点击视口外尚未渲染完成的控件引发报错。每次只暴露<strong>当前视口内可见且未被遮挡</strong>的控件，其余靠 <code>scroll_down</code> 渐进发现。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py --stage s01</code> 或点击 <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py#stage-s01">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么 Set-of-Mark（SoM）能把多模态模型在复杂网页上的点击准确率大幅拉升？</p><details><summary>展开参考答案</summary><p>通用多模态模型直接回归精确像素坐标（如 x=743, y=218）很容易偏出 20–40 像素；SoM 在截图和文本树上给每个可点控件贴上离散序号 <code>[1]..[N]</code>，把空间坐标回归转化成了模型极擅长的离散编号选择。</p></details></div>
+
+      <div class="lesson-footer"><a href="00-computer-use-overview.html">← 00 · Computer-Use 工程全景</a><a class="next" href="02-atomic-gui-action-space.html">下一章：02 · s02 · 原子动作与坐标归一化 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const m={shop:'原始 HTML：~98,000 Tokens（直接挤爆上下文 ❌）\nAXTree + SoM 剪枝后：仅保留视口内 42 个可见按钮/链接（~720 Tokens，压缩 99.3% ✅）',saas:'原始 DOM：混杂底层被挡住的 65 个表单按钮 ❌\n遮挡裁剪后：仅暴露顶层 Modal 内的 [1] 取消 / [2] 确认提交 2 个按钮（杜绝穿透误点 ✅）'};const s=document.getElementById('cu01-p'),o=document.getElementById('cu01-out');s.onchange=()=>o.textContent=m[s.value];o.textContent=m.shop;})();</script>
+</body>
+</html>

@@ -298,6 +298,110 @@ window.AI_NOTEBOOK_CATALOG = {
       ]
     },
     {
+      id: 'eval-observability',
+      code: '05',
+      title: 'AI 评测、可观测性与红队安全工程',
+      shortTitle: 'Eval, Tracing & Red-Team',
+      tagline: 'Trace Every Token. Calibrate Judges. Gate Every Release. 打通 Langfuse / Arize Phoenix / Promptfoo / Inspect AI 全链路质量与安全门禁。',
+      url: 'courses/eval-observability/index.html',
+      status: 'active',
+      statusLabel: '8 章 · 含 nano-eval (s01→s06)',
+      upstream: { label: 'Langfuse / Phoenix / Promptfoo / Inspect AI', url: 'https://github.com/langfuse/langfuse' },
+      groups: [
+        { name: '可靠性哲学与全链路观测', range: '00–02' },
+        { name: '裁判校准、红队与轨迹回归', range: '03–05' },
+        { name: '开源生态横评与 nano-eval 合体', range: '06–07' }
+      ],
+      items: [
+        { id: 'ev-00', no: '00', group: '可靠性哲学与全链路观测', title: '评测驱动的 AI 工程（EDD）：从“凭感觉调 Prompt”到 Pass^k 门禁', path: 'courses/eval-observability/chapters/00-eval-driven-engineering.html', tags: 'eval edd pass^k golden dataset pyramid 评测驱动' },
+        { id: 'ev-01', no: '01', group: '可靠性哲学与全链路观测', title: 's01 · OpenTelemetry GenAI 语义规范：树状 Span 追踪、TTFT 与成本归因', path: 'courses/eval-observability/chapters/01-otel-genai-tracing.html', tags: 'otel trace span langfuse phoenix ttft cost 可观测性' },
+        { id: 'ev-02', no: '02', group: '可靠性哲学与全链路观测', title: 's02 · 确定性评测引擎：Golden Dataset、Schema 断言与工具轨迹校验', path: 'courses/eval-observability/chapters/02-deterministic-golden-evals.html', tags: 'deterministic assertions promptfoo schema citations 确定性断言' },
+        { id: 'ev-03', no: '03', group: '裁判校准、红队与轨迹回归', title: 's03 · LLM-as-a-Judge 工程：消除位置/长度偏见与 Cohen\'s Kappa 校准', path: 'courses/eval-observability/chapters/03-llm-as-a-judge-calibration.html', tags: 'llm-as-a-judge kappa position swap bias rubric 裁判校准' },
+        { id: 'ev-04', no: '04', group: '裁判校准、红队与轨迹回归', title: 's04 · 自动化红队攻防：间接 Prompt Injection、越狱与 MCP 工具投毒探测', path: 'courses/eval-observability/chapters/04-automated-red-teaming.html', tags: 'red-team prompt injection canary token asr mcp 安全红队' },
+        { id: 'ev-05', no: '05', group: '裁判校准、红队与轨迹回归', title: 's05 · 轨迹级 Agent 评测：环境结果校验、步数效率与确定性故障注入', path: 'courses/eval-observability/chapters/05-agent-trajectory-evals.html', tags: 'trajectory eval inspect ai swe-bench fault injection 轨迹评测' },
+        { id: 'ev-06', no: '06', group: '开源生态横评与 nano-eval 合体', title: 's06 · 开源生态源码横评：Langfuse / Arize Phoenix / Promptfoo / Inspect AI', path: 'courses/eval-observability/chapters/06-open-source-eval-landscape.html', tags: 'langfuse phoenix promptfoo inspect ai comparison 生态横评' },
+        { id: 'ev-07', no: '07', group: '开源生态横评与 nano-eval 合体', title: '从 0 到 1 复刻 nano-eval：六层评测、红队与 CI 门禁完整闭环', path: 'courses/eval-observability/chapters/07-nano-eval-capstone.html', tags: 'nano-eval capstone ci gate s01 s06 实战复盘' }
+      ]
+    },
+    {
+      id: 'context-memory',
+      code: '06',
+      title: 'Context 与长期记忆工程体系',
+      shortTitle: 'Context & Memory',
+      tagline: 'Distill Facts. Resolve Conflicts. Expire Stale Memory. 深度拆解 Mem0 / Zep (Graphiti) / Letta (MemGPT) 三大长期记忆流派。',
+      url: 'courses/context-memory/index.html',
+      status: 'active',
+      statusLabel: '8 章 · 含 nano-memory (s01→s06)',
+      upstream: { label: 'Mem0 / Zep Graphiti / Letta', url: 'https://github.com/mem0ai/mem0' },
+      groups: [
+        { name: '四层记忆全景与事实验证提炼', range: '00–02' },
+        { name: '冲突覆写、双时态图谱与虚拟内存', range: '03–05' },
+        { name: '遗忘衰减、隐私合规与 nano-memory 合体', range: '06–07' }
+      ],
+      items: [
+        { id: 'mm-00', no: '00', group: '四层记忆全景与事实验证提炼', title: '为什么 1M 上下文替代不了记忆系统：四层记忆架构全景', path: 'courses/context-memory/chapters/00-memory-taxonomy.html', tags: 'memory taxonomy working episodic semantic procedural 记忆全景' },
+        { id: 'mm-01', no: '01', group: '四层记忆全景与事实验证提炼', title: 's01 · 工作记忆装配器：Token 预算切片、优先级抢占与 Prefix Cache 守恒', path: 'courses/context-memory/chapters/01-working-memory-budget.html', tags: 'working memory budget prefix cache packing 工作记忆' },
+        { id: 'mm-02', no: '02', group: '四层记忆全景与事实验证提炼', title: 's02 · 情景记忆与原子事实提炼：Mem0 如何把冗长闲聊浓缩为高信噪比事实', path: 'courses/context-memory/chapters/02-episodic-fact-distillation.html', tags: 'mem0 atomic facts distillation pronoun resolution 事实提炼' },
+        { id: 'mm-03', no: '03', group: '冲突覆写、双时态图谱与虚拟内存', title: 's03 · 冲突消解与记忆更新状态机：ADD / UPDATE / DELETE / NOOP 彻底根治记忆腐化', path: 'courses/context-memory/chapters/03-conflict-resolution.html', tags: 'conflict resolution add update delete noop reconciliation 冲突覆写' },
+        { id: 'mm-04', no: '04', group: '冲突覆写、双时态图谱与虚拟内存', title: 's04 · 双时态知识图谱记忆（Zep / Graphiti）：valid_at 与时间旅行查询', path: 'courses/context-memory/chapters/04-bitemporal-memory-graph.html', tags: 'zep graphiti bitemporal graph valid_at invalid_at 双时态图谱' },
+        { id: 'mm-05', no: '05', group: '冲突覆写、双时态图谱与虚拟内存', title: 's05 · 操作系统虚拟内存隐喻：Letta (MemGPT) 自主管理 Core 与 Archival 分页', path: 'courses/context-memory/chapters/05-os-paging-letta-memgpt.html', tags: 'letta memgpt core memory archival paging 虚拟内存分页' },
+        { id: 'mm-06', no: '06', group: '遗忘衰减、隐私合规与 nano-memory 合体', title: 's06 · 遗忘曲线、多租户隐私隔离与 Mem0 / Zep / Letta 架构横评', path: 'courses/context-memory/chapters/06-decay-privacy-and-landscape.html', tags: 'forgetting decay multi-tenant gdpr mem0 zep letta 遗忘衰减' },
+        { id: 'mm-07', no: '07', group: '遗忘衰减、隐私合规与 nano-memory 合体', title: '从 0 到 1 复刻 nano-memory：融合 Mem0、Graphiti 与 Letta 的六层长期记忆引擎', path: 'courses/context-memory/chapters/07-nano-memory-capstone.html', tags: 'nano-memory capstone s01 s06 实战复盘' }
+      ]
+    },
+    {
+      id: 'post-training',
+      code: '07',
+      title: '开源模型后训练与 Agent RL 数据飞轮',
+      shortTitle: 'Post-Training & RLVR',
+      tagline: 'Filter Trajectories. Verify Rewards. Compound Intelligence. 掌握 RFT、LoRA/QLoRA、DPO/SimPO、GRPO/RLVR 与 verl / OpenRLHF / TRL / Unsloth。',
+      url: 'courses/post-training/index.html',
+      status: 'active',
+      statusLabel: '8 章 · 含 nano-rlvr (s01→s06)',
+      upstream: { label: 'verl / OpenRLHF / TRL / Unsloth', url: 'https://github.com/volcengine/verl' },
+      groups: [
+        { name: '后训练全景、拒绝采样与显存精算', range: '00–02' },
+        { name: '偏好对齐、可验证强化与防作弊', range: '03–05' },
+        { name: '训练框架横评与 nano-rlvr 合体', range: '06–07' }
+      ],
+      items: [
+        { id: 'pt-00', no: '00', group: '后训练全景、拒绝采样与显存精算', title: '后训练工程全景：什么时候该微调，为什么“SFT 冷启动 + RLVR”成为现代范式', path: 'courses/post-training/chapters/00-post-training-overview.html', tags: 'post-training sft dpo rlvr flywheel 后训练全景' },
+        { id: 'pt-01', no: '01', group: '后训练全景、拒绝采样与显存精算', title: 's01 · 拒绝采样微调（RFT）：从海量探索轨迹中洗出 99% 纯度的黄金训练集', path: 'courses/post-training/chapters/01-trajectory-rejection-sampling.html', tags: 'rft rejection sampling decontamination trajectory 拒绝采样' },
+        { id: 'pt-02', no: '02', group: '后训练全景、拒绝采样与显存精算', title: 's02 · 高质量 SFT 与 LoRA / QLoRA：显存解剖、Loss Masking 与防过拟合', path: 'courses/post-training/chapters/02-sft-lora-qlora-vram.html', tags: 'sft lora qlora vram adamw loss masking 显存精算' },
+        { id: 'pt-03', no: '03', group: '偏好对齐、可验证强化与防作弊', title: 's03 · 偏好对齐（DPO / SimPO）：告别独立 Reward Model 的成对边界拉大', path: 'courses/post-training/chapters/03-dpo-simpo-alignment.html', tags: 'dpo simpo preference alignment beta kl 偏好对齐' },
+        { id: 'pt-04', no: '04', group: '偏好对齐、可验证强化与防作弊', title: 's04 · 可验证奖励强化学习（RLVR）与 GRPO：为什么扔掉 Critic 模型引爆了推理革命', path: 'courses/post-training/chapters/04-rlvr-and-grpo-math.html', tags: 'rlvr grpo advantage critic-free dapo ppo-clip 组内优势' },
+        { id: 'pt-05', no: '05', group: '偏好对齐、可验证强化与防作弊', title: 's05 · 多轮 Agentic RL：异步沙箱 Rollout 与彻底封堵 Reward Hacking 漏洞', path: 'courses/post-training/chapters/05-agentic-rl-reward-hacking.html', tags: 'agentic rl reward hacking sandbox verifier 防作弊' },
+        { id: 'pt-06', no: '06', group: '训练框架横评与 nano-rlvr 合体', title: 's06 · 开源后训练框架源码横评：verl (HybridFlow) / OpenRLHF / TRL / Unsloth', path: 'courses/post-training/chapters/06-post-training-frameworks.html', tags: 'verl hybridflow openrlhf trl unsloth 训练框架横评' },
+        { id: 'pt-07', no: '07', group: '训练框架横评与 nano-rlvr 合体', title: '从 0 到 1 复刻 nano-rlvr：六层后训练与 GRPO 数据飞轮全栈闭环', path: 'courses/post-training/chapters/07-nano-rlvr-capstone.html', tags: 'nano-rlvr capstone s01 s06 实战复盘' }
+      ]
+    },
+    {
+      id: 'computer-use',
+      code: '08',
+      title: '多模态与 GUI Computer-Use 智能体',
+      shortTitle: 'Computer-Use GUI',
+      tagline: 'Ground Every Pixel. Normalize Coordinates. Guard Every Irreversible Click. 拆解 Browser-Use / Playwright MCP / UI-TARS / OSWorld。',
+      url: 'courses/computer-use/index.html',
+      status: 'active',
+      statusLabel: '8 章 · 含 nano-gui-agent (s01→s06)',
+      upstream: { label: 'Browser-Use / Playwright MCP / UI-TARS / OSWorld', url: 'https://github.com/browser-use/browser-use' },
+      groups: [
+        { name: '混合感知、视觉接地与坐标归一化', range: '00–02' },
+        { name: '视觉预算、高危门禁与自愈熔断', range: '03–05' },
+        { name: '四大标杆横评与 nano-gui-agent 合体', range: '06–07' }
+      ],
+      items: [
+        { id: 'cu-00', no: '00', group: '混合感知、视觉接地与坐标归一化', title: '从文本 CLI 到像素与 DOM：Computer-Use 智能体的两大技术路线全景', path: 'courses/computer-use/chapters/00-computer-use-overview.html', tags: 'computer-use gui browser desktop dom pixel 全景' },
+        { id: 'cu-01', no: '01', group: '混合感知、视觉接地与坐标归一化', title: 's01 · 混合感知引擎：Accessibility Tree 剪枝与 Set-of-Mark（SoM）编号标注', path: 'courses/computer-use/chapters/01-hybrid-perception-som.html', tags: 'axtree dom set-of-mark som grounding 混合感知' },
+        { id: 'cu-02', no: '02', group: '混合感知、视觉接地与坐标归一化', title: 's02 · 原子 GUI 动作空间与分辨率无关坐标归一化（0–1000 Grid）', path: 'courses/computer-use/chapters/02-atomic-gui-action-space.html', tags: 'action space normalized coordinates retina hidpi 坐标归一化' },
+        { id: 'cu-03', no: '03', group: '视觉预算、高危门禁与自愈熔断', title: 's03 · 视觉上下文预算治理：分辨率降采样、关键帧去重与历史截图自动 GC', path: 'courses/computer-use/chapters/03-visual-context-budget.html', tags: 'visual context pruning screenshot gc tokens 视觉预算' },
+        { id: 'cu-04', no: '04', group: '视觉预算、高危门禁与自愈熔断', title: 's04 · 高危防误点安全门禁：支付/删除/认证拦截与 Human-in-the-Loop Takeover', path: 'courses/computer-use/chapters/04-high-risk-action-guard.html', tags: 'safety guard human takeover captcha payment prompt injection 防误点' },
+        { id: 'cu-05', no: '05', group: '视觉预算、高危门禁与自愈熔断', title: 's05 · 异步页面等待、弹窗自愈与视觉死循环熔断器', path: 'courses/computer-use/chapters/05-async-wait-and-loop-breaker.html', tags: 'async wait circuit breaker state hash stuck detection 死循环熔断' },
+        { id: 'cu-06', no: '06', group: '四大标杆横评与 nano-gui-agent 合体', title: 's06 · 生态源码横评：Browser-Use / Playwright MCP / UI-TARS / OSWorld', path: 'courses/computer-use/chapters/06-computer-use-landscape.html', tags: 'browser-use playwright mcp ui-tars osworld 生态横评' },
+        { id: 'cu-07', no: '07', group: '四大标杆横评与 nano-gui-agent 合体', title: '从 0 到 1 复刻 nano-gui-agent：六层 GUI 智能体感知、护栏与自愈闭环', path: 'courses/computer-use/chapters/07-nano-gui-agent-capstone.html', tags: 'nano-gui-agent capstone s01 s06 实战复盘' }
+      ]
+    },
+    {
       id: 'foundations',
       code: '00',
       title: 'AI Foundations',
@@ -317,6 +421,14 @@ window.AI_NOTEBOOK_CATALOG = {
   ],
   docs: [
     { id: 'doc-postmortems', title: 'AI 系统工程八大真实生产事故复盘与排障剧本', path: 'docs/production-postmortems.md', group: '深度研究与事故复盘', tags: 'postmortem outage prefix cache oom acl sandbox mcp 事故 复盘 排障' },
+    { id: 'doc-eval-lab', title: 'nano-eval 六层评测、OTel 追踪与红队门禁指南 (s01→s06)', path: 'courses/eval-observability/labs/nano-eval/README.md', group: '四大新专题 0→1 递进实战', tags: 'nano-eval otel kappa red-team canary lab' },
+    { id: 'doc-eval-src', title: 'nano_eval.py 完整六层评测与红队源码', path: 'courses/eval-observability/labs/nano-eval/nano_eval.py', group: '四大新专题 0→1 可运行源码', tags: 'nano_eval.py source code s01 s06 python' },
+    { id: 'doc-memory-lab', title: 'nano-memory 融合 Mem0/Graphiti/Letta 六层记忆实战 (s01→s06)', path: 'courses/context-memory/labs/nano-memory/README.md', group: '四大新专题 0→1 递进实战', tags: 'nano-memory mem0 graphiti letta bitemporal lab' },
+    { id: 'doc-memory-src', title: 'nano_memory.py 完整六层长期记忆引擎源码', path: 'courses/context-memory/labs/nano-memory/nano_memory.py', group: '四大新专题 0→1 可运行源码', tags: 'nano_memory.py source code s01 s06 python' },
+    { id: 'doc-rlvr-lab', title: 'nano-rlvr 六层后训练与 GRPO 数据飞轮实战 (s01→s06)', path: 'courses/post-training/labs/nano-rlvr/README.md', group: '四大新专题 0→1 递进实战', tags: 'nano-rlvr rft dpo grpo rlvr reward hacking lab' },
+    { id: 'doc-rlvr-src', title: 'nano_rlvr.py 完整六层后训练与 GRPO 源码', path: 'courses/post-training/labs/nano-rlvr/nano_rlvr.py', group: '四大新专题 0→1 可运行源码', tags: 'nano_rlvr.py source code s01 s06 python' },
+    { id: 'doc-gui-lab', title: 'nano-gui-agent 六层 GUI 智能体感知与护栏实战 (s01→s06)', path: 'courses/computer-use/labs/nano-gui-agent/README.md', group: '四大新专题 0→1 递进实战', tags: 'nano-gui-agent som axtree safety takeover lab' },
+    { id: 'doc-gui-src', title: 'nano_gui_agent.py 完整六层 GUI 智能体源码', path: 'courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py', group: '四大新专题 0→1 可运行源码', tags: 'nano_gui_agent.py source code s01 s06 python' },
     { id: 'doc-harness-bench', title: '跨六大 nano-* 统一工程压力基准套件 (benchmark_all_nanos.py)', path: 'courses/harness/benchmark_all_nanos.py', group: 'Agent Harness 0→1 可运行源码', tags: 'benchmark stress test pi opencode cline codex goose openhands' },
     { id: 'doc-harness-hub', title: 'Agent Harness 七大开源产品大专题总纲', path: 'courses/harness/README.md', group: 'Agent Harness 大专题与递进实战', tags: 'harness hub pi opencode cline codex goose openhands dsh' },
     { id: 'doc-pi-lab', title: 'nano-pi 从 0 到 1 六层微内核实战指南 (s01→s06)', path: 'courses/pi/labs/nano-pi/README.md', group: 'Agent Harness 大专题与递进实战', tags: 'pi nano-pi dag jsonl reload rpc lab' },
@@ -348,22 +460,16 @@ window.AI_NOTEBOOK_CATALOG = {
   ],
   queue: [
     {
-      code: '05',
-      title: 'Context & Memory 系统深挖',
-      scope: '上下文预算治理、长期记忆架构、摘要压缩保真度与缓存前缀优化',
-      status: '规划中'
+      code: '09',
+      title: '实时语音与端侧多模态智能体（WebRTC / LiveKit / MLX）',
+      scope: '超低延迟全双工语音打断（Barge-In）、VAD 端点检测与 Apple Silicon 本地端侧推理',
+      status: '远期候选'
     },
     {
-      code: '06',
-      title: 'AI 应用评测、红队与可观测性实战',
-      scope: '轨迹评测、合成测试集、在线回归与 LLM-as-a-Judge 工程实践',
-      status: '规划中'
-    },
-    {
-      code: '07',
-      title: '开源模型后训练与微调实战（LoRA / DPO / GRPO）',
-      scope: '高质量数据配比、SFT、强化学习对齐与垂直场景微调闭环',
-      status: '规划中'
+      code: '10',
+      title: 'GPU 算子与 AI 编译器工程（Triton / Cutlass / FlashAttention）',
+      scope: '从 SRAM 分块融合、Warp 调度到自定义 FP8/NVFP4 推理与训练内核',
+      status: '远期候选'
     }
   ]
 };

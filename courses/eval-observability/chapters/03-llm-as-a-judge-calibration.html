@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="解决 LLM-as-a-Judge 的三大系统性偏见（位置偏见、啰嗦偏见、自恋偏见），用数学指标证明裁判可信度。">
+  <title>03 · s03 · LLM-as-a-Judge 工程：消除位置/长度偏见与 Cohen&#x27;s Kappa 校准 · Eval &amp; Red-Team · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← AI 评测、可观测性与红队安全工程 总览</a><div class="nav-group-label">可靠性哲学与全链路观测</div><a href="00-eval-driven-engineering.html">00 · 评测驱动开发全景</a><a href="01-otel-genai-tracing.html">01 · s01 · OTel 全链路 Trace 树</a><a href="02-deterministic-golden-evals.html">02 · s02 · 确定性断言与 Golden 集</a><div class="nav-group-label">裁判校准、红队与轨迹回归</div><a class="selected" href="03-llm-as-a-judge-calibration.html">03 · s03 · Judge 偏见校准与 Kappa</a><a href="04-automated-red-teaming.html">04 · s04 · 自动化红队攻防体系</a><a href="05-agent-trajectory-evals.html">05 · s05 · Agent 轨迹评测与故障回放</a><div class="nav-group-label">开源生态横评与 nano-eval 合体</div><a href="06-open-source-eval-landscape.html">06 · s06 · 四大开源评测生态横评</a><a href="07-nano-eval-capstone.html">07 · 07 · nano-eval 全栈合体实战</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 03 <span>TRACK 05 · 裁判校准、红队与轨迹回归 · 约 40 分钟</span></div>
+      <h1>s03 · LLM-as-a-Judge 工程：消除位置/长度偏见与 Cohen&#x27;s Kappa 校准</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s03 · CALIBRATED SEMANTIC EVALUATION</span><span>Langfuse / Phoenix / Promptfoo / Inspect AI</span></div>
+        <div class="motto-quote">“An uncalibrated LLM judge is just a second hallucination grading the first.”</div>
+        <div class="motto-sub">为什么直接让大模型打 1–10 分几乎毫无参考价值？深入剖析二元/三档 Rubric、A/B 位置互换去偏与 Cohen's Kappa 人工一致性校准。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/eval-observability/labs/nano-eval/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/eval-observability/labs/nano-eval/nano_eval.py#stage-s03" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_eval.py 源码 ↗</a></span>
+          <strong>当前点亮：s03</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-past" href="01-otel-genai-tracing.html"><small>s01</small><b>s01 · OTel 全链路 Trace 树</b></a><a class="onion-node is-past" href="02-deterministic-golden-evals.html"><small>s02</small><b>s02 · 确定性断言与 Golden 集</b></a><a class="onion-node is-current" href="03-llm-as-a-judge-calibration.html"><small>s03</small><b>s03 · Judge 偏见校准与 Kappa</b></a><a class="onion-node" href="04-automated-red-teaming.html"><small>s04</small><b>s04 · 自动化红队攻防体系</b></a><a class="onion-node" href="05-agent-trajectory-evals.html"><small>s05</small><b>s05 · Agent 轨迹评测与故障回放</b></a><a class="onion-node" href="06-open-source-eval-landscape.html"><small>s06</small><b>s06 · 四大开源评测生态横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>无法自动化评估开放式总结、解释清晰度或推理忠实度，而粗糙的 1–10 分裁判打分波动极大。</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>引入“明确二元 Rubric + 成对位置互换（Position Swap）+ 与人工标注计算 Cohen's Kappa”的裁判校准流水线。</p></div>
+</div>
+      <p class="lead">用强模型给待测系统打分（LLM-as-a-Judge）已成为行业标配，但学术与工业界反复证实：未经校准的裁判存在严重<strong>位置偏见（偏爱排在前面的选项 A）</strong>、<strong>长度偏见（误以为写得越长越专业）</strong>与<strong>1–10 分漂移</strong>。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：Cohen&#x27;s Kappa 一致性系数与统计校准</summary>
+        <p>相比朴素准确率，Cohen's Kappa 扣除了类别不平衡下的随机巧合一致率，通常要求 Kappa >= 0.75 才允许裁判上岗。</p>
+        <a href="../../../foundations/math-and-ml.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/eval-observability/labs/nano-eval/nano_eval.py#stage-s03">在站内源码阅读器打开 <code>nano_eval.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p>三条黄金准则让裁判立即可靠：1) <strong>用二元 Pass/Fail（或清晰锚定的 1/2/3 分）取代模糊的 1–10 分</strong>；2) <strong>要求裁判先输出逐条证据理由（Chain-of-Thought Critique）再吐出最终标签</strong>；3) <strong>在 A/B 对比评测中强制交换顺序跑两次（A vs B 与 B vs A），只有两次结论一致才计胜，否则判平局！</strong></p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>CALIBRATED LLM-AS-A-JUDGE PIPELINE</span><span>人工金标校准 → 位置互换去偏 → Kappa &gt;= 0.75 准入上岗</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>Binary Rubric + CoT</strong><span>把抽象打分拆解为“是否包含未证实数字”等清晰是非题</span></div><div class="arch-box"><strong>Position-Swap Debias</strong><span>正反顺序各评一次，消除裁判偏爱首位候选的系统偏差</span></div><div class="arch-box"><strong>Human-Judge Kappa Gate</strong><span>在 50 条人工盲标集上测得 Kappa >= 0.75 才准许进入 CI</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-eval</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/eval-observability/labs/nano-eval/nano_eval.py · 阶段 03 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>def cohens_kappa(human: list[int], judge: list[int]) -&gt; float:
+    n = len(human)
+    po = sum(h == j for h, j in zip(human, judge)) / n
+    p1_h, p1_j = sum(human) / n, sum(judge) / n
+    pe = p1_h * p1_j + (1 - p1_h) * (1 - p1_j)
+    return 1.0 if pe == 1.0 else round((po - pe) / (1 - pe), 3)</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="ev03-lab"><div class="lab-head"><span>INTERACTIVE CALIBRATOR · POSITION SWAP &amp; KAPPA</span><b>测试裁判一致性与位置偏见检测</b></div><div class="lab-grid-inputs"><label>裁判与人工在 50 条金标上一致条数<input type="range" id="ev03-ag" min="25" max="50" value="44"></label><label>A/B 位置互换测试结果<select id="ev03-sw"><option value="cons">正序判 A 胜，反序依然判 A 胜（结论稳健）</option><option value="bias">正序判 A 胜，交换顺序后改判 B 胜（命中位置偏见！）</option></select></label></div><pre id="ev03-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>裁判先理由后结论</td><td>JSON Schema 中把 <code>reasoning</code> 键排在 <code>verdict</code> 之前</td><td>先吐出布尔值再补理由会让自回归模型强行替草率结论圆谎</td></tr><tr><td>跨家族避亲原则</td><td>尽量避免用同家族同版本模型给自己打分（Self-Preference Bias）</td><td>自家模型偏爱自家行文风格，掩盖真实事实错误</td></tr><tr><td>裁判 Prompt 同样纳入版本管理</td><td>修改评测 Rubric 后必须重新跑一遍人工校准集</td><td>裁判标准悄悄变松导致仪表盘分数虚高</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：在样本 90% 都是 Pass 的不平衡集上只看 Raw Agreement（一致率）</b><p>如果 100 条数据里有 90 条都是 Pass，一个闭着眼睛永远输出 Pass 的“傻瓜裁判”也能拿到 90% 的一致率，但它的 <code>Cohen's Kappa = 0.0</code>！务必看 Kappa 或 Fail 类的 F1 召回率。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/eval-observability/labs/nano-eval/nano_eval.py --stage s03</code> 或点击 <a href="../../../reader.html?doc=courses/eval-observability/labs/nano-eval/nano_eval.py#stage-s03">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么在 A/B 成对盲测中，交换候选 A 和候选 B 的展示顺序后如果裁判改口，应当将该题判定为 Tie（平局）而非取第一次结果？</p><details><summary>展开参考答案</summary><p>改口证明两次差异并未显著超过裁判的位置偏见噪音阈值；判为 Tie 并统计偏见率，既能防止虚假胜率误导模型选型，也能暴露出裁判提示词质量不足。</p></details></div>
+
+      <div class="lesson-footer"><a href="02-deterministic-golden-evals.html">← 02 · s02 · 确定性断言与 Golden 集</a><a class="next" href="04-automated-red-teaming.html">下一章：04 · s04 · 自动化红队攻防体系 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const ag=+$('ev03-ag').value,po=ag/50,pe=0.5,k=((po-pe)/(1-pe)).toFixed(2);const sw=$('ev03-sw').value;const gate=+k>=0.75?'✅ 达到上岗阈值 (Kappa >= 0.75)':'⚠️ 一致性偏低，请细化 Rubric 拆解为明确二元子项';$('ev03-out').textContent=`估算 Cohen's Kappa ≈ ${k} -> ${gate}\n位置互换检验：${sw==='cons'?'两次顺序结论一致，确认 A 真实胜出 ✅':'检测到明显位置偏见，自动归为 Tie（平局）防止误判 ⚠️'}`;}$('ev03-ag').oninput=$('ev03-sw').onchange=c;c();})();</script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="打通专属领域模型从数据飞轮到强化学习的全栈后训练工程：覆盖线上轨迹拒绝采样（RFT）、高质量 SFT 与 LoRA/QLoRA 显存预算、DPO/SimPO 偏好对齐、可验证奖励强化学习（RLVR）与无 Critic 的 GRPO 组内相对优势、多轮 Agentic RL 防 Reward Hacking，以及 verl / OpenRLHF / TRL / Unsloth 生态横评，配套 nano-rlvr 实战。">
+  <title>07 · 开源模型后训练与 Agent RL 数据飞轮 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../assets/style.css">
+  <link rel="stylesheet" href="course.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../index.html">工作台</a>
+      <a href="../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../playground.html">演练场</a>
+      <a href="../../study.html">自测台</a>
+      <a href="../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main>
+    <section class="course-hero">
+      <div class="eyebrow"><i></i> TRACK 07 / POST-TRAINING, SFT &amp; AGENTIC RLVR <span><a href="../../index.html">↖ 返回 AI Fieldnotes 工作台</a></span></div>
+      <div class="course-hero-grid">
+        <div>
+          <div class="course-label">POST-TRAINING, SFT &amp; AGENTIC RLVR</div>
+          <h1>开源模型后训练<br><em>与 Agent RL 数据飞轮</em>。</h1>
+          <p>当通用提示词与 RAG 触及垂直领域瓶颈时，把高价值成功轨迹反哺进 7B–32B 开源模型，就能实现“成本降 10 倍、延迟快 5 倍、专精能力反超旗舰闭源模型”。本专题深度拆解 <strong>verl / OpenRLHF / TRL / Unsloth</strong> 核心源码机制，从拒绝采样到 <code>GRPO / RLVR</code> 一步步跑通，配套 <code>nano-rlvr</code> 实战。</p>
+          <div class="course-facts">
+            <span><b>8</b> 章体系深潜</span>
+            <span><b>s01→s06</b> 渐进式工程层</span>
+            <span><b>nano-rlvr</b> 可运行实战套件</span>
+          </div>
+          <div class="course-hero-actions">
+            <a class="primary" href="chapters/00-post-training-overview.html">从第 00 章全景开始 →</a>
+            <a class="btn-secondary" href="../../reader.html?doc=courses/post-training/labs/nano-rlvr/nano_rlvr.py">站内阅读 nano_rlvr.py 源码</a>
+          </div>
+        </div>
+        <div class="course-stamp">
+          <div class="stamp-ring">TRACK 07 <small>SFT · DPO · GRPO/RLVR</small></div>
+          <div class="stamp-copy">Filter Trajectories.<br>Verify Rewards.<br>Compound Intelligence.<span>— verl / OpenRLHF / TRL / Unsloth</span></div>
+          <div class="wb-progress-wrap" data-track-progress="post-training">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="course-disclaimer">本专题围绕开源代表项目 <a href="https://github.com/volcengine/verl" target="_blank" rel="noreferrer">verl</a>、<a href="https://github.com/OpenRLHF/OpenRLHF" target="_blank" rel="noreferrer">OpenRLHF</a>、<a href="https://github.com/huggingface/trl" target="_blank" rel="noreferrer">HuggingFace TRL</a> 与 <a href="https://github.com/unslothai/unsloth" target="_blank" rel="noreferrer">Unsloth</a> 的核心源码与生产实践整理，并配套零依赖 Python 3 递进式实战套件 <code>courses/post-training/labs/nano-rlvr/</code>。</div>
+    </section>
+
+    <section id="architecture" class="section course-map">
+      <div class="section-head">
+        <div><div class="kicker">SYSTEM ANATOMY / 核心架构总图</div><h2>一句话看穿 Post-Training &amp; RLVR 的工程主干</h2></div>
+        <a class="text-link" href="chapters/01-trajectory-rejection-sampling.html">直接进入 s01 第一层 →</a>
+      </div>
+      <div class="map-grid">
+        <div class="map-sidebar"><span>DATA FLYWHEEL</span><b>Rejection Sampling (RFT)</b><small>从线上/沙箱轨迹筛出高信噪比成功样本并去重防泄漏</small><span>WARM START</span><b>SFT &amp; LoRA/QLoRA Budget</b><small>冷启动格式与工具调用能力，精确核算显存与激活开销</small><span>ALIGNMENT</span><b>DPO / SimPO Preference</b><small>无需独立 Reward Model，直接从正负偏好对优化边界</small><span>RLVR / GRPO</span><b>Group-Relative Advantage</b><small>抛弃昂贵 Critic，用确定性沙箱校验器驱动模型自我进化</small></div>
+        <div class="map-diagram">
+          <div class="map-label">POST-TRAINING &amp; AGENTIC RLVR DATA FLYWHEEL</div>
+          <div class="pipeline-visual"><div class="pipe-node">Production Traces &amp; Sandboxed Rollouts (Pass@k)<small>用强模型或当前策略批量探索，由编译器/单测/校验器筛选真通过轨迹</small></div><i>↓</i><div class="pipe-node">Cold-Start SFT (LoRA / QLoRA / Full-Param)<small>仅用数千条极高质量轨迹建立稳定的工具调用与思考格式</small></div><i>↓</i><div class="pipe-node">Preference &amp; RLVR Optimization (DPO → GRPO)<small>同题采样 G 条轨迹，用组内相对优势 A_i=(r_i-μ)/σ 放大正确推理路径</small></div><i>↓</i><div class="pipe-node pipe-final">Anti-Reward-Hacking Audit &amp; Eval Gate Deployment<small>联合 Track 05 隐藏评测门禁验明真提升后灰度上线，开启下一轮数据飞轮</small></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section"><div class="section-head"><div><div class="kicker">DATA &amp; SFT / 后训练全景、拒绝采样与显存精算</div><h2>后训练数据飞轮、轨迹拒绝采样（RFT）与 LoRA/QLoRA 显存预算</h2></div><span class="section-index">00 — 02</span></div><div class="chapter-list"><a class="chapter" href="chapters/00-post-training-overview.html"><span class="chapter-no">00</span><div><small>OVERVIEW · POST-TRAINING FLYWHEEL</small><b>后训练工程全景：什么时候该微调，为什么“SFT 冷启动 + RLVR”成为现代范式</b><p>建立现代大模型后训练三阶段全景，明确业务何时该停留在 Prompt/RAG，何时启动小模型蒸馏与 RLVR。</p></div><span class="chapter-meta">约 30 分钟 ↗</span></a><a class="chapter" href="chapters/01-trajectory-rejection-sampling.html"><span class="chapter-no">01</span><div><small>LAYER S01 · REJECTION SAMPLING (RFT)</small><b>s01 · 拒绝采样微调（RFT）：从海量探索轨迹中洗出 99% 纯度的黄金训练集</b><p>掌握拒绝采样（Rejection Sampling Fine-Tuning）管线，实现结果校验、冗余剪枝与防测试集污染检测。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a><a class="chapter" href="chapters/02-sft-lora-qlora-vram.html"><span class="chapter-no">02</span><div><small>LAYER S02 · SFT, LORA &amp; VRAM MATH</small><b>s02 · 高质量 SFT 与 LoRA / QLoRA：显存解剖、Loss Masking 与防过拟合</b><p>量化权重、梯度、AdamW 优化器状态与激活值四大显存块，掌握多轮 Agent 轨迹的精确 Loss Masking 原则。</p></div><span class="chapter-meta">约 40 分钟 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">DPO, GRPO &amp; AGENTIC RL / 偏好对齐、可验证强化与防作弊</div><h2>DPO/SimPO 偏好优化、GRPO 组内优势数学与多轮 Agentic RL</h2></div><span class="section-index">03 — 05</span></div><div class="chapter-list"><a class="chapter" href="chapters/03-dpo-simpo-alignment.html"><span class="chapter-no">03</span><div><small>LAYER S03 · PREFERENCE ALIGNMENT</small><b>s03 · 偏好对齐（DPO / SimPO）：告别独立 Reward Model 的成对边界拉大</b><p>透彻理解 DPO 的隐式奖励推导与 $\beta$ 温度系数含义，以及 SimPO 如何通过长度归一化彻底根治“越训越啰嗦”。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a><a class="chapter" href="chapters/04-rlvr-and-grpo-math.html"><span class="chapter-no">04</span><div><small>LAYER S04 · RLVR &amp; GRPO MATHEMATICS</small><b>s04 · 可验证奖励强化学习（RLVR）与 GRPO：为什么扔掉 Critic 模型引爆了推理革命</b><p>推导 GRPO 组内相对优势公式与 PPO-Clip 目标函数，理解零方差组（全对或全错）梯度消失的工程对策（Dynamic Sampling / DAPO）。</p></div><span class="chapter-meta">约 45 分钟 ↗</span></a><a class="chapter" href="chapters/05-agentic-rl-reward-hacking.html"><span class="chapter-no">05</span><div><small>LAYER S05 · AGENTIC RL &amp; ANTI-HACKING</small><b>s05 · 多轮 Agentic RL：异步沙箱 Rollout 与彻底封堵 Reward Hacking 漏洞</b><p>攻克多轮 Agentic RL 的两大核心工程难题：环境吞吐瓶颈与模型篡改测试/刷分的 Reward Hacking 漏洞。</p></div><span class="chapter-meta">约 40 分钟 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">FRAMEWORKS &amp; CAPSTONE / 训练框架横评与 nano-rlvr 合体</div><h2>verl / OpenRLHF / TRL / Unsloth 选型与全栈可运行实战</h2></div><span class="section-index">06 — 07</span></div><div class="chapter-list"><a class="chapter" href="chapters/06-post-training-frameworks.html"><span class="chapter-no">06</span><div><small>LAYER S06 · TRAINING FRAMEWORK LANDSCAPE</small><b>s06 · 开源后训练框架源码横评：verl (HybridFlow) / OpenRLHF / TRL / Unsloth</b><p>深入比较四大开源后训练框架在 Rollout 引擎耦合、显存复用与多轮 Agentic RL 支持上的核心差异。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a><a class="chapter" href="chapters/07-nano-rlvr-capstone.html"><span class="chapter-no">07</span><div><small>CAPSTONE · NANO-RLVR INTEGRATED</small><b>从 0 到 1 复刻 nano-rlvr：六层后训练与 GRPO 数据飞轮全栈闭环</b><p>在本机零 GPU 环境跑通 nano-rlvr 全部六层数学与数据飞轮引擎，彻底吃透现代后训练底层逻辑。</p></div><span class="chapter-meta">约 45 分钟 ↗</span></a></div></section>
+
+    <section class="course-bottom">
+      <div><div class="kicker">BUILD TO UNDERSTAND</div><h2>理论透彻，更要<em>亲手跑通 nano-rlvr 实战闭环。</em></h2></div>
+      <div><p>每一章对应 <code>courses/post-training/labs/nano-rlvr/nano_rlvr.py</code> 中的一层独立可测机制（支持 <code>--stage s01..s06</code> 分阶段运行），读完即刻验证不变量。</p><a href="chapters/07-nano-rlvr-capstone.html">直达第 07 章全栈合体复盘 →</a></div>
+    </section>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> Track 07 开源模型后训练与 Agent RL 数据飞轮</span>
+    <span><a href="../../graph.html">查看全栈知识图谱 →</a> · <a href="../../index.html">工作台首页 ↑</a></span>
+  </footer>
+  <script src="../../assets/catalog.js"></script>
+  <script src="../../assets/workbench.js"></script>
+</body>
+</html>

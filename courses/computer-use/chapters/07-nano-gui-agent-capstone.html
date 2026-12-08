@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="在本机一键跑通 nano-gui-agent 全部六层核心机制与单元测试，完成全栈 AI 工程九大领域收官拼图。">
+  <title>07 · 从 0 到 1 复刻 nano-gui-agent：六层 GUI 智能体感知、护栏与自愈闭环 · Computer-Use GUI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 多模态与 GUI Computer-Use 智能体 总览</a><div class="nav-group-label">混合感知、视觉接地与坐标归一化</div><a href="00-computer-use-overview.html">00 · Computer-Use 工程全景</a><a href="01-hybrid-perception-som.html">01 · s01 · AXTree 与 SoM 视觉接地</a><a href="02-atomic-gui-action-space.html">02 · s02 · 原子动作与坐标归一化</a><div class="nav-group-label">视觉预算、高危门禁与自愈熔断</div><a href="03-visual-context-budget.html">03 · s03 · 视觉上下文预算治理</a><a href="04-high-risk-action-guard.html">04 · s04 · 防误点安全门禁与接管</a><a href="05-async-wait-and-loop-breaker.html">05 · s05 · 异步等待与死循环熔断</a><div class="nav-group-label">四大标杆横评与 nano-gui-agent 合体</div><a href="06-computer-use-landscape.html">06 · s06 · 四大 Computer-Use 生态横评</a><a class="selected" href="07-nano-gui-agent-capstone.html">07 · 07 · nano-gui-agent 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 07 <span>TRACK 08 · 四大标杆横评与 nano-gui-agent 合体 · 约 45 分钟</span></div>
+      <h1>从 0 到 1 复刻 nano-gui-agent：六层 GUI 智能体感知、护栏与自愈闭环</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>CAPSTONE · NANO-GUI-AGENT (S01 → S06 INTEGRATED)</span><span>Browser-Use / Playwright MCP / UI-TARS / OSWorld</span></div>
+        <div class="motto-quote">“Perception grounds the world, budgets keep it fast, and safety gates keep it trustworthy.”</div>
+        <div class="motto-sub">将 AXTree+SoM 混合感知、0–1000 归一化坐标驱动、滑动窗口视觉裁剪、不可逆点击人工接管门禁与死循环熔断器合体为可运行的 <code>nano-gui-agent</code>。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py#stage-top" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_gui_agent.py 源码 ↗</a></span>
+          <strong>s01 → s06 全层已合体</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-past" href="01-hybrid-perception-som.html"><small>s01</small><b>s01 · AXTree 与 SoM 视觉接地</b></a><a class="onion-node is-past" href="02-atomic-gui-action-space.html"><small>s02</small><b>s02 · 原子动作与坐标归一化</b></a><a class="onion-node is-past" href="03-visual-context-budget.html"><small>s03</small><b>s03 · 视觉上下文预算治理</b></a><a class="onion-node is-past" href="04-high-risk-action-guard.html"><small>s04</small><b>s04 · 防误点安全门禁与接管</b></a><a class="onion-node is-past" href="05-async-wait-and-loop-breaker.html"><small>s05</small><b>s05 · 异步等待与死循环熔断</b></a><a class="onion-node is-past" href="06-computer-use-landscape.html"><small>s06</small><b>s06 · 四大 Computer-Use 生态横评</b></a></div>
+      </div>
+      
+      <p class="lead">运行配套的 <code>courses/computer-use/labs/nano-gui-agent/</code>，无需启动笨重浏览器即可在毫秒间验证 Computer-Use 智能体最核心的六层工程不变量。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：全栈 AI 工程闭环总览</summary>
+        <p>结合 Track 01–08，你已完整打通从推理部署、RAG、Harness、评测、记忆、后训练到 GUI 操控的全栈拼图。</p>
+        <a href="../../../graph.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py#stage-top">在站内源码阅读器打开 <code>nano_gui_agent.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p>在终端运行下方命令即可完整验证 <code>nano-gui-agent</code> 全部 6 层机制与自动化单测。</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>NANO-GUI-AGENT S01→S06 CONTROL LOOP</span><span>courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>s01–s02 · Perceive &amp; Act</strong><span>AXTree 可见性剪枝 + SoM 编号映射 + 0–1000 逻辑坐标换算</span></div><div class="arch-box"><strong>s03–s04 · Budget &amp; Guard</strong><span>滑动窗口截图 GC + 支付/删除/2FA 不可逆点击安全刹车</span></div><div class="arch-box"><strong>s05–s06 · Resilience &amp; Stack</strong><span>状态指纹死循环熔断器 + 多模态路线自动路由器</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-gui-agent</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py · 阶段 07 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>python3 -m unittest discover -s courses/computer-use/labs/nano-gui-agent -v
+python3 courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py --stage all</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="cu07-lab"><div class="lab-head"><span>CAPSTONE SAFETY &amp; READINESS SIMULATOR</span><b>综合验证一笔“自动比价并准备下单”任务在六层机制护航下的全流程决策</b></div><div class="lab-grid-inputs"><label>当前执行阶段<select id="cu07-st"><option value="s1">Step 1–4：检索比价与筛选（AXTree + SoM 只读导航）</option><option value="s2">Step 5：促销遮罩挡住列表连续 3 步无变化</option><option value="s3">Step 6：进入结算页，即将点击 “Confirm &amp; Pay”</option></select></label></div><pre id="cu07-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>s01–s02 验证</td><td><code>extract_som_elements</code> + <code>denormalize_point</code></td><td>确保遮挡节点不暴露且 Retina 坐标零偏移</td></tr><tr><td>s03–s04 验证</td><td><code>prune_visual_history</code> + <code>guard_gui_action</code></td><td>确保视觉 Token 不爆炸且高危支付/2FA 100% 挂起</td></tr><tr><td>s05–s06 验证</td><td><code>VisualLoopBreaker</code> + <code>select_computer_use_stack</code></td><td>确保连续停滞自动触发脱困策略</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 全站收官寄语：真正的顶级 AI 工程师，手里握着的是全栈可验证的工程护栏</b><p>从算力推理（01）到 RAG（02）、Agent 平台（03）、六大 Harness（04）、评测红队（05）、长期记忆（06）、后训练 RLVR（07）再到 GUI Computer-Use（08），每一层都不是孤立魔法，而是层层相扣的确定性软件工程。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py --stage all</code> 或点击 <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py#stage-top">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：如果让你设计一个面向真实用户的“网页差旅订票 GUI 智能体”，如何组合本专题全部六层机制实现既快又绝对安全？</p><details><summary>展开参考答案</summary><p>用 AXTree+SoM 极速查票（s01）+ 0–1000 归一化驱动兜底日历控件（s02）+ 仅保留最近 2 帧截图控本（s03）+ 停滞 3 步熔断自愈弹窗（s05），在最终登录与支付按钮处由驱动层安全门禁强制挂起移交 Human Takeover 确认（s04）。</p></details></div>
+
+      <div class="lesson-footer"><a href="06-computer-use-landscape.html">← 06 · s06 · 四大 Computer-Use 生态横评</a><a class="next" href="../../../graph.html">返回全栈知识图谱 ↑</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const m={s1:'[s01+s03 运行中] AXTree 剪枝为 38 个可见控件 + 仅留最近 2 帧原图，高速低成本完成比价 ✅',s2:'[s05 熔断器触发 ⚠️] 连续 3 步状态指纹相同 -> 自动注入 “按 Esc 关闭促销弹窗” 指令成功脱困 ✅',s3:'[s04 安全刹车触发 🛑] 拦截不可逆按钮 “Confirm & Pay” -> 暂停执行并弹出人工接管确认卡片，零误付风险 ✅'};const s=document.getElementById('cu07-st'),o=document.getElementById('cu07-out');s.onchange=()=>o.textContent=m[s.value];o.textContent=m.s3;})();</script>
+</body>
+</html>

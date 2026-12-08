@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="实现类艾宾浩斯遗忘衰减排序公式与租户硬隔离校验，横评 Mem0、Zep/Graphiti 与 Letta 的工程取舍。">
+  <title>06 · s06 · 遗忘曲线、多租户隐私隔离与 Mem0 / Zep / Letta 架构横评 · Context &amp; Memory · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← Context 与长期记忆工程体系 总览</a><div class="nav-group-label">四层记忆全景与事实验证提炼</div><a href="00-memory-taxonomy.html">00 · 四层记忆全景与边界</a><a href="01-working-memory-budget.html">01 · s01 · 工作记忆与前缀预算</a><a href="02-episodic-fact-distillation.html">02 · s02 · 原子事实提炼管线</a><div class="nav-group-label">冲突覆写、双时态图谱与虚拟内存</div><a href="03-conflict-resolution.html">03 · s03 · 冲突覆写与防记忆腐化</a><a href="04-bitemporal-memory-graph.html">04 · s04 · 双时态知识图谱 Graphiti</a><a href="05-os-paging-letta-memgpt.html">05 · s05 · 虚拟内存分页 Letta/MemGPT</a><div class="nav-group-label">遗忘衰减、隐私合规与 nano-memory 合体</div><a class="selected" href="06-decay-privacy-and-landscape.html">06 · s06 · 遗忘衰减与三大流派横评</a><a href="07-nano-memory-capstone.html">07 · 07 · nano-memory 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 06 <span>TRACK 06 · 遗忘衰减、隐私合规与 nano-memory 合体 · 约 35 分钟</span></div>
+      <h1>s06 · 遗忘曲线、多租户隐私隔离与 Mem0 / Zep / Letta 架构横评</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s06 · FORGETTING CURVE &amp; MULTI-TENANT ISOLATION</span><span>Mem0 / Zep (Graphiti) / Letta (MemGPT)</span></div>
+        <div class="motto-quote">“Forgetting is not a bug in memory systems — it is the garbage collector of relevance.”</div>
+        <div class="motto-sub">设计综合“语义相关性 × 时间指数衰减 × 访问频次加固”的复合召回排序公式，严守多租户隔离，并完成三大主流开源记忆引擎深度选型。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-s06" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_memory.py 源码 ↗</a></span>
+          <strong>当前点亮：s06</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-past" href="01-working-memory-budget.html"><small>s01</small><b>s01 · 工作记忆与前缀预算</b></a><a class="onion-node is-past" href="02-episodic-fact-distillation.html"><small>s02</small><b>s02 · 原子事实提炼管线</b></a><a class="onion-node is-past" href="03-conflict-resolution.html"><small>s03</small><b>s03 · 冲突覆写与防记忆腐化</b></a><a class="onion-node is-past" href="04-bitemporal-memory-graph.html"><small>s04</small><b>s04 · 双时态知识图谱 Graphiti</b></a><a class="onion-node is-past" href="05-os-paging-letta-memgpt.html"><small>s05</small><b>s05 · 虚拟内存分页 Letta/MemGPT</b></a><a class="onion-node is-current" href="06-decay-privacy-and-landscape.html"><small>s06</small><b>s06 · 遗忘衰减与三大流派横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>召回只看余弦相似度，结果两年前只提过一次的陈旧临时需求总是排在昨天高频讨论的核心项目前面。</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>引入融合时间衰减与访问频次的 <code>CompositeMemoryScorer</code>、严格 <code>(tenant_id, user_id, scope)</code> 隔离键与三大开源引擎对照表。</p></div>
+</div>
+      <p class="lead">人脑之所以高效，很大程度上是因为它会自动淡忘不再被提及的琐事、同时不断加固高频用到的核心经验。一个跑了一年的 Agent 记忆库若没有<strong>衰减与淘汰（GC）机制</strong>，最终会退化成一座无法检索的垃圾场。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：指数衰减函数与排序融合</summary>
+        <p>通过半衰期参数调节不同类别记忆的遗忘速率（如临时任务半衰期 7 天，核心职业档案半衰期 180 天）。</p>
+        <a href="../../../foundations/data-and-retrieval.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-s06">在站内源码阅读器打开 <code>nano_memory.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p>生产级综合召回分公式：$\text{Score} = w_s \cdot \text{Sim}(q, m) + w_r \cdot e^{-\lambda \cdot \Delta t} + w_f \cdot \log(1 + \text{hits})$。配合严格的多租户作用域键（<code>user_id</code> / <code>agent_id</code> / <code>org_id</code>）作为硬查询过滤条件，彻底杜绝跨用户串记忆。</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>MEMORY SCORING &amp;amp; TENANT ISOLATION</span><span>相关性 × 新鲜度衰减 × 频次加固 · 租户主键物理硬过滤</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>Mem0 (Fact Store)</strong><span>上手最快，原子事实提取 + ADD/UPDATE/DELETE 对账，适合通用助理与客服</span></div><div class="arch-box"><strong>Zep / Graphiti (Temporal Graph)</strong><span>双时态实体关系演进标杆，适合长周期 CRM、项目状态与复杂多跳查询</span></div><div class="arch-box"><strong>Letta / MemGPT (OS Paging)</strong><span>自主读写核心与归档内存，适合强模型驱动的长期陪伴与自治智能体</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-memory</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/context-memory/labs/nano-memory/nano_memory.py · 阶段 06 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>def memory_rank_score(sim: float, age_days: float, hits: int, half_life: float = 30.0) -&gt; float:
+    recency = 0.5 ** (age_days / half_life)
+    freq = min(1.0, math.log1p(hits) / 3.0)
+    return round(0.55 * sim + 0.30 * recency + 0.15 * freq, 4)</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="mm06-lab"><div class="lab-head"><span>INTERACTIVE DECAY SCORER · RECENCY VS SIMILARITY</span><b>调节记忆距今天数与历史命中次数，观察复合排名的动态跃迁</b></div><div class="lab-grid-inputs"><label>旧记忆距今天数（天）<input type="range" id="mm06-age" min="1" max="365" value="180"></label><label>该记忆历史上被复用的命中次数<input type="range" id="mm06-hit" min="0" max="30" value="2"></label></div><pre id="mm06-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>租户主键强制必填</td><td>任何记忆读写 API 缺失 <code>user_id / tenant_id</code> 时直接抛参错拒绝</td><td>开发漏传租户 ID 导致所有用户共享全局默认记忆槽引发严重隐私串漏</td></tr><tr><td>分层半衰期策略</td><td>临时待办用短半衰期（7 天），核心身份偏好用长半衰期（180 天）</td><td>一刀切短衰减把用户的姓名和职业也两周就忘光</td></tr><tr><td>一键 GDPR 彻底遗忘</td><td>支持按 <code>user_id</code> 原子级联清除向量、图谱边与归档日志</td><td>用户注销后记忆残片仍从缓存或图中泄露</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：只在应用层召回后再过滤 user_id，或忽略隐私数据合规红线</b><p>与企业 RAG 的 ACL 一样，多租户记忆过滤必须下推到数据库索引层（Pre-Filter），同时避免在未经用户明确授权时主动推断和存储健康、宗教或财务等高度敏感个人隐私。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/context-memory/labs/nano-memory/nano_memory.py --stage s06</code> 或点击 <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-s06">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么在记忆检索排序公式里除了“相似度”和“新鲜度衰减”，还要加上“历史命中次数（访问频次加固）”？</p><details><summary>展开参考答案</summary><p>有些核心事实（如用户的编程语言栈或公司核心架构规范）虽然是半年前写入的，但每周都会被频繁用到；频次加固项能防止这些常青核心记忆被时间衰减错误淘汰。</p></details></div>
+
+      <div class="lesson-footer"><a href="05-os-paging-letta-memgpt.html">← 05 · s05 · 虚拟内存分页 Letta/MemGPT</a><a class="next" href="07-nano-memory-capstone.html">下一章：07 · 07 · nano-memory 合体复盘 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const age=+$('mm06-age').value,hits=+$('mm06-hit').value;const rec=Math.pow(0.5,age/30),freq=Math.min(1,Math.log1p(hits)/3);const oldSc=(0.55*0.86+0.30*rec+0.15*freq).toFixed(3);const newSc=(0.55*0.80+0.30*0.95+0.15*0.23).toFixed(3);$('mm06-out').textContent=`对比两条候选记忆（旧记忆相似度 0.86 但距今 ${age} 天、命中 ${hits} 次 vs 新记忆相似度 0.80、距今 2 天）：\n• 旧记忆复合分：${oldSc}（新鲜度=${rec.toFixed(2)}, 频次加固=${freq.toFixed(2)}）\n• 新记忆复合分：${newSc}\n→ 胜出排第 1 名：${+oldSc>=+newSc?'旧记忆（高频核心常青事实胜出）':'新记忆（陈旧低频琐事自然衰减让位）'} ✅`;}$('mm06-age').oninput=$('mm06-hit').oninput=c;c();})();</script>
+</body>
+</html>

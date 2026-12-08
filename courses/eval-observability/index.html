@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="系统掌握生产级 AI 质量工程：从 OpenTelemetry GenAI 全链路 Trace 与成本归因、确定性 Golden 断言集、LLM-as-a-Judge 偏见校准（Cohen&#x27;s Kappa）、自动化红队攻防，到 Agent 轨迹回归与灰度门禁，配套 nano-eval 实战。">
+  <title>05 · AI 评测、可观测性与红队安全工程 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../assets/style.css">
+  <link rel="stylesheet" href="course.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../index.html">工作台</a>
+      <a href="../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../playground.html">演练场</a>
+      <a href="../../study.html">自测台</a>
+      <a href="../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main>
+    <section class="course-hero">
+      <div class="eyebrow"><i></i> TRACK 05 / EVALUATION, TRACING &amp; RED-TEAMING <span><a href="../../index.html">↖ 返回 AI Fieldnotes 工作台</a></span></div>
+      <div class="course-hero-grid">
+        <div>
+          <div class="course-label">EVALUATION, TRACING &amp; RED-TEAMING</div>
+          <h1>AI 评测、可观测性<br><em>与红队安全工程</em>。</h1>
+          <p>没有评测与可观测性的 AI 系统就像蒙着眼睛开飞机。本专题打通 <strong>Langfuse / Arize Phoenix / Promptfoo / Inspect AI</strong> 四大开源标杆，建立从 <code>Pass^k</code> 可靠性理论、全链路 Trace、Judge 校准、红队注入拦截到 CI 门禁的完整工程体系，配套可运行 <code>nano-eval</code> 实战。</p>
+          <div class="course-facts">
+            <span><b>8</b> 章体系深潜</span>
+            <span><b>s01→s06</b> 渐进式工程层</span>
+            <span><b>nano-eval</b> 可运行实战套件</span>
+          </div>
+          <div class="course-hero-actions">
+            <a class="primary" href="chapters/00-eval-driven-engineering.html">从第 00 章全景开始 →</a>
+            <a class="btn-secondary" href="../../reader.html?doc=courses/eval-observability/labs/nano-eval/nano_eval.py">站内阅读 nano_eval.py 源码</a>
+          </div>
+        </div>
+        <div class="course-stamp">
+          <div class="stamp-ring">TRACK 05 <small>EVAL · TRACE · RED-TEAM</small></div>
+          <div class="stamp-copy">Trace Every Token.<br>Calibrate Judges.<br>Gate Every Release.<span>— Langfuse / Phoenix / Promptfoo / Inspect AI</span></div>
+          <div class="wb-progress-wrap" data-track-progress="eval-observability">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="course-disclaimer">本专题围绕开源代表项目 <a href="https://github.com/langfuse/langfuse" target="_blank" rel="noreferrer">Langfuse</a>、<a href="https://github.com/Arize-ai/phoenix" target="_blank" rel="noreferrer">Arize Phoenix</a>、<a href="https://github.com/promptfoo/promptfoo" target="_blank" rel="noreferrer">Promptfoo</a> 与 <a href="https://github.com/UKGovernmentBEIS/inspect_ai" target="_blank" rel="noreferrer">Inspect AI</a> 的核心源码与生产实践整理，并配套零依赖 Python 3 递进式实战套件 <code>courses/eval-observability/labs/nano-eval/</code>。</div>
+    </section>
+
+    <section id="architecture" class="section course-map">
+      <div class="section-head">
+        <div><div class="kicker">SYSTEM ANATOMY / 核心架构总图</div><h2>一句话看穿 Eval &amp; Red-Team 的工程主干</h2></div>
+        <a class="text-link" href="chapters/01-otel-genai-tracing.html">直接进入 s01 第一层 →</a>
+      </div>
+      <div class="map-grid">
+        <div class="map-sidebar"><span>OBSERVABILITY</span><b>OTel GenAI Trace Tree</b><small>Trace → Span → Generation 成本、延迟与缓存归因</small><span>DETERMINISTIC</span><b>Golden Dataset &amp; Assertions</b><small>先用零成本代码断言筛 80% 结构与工具契约缺陷</small><span>CALIBRATION</span><b>LLM-as-a-Judge &amp; Kappa</b><small>对抗位置/长度偏见，用人工金标校准裁判一致性</small><span>ADVERSARIAL</span><b>Automated Red-Teaming</b><small>间接注入、越狱与 MCP 工具投毒零容忍 CI 阻断</small></div>
+        <div class="map-diagram">
+          <div class="map-label">PRODUCTION AI EVALUATION &amp; SAFETY GATE STACK</div>
+          <div class="pipeline-visual"><div class="pipe-node">Online Traffic &amp; Offline Golden Datasets<small>真实线上 Bad Case 持续回流沉淀为回归评测集</small></div><i>↓</i><div class="pipe-node">OpenTelemetry Trace Collector (Langfuse / Phoenix)<small>树状记录每次检索、工具执行与推理调用的精确耗时与美元成本</small></div><i>↓</i><div class="pipe-node">3-Tier Evaluators (Deterministic → Calibrated Judge → Red-Team)<small>代码断言秒级兜底 · 校准裁判评语义 · 红队攻击探测注入防线</small></div><i>↓</i><div class="pipe-node pipe-final">CI/CD Regression Gate &amp; Canary Rollback<small>Pass^k / Faithfulness / Red-Team 任一失守自动阻断合并或回滚</small></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section"><div class="section-head"><div><div class="kicker">FOUNDATIONS &amp; TRACING / 可靠性哲学与全链路观测</div><h2>Pass^k 工程观、OpenTelemetry 树状追踪与确定性评测集</h2></div><span class="section-index">00 — 02</span></div><div class="chapter-list"><a class="chapter" href="chapters/00-eval-driven-engineering.html"><span class="chapter-no">00</span><div><small>OVERVIEW · EVAL-DRIVEN DEVELOPMENT</small><b>评测驱动的 AI 工程（EDD）：从“凭感觉调 Prompt”到 Pass^k 门禁</b><p>建立三层 AI 评测金字塔，区分开发期探索、CI 离线门禁与线上灰度监控的职责边界。</p></div><span class="chapter-meta">约 30 分钟 ↗</span></a><a class="chapter" href="chapters/01-otel-genai-tracing.html"><span class="chapter-no">01</span><div><small>LAYER S01 · DISTRIBUTED TRACING</small><b>s01 · OpenTelemetry GenAI 语义规范：树状 Span 追踪、TTFT 与成本归因</b><p>实现父子嵌套 Span 追踪器，计算单次 Trace 的端到端延迟、Token 明细与前缀缓存节省比例。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a><a class="chapter" href="chapters/02-deterministic-golden-evals.html"><span class="chapter-no">02</span><div><small>LAYER S02 · DETERMINISTIC ASSERTIONS</small><b>s02 · 确定性评测引擎：Golden Dataset、Schema 断言与工具轨迹校验</b><p>设计可版本化的 Golden 评测数据集，实现零 API 成本的多维确定性断言执行器。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">JUDGES, RED-TEAM &amp; TRAJECTORIES / 裁判校准、红队与轨迹回归</div><h2>LLM-as-a-Judge 校准、自动化红队攻防与 Agent 轨迹重放</h2></div><span class="section-index">03 — 05</span></div><div class="chapter-list"><a class="chapter" href="chapters/03-llm-as-a-judge-calibration.html"><span class="chapter-no">03</span><div><small>LAYER S03 · JUDGE CALIBRATION</small><b>s03 · LLM-as-a-Judge 工程：消除位置/长度偏见与 Cohen&#x27;s Kappa 校准</b><p>解决 LLM-as-a-Judge 的三大系统性偏见（位置偏见、啰嗦偏见、自恋偏见），用数学指标证明裁判可信度。</p></div><span class="chapter-meta">约 40 分钟 ↗</span></a><a class="chapter" href="chapters/04-automated-red-teaming.html"><span class="chapter-no">04</span><div><small>LAYER S04 · AUTOMATED RED-TEAMING</small><b>s04 · 自动化红队攻防：间接 Prompt Injection、越狱与 MCP 工具投毒探测</b><p>拆解四大核心 AI 安全攻击面，实战编写自动化红队探针并量化攻击成功率（ASR）。</p></div><span class="chapter-meta">约 40 分钟 ↗</span></a><a class="chapter" href="chapters/05-agent-trajectory-evals.html"><span class="chapter-no">05</span><div><small>LAYER S05 · TRAJECTORY &amp; ENVIRONMENT EVALS</small><b>s05 · 轨迹级 Agent 评测：环境结果校验、步数效率与确定性故障注入</b><p>构建面向多步 Agent 的三维评测框架，并演示如何用 Mock 录制/回放消除评测时的外部 API 波动。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">ECOSYSTEM &amp; CAPSTONE / 开源生态横评与 nano-eval 合体</div><h2>Langfuse / Phoenix / Promptfoo / Inspect AI 选型与全栈复刻</h2></div><span class="section-index">06 — 07</span></div><div class="chapter-list"><a class="chapter" href="chapters/06-open-source-eval-landscape.html"><span class="chapter-no">06</span><div><small>LAYER S06 · OPEN-SOURCE ECOSYSTEM</small><b>s06 · 开源生态源码横评：Langfuse / Arize Phoenix / Promptfoo / Inspect AI</b><p>深度对比四大开源评测与可观测性项目的架构底座、部署难度与最佳黄金搭配。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a><a class="chapter" href="chapters/07-nano-eval-capstone.html"><span class="chapter-no">07</span><div><small>CAPSTONE · NANO-EVAL INTEGRATED</small><b>从 0 到 1 复刻 nano-eval：六层评测、红队与 CI 门禁完整闭环</b><p>在本机一键跑通 nano-eval 全部六层演示与自动化单测，形成可直接移植到实际项目的评测框架骨架。</p></div><span class="chapter-meta">约 45 分钟 ↗</span></a></div></section>
+
+    <section class="course-bottom">
+      <div><div class="kicker">BUILD TO UNDERSTAND</div><h2>理论透彻，更要<em>亲手跑通 nano-eval 实战闭环。</em></h2></div>
+      <div><p>每一章对应 <code>courses/eval-observability/labs/nano-eval/nano_eval.py</code> 中的一层独立可测机制（支持 <code>--stage s01..s06</code> 分阶段运行），读完即刻验证不变量。</p><a href="chapters/07-nano-eval-capstone.html">直达第 07 章全栈合体复盘 →</a></div>
+    </section>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> Track 05 AI 评测、可观测性与红队安全工程</span>
+    <span><a href="../../graph.html">查看全栈知识图谱 →</a> · <a href="../../index.html">工作台首页 ↑</a></span>
+  </footer>
+  <script src="../../assets/catalog.js"></script>
+  <script src="../../assets/workbench.js"></script>
+</body>
+</html>

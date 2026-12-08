@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="剖析 Letta/MemGPT 的 Core Memory 固定块与 Archival Memory 分页检索机制，对比被动检索与主动记忆管理的适用边界。">
+  <title>05 · s05 · 操作系统虚拟内存隐喻：Letta (MemGPT) 自主管理 Core 与 Archival 分页 · Context &amp; Memory · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← Context 与长期记忆工程体系 总览</a><div class="nav-group-label">四层记忆全景与事实验证提炼</div><a href="00-memory-taxonomy.html">00 · 四层记忆全景与边界</a><a href="01-working-memory-budget.html">01 · s01 · 工作记忆与前缀预算</a><a href="02-episodic-fact-distillation.html">02 · s02 · 原子事实提炼管线</a><div class="nav-group-label">冲突覆写、双时态图谱与虚拟内存</div><a href="03-conflict-resolution.html">03 · s03 · 冲突覆写与防记忆腐化</a><a href="04-bitemporal-memory-graph.html">04 · s04 · 双时态知识图谱 Graphiti</a><a class="selected" href="05-os-paging-letta-memgpt.html">05 · s05 · 虚拟内存分页 Letta/MemGPT</a><div class="nav-group-label">遗忘衰减、隐私合规与 nano-memory 合体</div><a href="06-decay-privacy-and-landscape.html">06 · s06 · 遗忘衰减与三大流派横评</a><a href="07-nano-memory-capstone.html">07 · 07 · nano-memory 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 05 <span>TRACK 06 · 冲突覆写、双时态图谱与虚拟内存 · 约 35 分钟</span></div>
+      <h1>s05 · 操作系统虚拟内存隐喻：Letta (MemGPT) 自主管理 Core 与 Archival 分页</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s05 · OS VIRTUAL MEMORY FOR AGENTS</span><span>Mem0 / Zep (Graphiti) / Letta (MemGPT)</span></div>
+        <div class="motto-quote">“Give the agent tools to edit its own RAM and page facts in from disk — just like an OS kernel.”</div>
+        <div class="motto-sub">拆解经典论文 MemGPT 与开源项目 Letta 的革命性思路：把上下文当物理内存（RAM），把归档库当磁盘（Disk），让 Agent 自己调用内存工具按需读写换页！</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-s05" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_memory.py 源码 ↗</a></span>
+          <strong>当前点亮：s05</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-past" href="01-working-memory-budget.html"><small>s01</small><b>s01 · 工作记忆与前缀预算</b></a><a class="onion-node is-past" href="02-episodic-fact-distillation.html"><small>s02</small><b>s02 · 原子事实提炼管线</b></a><a class="onion-node is-past" href="03-conflict-resolution.html"><small>s03</small><b>s03 · 冲突覆写与防记忆腐化</b></a><a class="onion-node is-past" href="04-bitemporal-memory-graph.html"><small>s04</small><b>s04 · 双时态知识图谱 Graphiti</b></a><a class="onion-node is-current" href="05-os-paging-letta-memgpt.html"><small>s05</small><b>s05 · 虚拟内存分页 Letta/MemGPT</b></a><a class="onion-node" href="06-decay-privacy-and-landscape.html"><small>s06</small><b>s06 · 遗忘衰减与三大流派横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>记忆检索完全由外部固定流水线“替模型决定塞什么”，遇到复杂多步任务时模型无法主动翻查早期归档或自己更新核心备忘板。</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>暴露自管理内存原语（<code>core_memory_replace / archival_memory_insert / archival_memory_search</code>），赋予 Agent 主动换入换出能力。</p></div>
+</div>
+      <p class="lead">如果说 Mem0 和 Graphiti 是“<strong>外挂式记忆管家</strong>（在幕后替模型提炼与自动召回）”，那么 <a href="https://github.com/letta-ai/letta" target="_blank" rel="noreferrer">Letta (MemGPT)</a> 则是“<strong>自主式记忆操作系统</strong>”：直接把一小块始终常驻上下文的 <code>Core Memory</code>（persona + human 块）和海量 <code>Archival Storage</code> 交给模型自己通过工具读写！</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：操作系统虚拟内存分页（Virtual Memory Paging）</summary>
+        <p>主存容量有限，靠页面置换与按需调页（Demand Paging）营造出无限内存的编程抽象。</p>
+        <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-s05">在站内源码阅读器打开 <code>nano_memory.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p>Letta 的巧妙在于引入了<strong>记忆水位预警中断（Memory Pressure Warning）</strong>：当活跃对话区快满时，系统主动向模型发一条系统信号“内存即将溢出，请先调用工具把重要结论写入 Core/Archival，随后我将执行队列淘汰”——让模型在遗忘前自己做好笔记！</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>LETTA / MEMGPT VIRTUAL MEMORY ARCHITECTURE</span><span>Core Memory (常驻 RAM) ↔ Archival &amp;amp; Recall Storage (海量 Disk)</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>Core Memory (In-Context RAM)</strong><span>精简可自编辑块（如 User Profile / Current Project），每步常驻可见</span></div><div class="arch-box"><strong>Archival Storage (Disk)</strong><span>无限容量语义归档库，模型通过 <code>archival_search(query, page)</code> 主动翻页</span></div><div class="arch-box"><strong>Pressure Interrupt</strong><span>达到 75% 窗口水位触发提醒，让模型先落盘笔记再淘汰旧对话</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-memory</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/context-memory/labs/nano-memory/nano_memory.py · 阶段 05 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>class SelfEditingMemory:
+    def core_replace(self, block: str, old: str, new: str) -&gt; str:
+        if old not in self.core[block]: return &#x27;ERROR: old snippet not found&#x27;
+        self.core[block] = self.core[block].replace(old, new, 1)
+        return f&#x27;OK: updated core[{block}]&#x27;</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="mm05-lab"><div class="lab-head"><span>INTERACTIVE PAGING SIMULATOR · LETTA CORE VS ARCHIVAL</span><b>模拟窗口触及 80% 水位预警时，Agent 自主将关键结论“换出到磁盘”的完整流程</b></div><div class="step-tabs" id="mm05-tabs"><button type="button" class="step-tab active" data-i="0">1. 触发 80% 水位中断</button><button type="button" class="step-tab" data-i="1">2. 模型自调 archival_insert</button><button type="button" class="step-tab" data-i="2">3. 淘汰旧队列释放 60% 空间</button></div><pre id="mm05-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>Core 块硬字数上限</td><td>为每个 Core Memory 块设定严格字符上限（如 2,000 chars）</td><td>模型不断往 Core 块里追加流水账，很快把常驻内存撑爆</td></tr><tr><td>内存工具调用静默续跑</td><td>模型调完 <code>core_memory_replace</code> 后应通过心跳标志继续回答用户而非直接停嘴</td><td>改完自己笔记就结束本轮，用户只看到空气没收到回复</td></tr><tr><td>与 Prefix Cache 权衡</td><td>频繁修改顶部 Core 块会破坏前缀缓存，宜采用批量更新或置于缓存断点之后</td><td>每轮都微调 Core 块导致整场会话 Prefix Cache 命中率归零</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：用小尺寸弱模型跑纯自主 MemGPT 分页循环</b><p>主动决定“什么时候该记笔记、什么时候该翻磁盘”对模型的元认知与工具规划能力要求极高！小模型常常要么忘了调工具导致彻底失忆，要么每说一句话就疯狂调 3 次记笔记浪费延迟；小模型更适合外挂自动提炼（Mem0 模式）。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/context-memory/labs/nano-memory/nano_memory.py --stage s05</code> 或点击 <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-s05">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：对比“外部管线自动提炼召回（Mem0）”与“模型自己调工具管理分页（Letta/MemGPT）”，两者的核心权衡是什么？</p><details><summary>展开参考答案</summary><p>Mem0 对底层模型能力要求低、延迟可控且易保前缀缓存；Letta 赋予了强模型极高的自主检索深度（可连续多页翻查归档），但会增加额外工具轮次且强依赖旗舰模型的规划能力。</p></details></div>
+
+      <div class="lesson-footer"><a href="04-bitemporal-memory-graph.html">← 04 · s04 · 双时态知识图谱 Graphiti</a><a class="next" href="06-decay-privacy-and-landscape.html">下一章：06 · s06 · 遗忘衰减与三大流派横评 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const st=['[System Interrupt] Memory pressure 82% -> 通知模型先保存关键事实，随后将裁剪早期 16 轮对话。','[Agent 自调工具] core_memory_replace("project", "阶段: 调研", "阶段: 已切 Postgres") + archival_insert("压测基准报告全文...") ✅','[队列淘汰完成] 释放 60% 活跃窗口；3 天后用户再问压测数字时，模型主动调 archival_search("压测基准") 精准换入 ✅'];document.querySelectorAll('#mm05-tabs .step-tab').forEach((b,i)=>b.onclick=()=>{document.querySelectorAll('#mm05-tabs .step-tab').forEach(x=>x.classList.toggle('active',x===b));document.getElementById('mm05-out').textContent=st[i];});document.getElementById('mm05-out').textContent=st[0];})();</script>
+</body>
+</html>

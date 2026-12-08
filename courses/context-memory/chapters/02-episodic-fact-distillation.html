@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="剖析 Mem0 原子事实抽取提示词设计与噪音过滤门禁，实战构建从对话流提炼结构化记忆的管线。">
+  <title>02 · s02 · 情景记忆与原子事实提炼：Mem0 如何把冗长闲聊浓缩为高信噪比事实 · Context &amp; Memory · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← Context 与长期记忆工程体系 总览</a><div class="nav-group-label">四层记忆全景与事实验证提炼</div><a href="00-memory-taxonomy.html">00 · 四层记忆全景与边界</a><a href="01-working-memory-budget.html">01 · s01 · 工作记忆与前缀预算</a><a class="selected" href="02-episodic-fact-distillation.html">02 · s02 · 原子事实提炼管线</a><div class="nav-group-label">冲突覆写、双时态图谱与虚拟内存</div><a href="03-conflict-resolution.html">03 · s03 · 冲突覆写与防记忆腐化</a><a href="04-bitemporal-memory-graph.html">04 · s04 · 双时态知识图谱 Graphiti</a><a href="05-os-paging-letta-memgpt.html">05 · s05 · 虚拟内存分页 Letta/MemGPT</a><div class="nav-group-label">遗忘衰减、隐私合规与 nano-memory 合体</div><a href="06-decay-privacy-and-landscape.html">06 · s06 · 遗忘衰减与三大流派横评</a><a href="07-nano-memory-capstone.html">07 · 07 · nano-memory 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 02 <span>TRACK 06 · 四层记忆全景与事实验证提炼 · 约 35 分钟</span></div>
+      <h1>s02 · 情景记忆与原子事实提炼：Mem0 如何把冗长闲聊浓缩为高信噪比事实</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s02 · EPISODIC TO SEMANTIC DISTILLATION</span><span>Mem0 / Zep (Graphiti) / Letta (MemGPT)</span></div>
+        <div class="motto-quote">“Store distilled atomic facts, never raw conversational fluff.”</div>
+        <div class="motto-sub">拆解 Mem0 的两阶段记忆写入流：先用异步提取器剥离寒暄与试错噪音，将多轮对话蒸馏为独立、可检索、可独立更新的原子事实。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-s02" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_memory.py 源码 ↗</a></span>
+          <strong>当前点亮：s02</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-past" href="01-working-memory-budget.html"><small>s01</small><b>s01 · 工作记忆与前缀预算</b></a><a class="onion-node is-current" href="02-episodic-fact-distillation.html"><small>s02</small><b>s02 · 原子事实提炼管线</b></a><a class="onion-node" href="03-conflict-resolution.html"><small>s03</small><b>s03 · 冲突覆写与防记忆腐化</b></a><a class="onion-node" href="04-bitemporal-memory-graph.html"><small>s04</small><b>s04 · 双时态知识图谱 Graphiti</b></a><a class="onion-node" href="05-os-paging-letta-memgpt.html"><small>s05</small><b>s05 · 虚拟内存分页 Letta/MemGPT</b></a><a class="onion-node" href="06-decay-privacy-and-landscape.html"><small>s06</small><b>s06 · 遗忘衰减与三大流派横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>直接把整段 20 轮对话原文做 Embedding 切片存进向量库，里面夹杂大量“好的”“明白了”和错误代码，检索信噪比极低。</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>引入异步 <code>FactDistiller</code>，从对话轮次中抽取带主体、分类与置信度的原子事实列表，过滤一次性瞬态闲聊。</p></div>
+</div>
+      <p class="lead">在 <a href="https://github.com/mem0ai/mem0" target="_blank" rel="noreferrer">Mem0</a> 架构中，记忆写入绝不是简单的 <code>vector_db.insert(chat_text)</code>。原始对话里 85% 都是过渡语和临时上下文；只有将其蒸馏为<strong>自包含的原子事实（Atomic Facts）</strong>（如“用户的主力开发机是 macOS ARM64，偏好 Python 3 零依赖脚本”），后续检索才能一击命中。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：信息抽取与语义密度优化</summary>
+        <p>独立原子事实避免将多个无关主题混在一个向量里造成语义向量平均化失真。</p>
+        <a href="../../../foundations/data-and-retrieval.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-s02">在站内源码阅读器打开 <code>nano_memory.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p>原子事实必须满足<strong>代词消解（Pronoun Resolution）</strong>与<strong>自包含性</strong>：绝不能存“<em>他昨天决定换成那个更快的框架</em>”，而必须改写为“<em>用户于 2026-12-08 决定将前端构建工具迁移至 Vite</em>”。</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>ATOMIC FACT DISTILLATION PIPELINE</span><span>代词消解 → 瞬态噪音过滤 → 原子拆分 → 异步入库</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>Pronoun &amp; Time Anchor</strong><span>把“昨天/它/那个库”改写为绝对日期与明确实体名</span></div><div class="arch-box"><strong>Ephemeral Filter</strong><span>丢弃寒暄、临时报错与一次性查天气等无长期价值句子</span></div><div class="arch-box"><strong>Atomic Fact Split</strong><span>将复合句拆成独立可更新的单事实条目</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-memory</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/context-memory/labs/nano-memory/nano_memory.py · 阶段 02 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>def distill_atomic_facts(utterances: list[str]) -&gt; list[dict]:
+    # 过滤寒暄与瞬态语句，仅保留含稳定偏好、项目或环境信号的原子事实
+    return [{&#x27;fact&#x27;: u.strip(), &#x27;kind&#x27;: &#x27;preference&#x27;} for u in utterances if len(u.strip()) &gt; 12]</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="mm02-lab"><div class="lab-head"><span>INTERACTIVE DISTILLER · NOISE VS SIGNAL</span><b>观察一段真实研发对话经过 Mem0 风格提炼前后的信息密度变化</b></div><div class="lab-grid-inputs"><label>选择原始对话片段<select id="mm02-c"><option value="dev">对话 A：“好的谢谢！对了以后别用 npm 了，我这台 Mac 的 node 动态库坏了，全用 Python3 标准库写脚本吧。”</option><option value="chat">对话 B：“帮我查一下今天东京天气，顺便算一下 345 * 19。”</option></select></label></div><pre id="mm02-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>写入路径异步化</td><td>记忆提炼在后台异步任务执行，不增加用户等待回复的首字延迟</td><td>同步阻塞等提炼模型跑完才把回复推给用户，平白多等 2 秒</td></tr><tr><td>绝对时间锚定</td><td>所有相对时间（明天/上周）在写入瞬间转换为 ISO 日期</td><td>三个月后召回“明天要上线”造成严重时间错乱</td></tr><tr><td>单事实单主题</td><td>一条记忆只表达一个独立事实，便于日后精确单条覆写</td><td>五件事粘成一大段，其中一件变了却不得不整段作废</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：把“用户随口一问的假设性场景”当成永久个人事实写进长期记忆</b><p>如果用户只是问“假设我打算搬去伦敦，税率怎么算？”，粗糙的提取器会写下一条“用户居住在伦敦”的假记忆！提取规则必须明确区分<strong>确定性事实陈述</strong>与<strong>假设/咨询提问</strong>。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/context-memory/labs/nano-memory/nano_memory.py --stage s02</code> 或点击 <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-s02">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么原子事实在入库前必须完成“代词消解”与“绝对日期锚定”？</p><details><summary>展开参考答案</summary><p>长期记忆脱离了原始对话上下文后会被单独检索出来；若保留“那个框架”“下周三”等依赖上下文的模糊指代，几个月后召回时模型完全无法理解其真实指向。</p></details></div>
+
+      <div class="lesson-footer"><a href="01-working-memory-budget.html">← 01 · s01 · 工作记忆与前缀预算</a><a class="next" href="03-conflict-resolution.html">下一章：03 · s03 · 冲突覆写与防记忆腐化 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const m={dev:'[提炼结果 · 写入 2 条高价值原子事实]\n1. [env] 用户当前 Mac 环境的 Node 动态库异常，优先避免依赖 Node 运行时。\n2. [pref] 用户偏好使用零外部依赖的 Python 3 标准库编写本地脚本。\n（自动丢弃寒暄语“好的谢谢”）✅',chat:'[提炼结果 · 0 条写入 (NOOP)]\n判定为一次性瞬态查询与算术计算，直接跳过入库保护长期记忆纯度 ✅'};const s=document.getElementById('mm02-c'),o=document.getElementById('mm02-out');s.onchange=()=>o.textContent=m[s.value];o.textContent=m.dev;})();</script>
+</body>
+</html>

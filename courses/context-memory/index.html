@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="深入剖析跨会话 AI 长期记忆系统：覆盖四层记忆架构、工作记忆预算、事实提炼、冲突覆写与防记忆腐化、Graphiti 双时态知识图谱（valid_at/invalid_at）、Letta/MemGPT 虚拟内存分页、艾宾浩斯遗忘衰减与多租户隐私隔离，配套 nano-memory 实战。">
+  <title>06 · Context 与长期记忆工程体系 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../assets/style.css">
+  <link rel="stylesheet" href="course.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../index.html">工作台</a>
+      <a href="../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../playground.html">演练场</a>
+      <a href="../../study.html">自测台</a>
+      <a href="../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main>
+    <section class="course-hero">
+      <div class="eyebrow"><i></i> TRACK 06 / CONTEXT &amp; LONG-TERM MEMORY ENGINEERING <span><a href="../../index.html">↖ 返回 AI Fieldnotes 工作台</a></span></div>
+      <div class="course-hero-grid">
+        <div>
+          <div class="course-label">CONTEXT &amp; LONG-TERM MEMORY ENGINEERING</div>
+          <h1>Context 与长期记忆<br><em>工程体系</em>。</h1>
+          <p>窗口扩大到 1M 并不等于“模型有了长期记忆”——把过去三个月的聊天记录全塞进上下文既贵又慢，还会被过时事实严重污染。本专题深度拆解 <strong>Mem0 / Zep (Graphiti) / Letta (MemGPT)</strong> 三大流派，系统攻克记忆提炼、冲突覆写、双时态图谱与虚拟内存分页，配套可运行 <code>nano-memory</code>。</p>
+          <div class="course-facts">
+            <span><b>8</b> 章体系深潜</span>
+            <span><b>s01→s06</b> 渐进式工程层</span>
+            <span><b>nano-memory</b> 可运行实战套件</span>
+          </div>
+          <div class="course-hero-actions">
+            <a class="primary" href="chapters/00-memory-taxonomy.html">从第 00 章全景开始 →</a>
+            <a class="btn-secondary" href="../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py">站内阅读 nano_memory.py 源码</a>
+          </div>
+        </div>
+        <div class="course-stamp">
+          <div class="stamp-ring">TRACK 06 <small>MEM0 · GRAPHITI · LETTA</small></div>
+          <div class="stamp-copy">Distill Facts.<br>Resolve Conflicts.<br>Expire Stale Memory.<span>— Mem0 / Zep (Graphiti) / Letta (MemGPT)</span></div>
+          <div class="wb-progress-wrap" data-track-progress="context-memory">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="course-disclaimer">本专题围绕开源代表项目 <a href="https://github.com/mem0ai/mem0" target="_blank" rel="noreferrer">Mem0</a>、<a href="https://github.com/getzep/graphiti" target="_blank" rel="noreferrer">Zep / Graphiti</a> 与 <a href="https://github.com/letta-ai/letta" target="_blank" rel="noreferrer">Letta (MemGPT)</a> 的核心源码与生产实践整理，并配套零依赖 Python 3 递进式实战套件 <code>courses/context-memory/labs/nano-memory/</code>。</div>
+    </section>
+
+    <section id="architecture" class="section course-map">
+      <div class="section-head">
+        <div><div class="kicker">SYSTEM ANATOMY / 核心架构总图</div><h2>一句话看穿 Context &amp; Memory 的工程主干</h2></div>
+        <a class="text-link" href="chapters/01-working-memory-budget.html">直接进入 s01 第一层 →</a>
+      </div>
+      <div class="map-grid">
+        <div class="map-sidebar"><span>WORKING</span><b>Token Budget &amp; Prefix</b><small>守住静态前缀缓存，按优先级装配当前任务工作记忆</small><span>EXTRACTION</span><b>Mem0 Fact Distillation</b><small>从原始对话提炼原子事实并执行 ADD / UPDATE / DELETE / NOOP</small><span>TEMPORAL</span><b>Graphiti Bi-Temporal</b><small>为实体关系标注 valid_at / invalid_at 支持历史时间旅行</small><span>PAGING</span><b>Letta OS Virtual Memory</b><small>Core Memory 常驻 + Archival 主动换入换出与遗忘衰减</small></div>
+        <div class="map-diagram">
+          <div class="map-label">FOUR-TIER MEMORY LIFECYCLE &amp; TEMPORAL GRAPH STACK</div>
+          <div class="pipeline-visual"><div class="pipe-node">Raw Multi-Session Conversations &amp; Tool Observations<small>高噪音原始对话流，不可直接原样永久留存</small></div><i>↓</i><div class="pipe-node">Fact Extractor &amp; Conflict Resolver (ADD / UPDATE / DELETE)<small>对比存量记忆向量与实体，自动合并重复、覆写变更事实</small></div><i>↓</i><div class="pipe-node">Bi-Temporal Memory Graph + Core/Archival Paging Store<small>双时态边保留演变轨迹 · 核心工作区与海量归档区按需分页</small></div><i>↓</i><div class="pipe-node pipe-final">Decay-Weighted &amp; Tenant-Isolated Context Assembler<small>按相关性 × 新鲜度 × 访问频次召回，严守用户/项目隔离边界</small></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section"><div class="section-head"><div><div class="kicker">WORKING &amp; EPISODIC / 四层记忆全景与事实验证提炼</div><h2>记忆分类学、工作区预算治理与情景事实提炼</h2></div><span class="section-index">00 — 02</span></div><div class="chapter-list"><a class="chapter" href="chapters/00-memory-taxonomy.html"><span class="chapter-no">00</span><div><small>OVERVIEW · MEMORY TAXONOMY</small><b>为什么 1M 上下文替代不了记忆系统：四层记忆架构全景</b><p>建立四层 AI 记忆分类学，剖析长窗口替代不了结构化记忆系统的三大工程原因（成本、注意力稀释与事实冲突）。</p></div><span class="chapter-meta">约 30 分钟 ↗</span></a><a class="chapter" href="chapters/01-working-memory-budget.html"><span class="chapter-no">01</span><div><small>LAYER S01 · WORKING MEMORY BUDGETING</small><b>s01 · 工作记忆装配器：Token 预算切片、优先级抢占与 Prefix Cache 守恒</b><p>实现确定性 Token 预算分配器，平衡静态系统前缀缓存命中与动态长期记忆召回条数。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a><a class="chapter" href="chapters/02-episodic-fact-distillation.html"><span class="chapter-no">02</span><div><small>LAYER S02 · ATOMIC FACT EXTRACTION</small><b>s02 · 情景记忆与原子事实提炼：Mem0 如何把冗长闲聊浓缩为高信噪比事实</b><p>剖析 Mem0 原子事实抽取提示词设计与噪音过滤门禁，实战构建从对话流提炼结构化记忆的管线。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">CONFLICTS, GRAPH &amp; PAGING / 冲突覆写、双时态图谱与虚拟内存</div><h2>防记忆腐化、Graphiti 双时态边与 Letta 分页换入换出</h2></div><span class="section-index">03 — 05</span></div><div class="chapter-list"><a class="chapter" href="chapters/03-conflict-resolution.html"><span class="chapter-no">03</span><div><small>LAYER S03 · CONFLICT RESOLUTION</small><b>s03 · 冲突消解与记忆更新状态机：ADD / UPDATE / DELETE / NOOP 彻底根治记忆腐化</b><p>实现 Mem0 核心的四态记忆更新引擎，彻底消灭重复冗余与新旧事实矛盾。</p></div><span class="chapter-meta">约 40 分钟 ↗</span></a><a class="chapter" href="chapters/04-bitemporal-memory-graph.html"><span class="chapter-no">04</span><div><small>LAYER S04 · BI-TEMPORAL MEMORY GRAPH</small><b>s04 · 双时态知识图谱记忆（Zep / Graphiti）：valid_at 与时间旅行查询</b><p>彻底讲透 Graphiti 双时态边（Bi-Temporal Edge）模型，实现既无当前冲突又能回溯任意历史时间点真相的记忆图谱。</p></div><span class="chapter-meta">约 40 分钟 ↗</span></a><a class="chapter" href="chapters/05-os-paging-letta-memgpt.html"><span class="chapter-no">05</span><div><small>LAYER S05 · SELF-EDITING MEMORY PAGING</small><b>s05 · 操作系统虚拟内存隐喻：Letta (MemGPT) 自主管理 Core 与 Archival 分页</b><p>剖析 Letta/MemGPT 的 Core Memory 固定块与 Archival Memory 分页检索机制，对比被动检索与主动记忆管理的适用边界。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a></div></section><section class="section"><div class="section-head"><div><div class="kicker">DECAY &amp; CAPSTONE / 遗忘衰减、隐私合规与 nano-memory 合体</div><h2>Mem0 / Zep / Letta 深度横评与全栈可运行实战</h2></div><span class="section-index">06 — 07</span></div><div class="chapter-list"><a class="chapter" href="chapters/06-decay-privacy-and-landscape.html"><span class="chapter-no">06</span><div><small>LAYER S06 · DECAY, PRIVACY &amp; LANDSCAPE</small><b>s06 · 遗忘曲线、多租户隐私隔离与 Mem0 / Zep / Letta 架构横评</b><p>实现类艾宾浩斯遗忘衰减排序公式与租户硬隔离校验，横评 Mem0、Zep/Graphiti 与 Letta 的工程取舍。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a><a class="chapter" href="chapters/07-nano-memory-capstone.html"><span class="chapter-no">07</span><div><small>CAPSTONE · NANO-MEMORY INTEGRATED</small><b>从 0 到 1 复刻 nano-memory：融合 Mem0、Graphiti 与 Letta 的六层长期记忆引擎</b><p>完整验证 nano-memory 六层代码与自动化单元测试，掌握为任何 Agent 加装长期记忆引擎的落地方法。</p></div><span class="chapter-meta">约 45 分钟 ↗</span></a></div></section>
+
+    <section class="course-bottom">
+      <div><div class="kicker">BUILD TO UNDERSTAND</div><h2>理论透彻，更要<em>亲手跑通 nano-memory 实战闭环。</em></h2></div>
+      <div><p>每一章对应 <code>courses/context-memory/labs/nano-memory/nano_memory.py</code> 中的一层独立可测机制（支持 <code>--stage s01..s06</code> 分阶段运行），读完即刻验证不变量。</p><a href="chapters/07-nano-memory-capstone.html">直达第 07 章全栈合体复盘 →</a></div>
+    </section>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> Track 06 Context 与长期记忆工程体系</span>
+    <span><a href="../../graph.html">查看全栈知识图谱 →</a> · <a href="../../index.html">工作台首页 ↑</a></span>
+  </footer>
+  <script src="../../assets/catalog.js"></script>
+  <script src="../../assets/workbench.js"></script>
+</body>
+</html>

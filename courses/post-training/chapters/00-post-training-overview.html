@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="建立现代大模型后训练三阶段全景，明确业务何时该停留在 Prompt/RAG，何时启动小模型蒸馏与 RLVR。">
+  <title>00 · 后训练工程全景：什么时候该微调，为什么“SFT 冷启动 + RLVR”成为现代范式 · Post-Training &amp; RLVR · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 开源模型后训练与 Agent RL 数据飞轮 总览</a><div class="nav-group-label">后训练全景、拒绝采样与显存精算</div><a class="selected" href="00-post-training-overview.html">00 · 后训练与数据飞轮全景</a><a href="01-trajectory-rejection-sampling.html">01 · s01 · 轨迹拒绝采样（RFT）</a><a href="02-sft-lora-qlora-vram.html">02 · s02 · SFT 与 LoRA 显存预算</a><div class="nav-group-label">偏好对齐、可验证强化与防作弊</div><a href="03-dpo-simpo-alignment.html">03 · s03 · DPO / SimPO 偏好对齐</a><a href="04-rlvr-and-grpo-math.html">04 · s04 · RLVR 与 GRPO 组内优势</a><a href="05-agentic-rl-reward-hacking.html">05 · s05 · 多轮 Agentic RL 与防作弊</a><div class="nav-group-label">训练框架横评与 nano-rlvr 合体</div><a href="06-post-training-frameworks.html">06 · s06 · 四大训练框架横评</a><a href="07-nano-rlvr-capstone.html">07 · 07 · nano-rlvr 全栈合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 00 <span>TRACK 07 · 后训练全景、拒绝采样与显存精算 · 约 30 分钟</span></div>
+      <h1>后训练工程全景：什么时候该微调，为什么“SFT 冷启动 + RLVR”成为现代范式</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>OVERVIEW · WHEN TO FINE-TUNE VS PROMPT</span><span>verl / OpenRLHF / TRL / Unsloth</span></div>
+        <div class="motto-quote">“Prompting explores the frontier; post-training distills that frontier into cheap, fast weights.”</div>
+        <div class="motto-sub">厘清 Prompt / RAG / SFT / DPO / RLVR 的适用边界：绝不用微调去背诵易变事实，只用后训练固化高频格式、领域风格与可验证推理策略。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/post-training/labs/nano-rlvr/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/post-training/labs/nano-rlvr/nano_rlvr.py#stage-top" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_rlvr.py 源码 ↗</a></span>
+          <strong>全局鸟瞰 · 准备进入 s01</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node" href="01-trajectory-rejection-sampling.html"><small>s01</small><b>s01 · 轨迹拒绝采样（RFT）</b></a><a class="onion-node" href="02-sft-lora-qlora-vram.html"><small>s02</small><b>s02 · SFT 与 LoRA 显存预算</b></a><a class="onion-node" href="03-dpo-simpo-alignment.html"><small>s03</small><b>s03 · DPO / SimPO 偏好对齐</b></a><a class="onion-node" href="04-rlvr-and-grpo-math.html"><small>s04</small><b>s04 · RLVR 与 GRPO 组内优势</b></a><a class="onion-node" href="05-agentic-rl-reward-hacking.html"><small>s05</small><b>s05 · 多轮 Agentic RL 与防作弊</b></a><a class="onion-node" href="06-post-training-frameworks.html"><small>s06</small><b>s06 · 四大训练框架横评</b></a></div>
+      </div>
+      
+      <p class="lead">很多团队一上来就想“拿公司全部文档微调一个大模型”，结果花了数万元算力训出一个既会胡说八道、又记不住最新价格表的残次品。现代后训练的铁律非常清晰：<strong>知识检索交给 RAG，行为模式与专精推理才交给后训练</strong>。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：监督学习、KL 散度约束与策略梯度</summary>
+        <p>后训练本质是在不破坏预训练通用语言能力（KL 惩罚）的前提下，重塑输出概率分布。</p>
+        <a href="../../../foundations/math-and-ml.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/post-training/labs/nano-rlvr/nano_rlvr.py#stage-top">在站内源码阅读器打开 <code>nano_rlvr.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p>2025–2026 年的工业界共识已收敛为三步曲：1) <strong>SFT 冷启动</strong>（教会工具格式与基本范式）；2) <strong>DPO/SimPO</strong>（微调语气与安全拒答边界）；3) <strong>RLVR（Reinforcement Learning with Verifiable Rewards）</strong>（在代码、数学、SQL、工单路由等有客观对错的场景里，用确定性校验器驱动模型自主突破教师上限）。</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>MODERN THREE-STAGE POST-TRAINING STACK</span><span>数据质量永远比算力规模重要 10 倍</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>Stage 1 · Cold-Start SFT</strong><span>1k–10k 极净轨迹教会 JSON/工具格式与基本解题骨架</span></div><div class="arch-box"><strong>Stage 2 · Preference (DPO/SimPO)</strong><span>正负样本成对拉大好坏回复对数概率差距</span></div><div class="arch-box"><strong>Stage 3 · RLVR / GRPO</strong><span>用单测/编译器/规则引擎给真实客观奖励，突破模仿上限</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-rlvr</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/post-training/labs/nano-rlvr/nano_rlvr.py · 阶段 00 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>def should_post_train(monthly_tokens_m: float, task_verifiable: bool, knowledge_changes_daily: bool) -&gt; str:
+    if knowledge_changes_daily:
+        return &#x27;USE_RAG_FIRST (Facts change too fast for weights)&#x27;
+    if monthly_tokens_m &gt;= 500 and task_verifiable:
+        return &#x27;POST_TRAIN_SFT_PLUS_RLVR (High ROI distillation)&#x27;
+    return &#x27;PROMPT_AND_EVAL_FIRST&#x27;</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="pt00-lab"><div class="lab-head"><span>INTERACTIVE ROI CALCULATOR · API VS DISTILLED 8B MODEL</span><b>对比直接调用昂贵闭源旗舰 API 与蒸馏 8B 私有部署的月度成本拐点</b></div><div class="lab-grid-inputs"><label>每月处理总 Token 量（百万 M）<input type="range" id="pt00-t" min="50" max="2000" step="50" value="400"></label></div><pre id="pt00-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>先有 Eval 再训模型</td><td>启动任何微调前必须先建好 Track 05 的独立隐藏评测集</td><td>训练 Loss 降得很漂亮，上线一测实际业务指标反而倒退 15%</td></tr><tr><td>知识与行为解耦</td><td>动态业务事实走 RAG，固定输出协议与领域推理走权重</td><td>商品价格一变就得重新训模型，维护成本直接失控</td></tr><tr><td>监控通用能力遗忘</td><td>每次微调必测 10% 通用指令遵循与安全拒答基准</td><td>灾难性遗忘（Catastrophic Forgetting）让模型除了背诵模板啥都不会</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：还没把 Prompt 和工具描述（ACI）优化到 80 分，就急着租 8 张 H100 搞微调</b><p>垃圾输入喂进微调只会得到更贵的垃圾模型。先用旗舰闭源模型 + 精良 Prompt 跑通高分基线并攒下数千条高质量通过轨迹，再启动小模型蒸馏才是正道。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/post-training/labs/nano-rlvr/nano_rlvr.py --stage all</code> 或点击 <a href="../../../reader.html?doc=courses/post-training/labs/nano-rlvr/nano_rlvr.py#stage-top">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么说 RLVR（可验证奖励强化学习）特别适合代码修复、SQL 生成与结构化工具调用等工程任务？</p><details><summary>展开参考答案</summary><p>这些任务天然具备 100% 客观、可自动化低成本运行的外部校验器（如单元测试、SQL 执行比对、Schema 校验），无需训练易被钻空子的神经网络 Reward Model 即可大规模提供精准奖惩信号。</p></details></div>
+
+      <div class="lesson-footer"><a href="../index.html">← 返回专题总览</a><a class="next" href="01-trajectory-rejection-sampling.html">下一章：01 · s01 · 轨迹拒绝采样（RFT） →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const s=document.getElementById('pt00-t'),o=document.getElementById('pt00-out');function c(){const m=+s.value,api=Math.round(m*6.5),selfHost=2200+Math.round(m*0.35);o.textContent=`月流量 ${m}M Token 成本估算：\n• 闭源旗舰 API 账单：约 $${api.toLocaleString()} / 月\n• 蒸馏 8B 私有部署（含训练分摊 + 推理卡）：约 $${selfHost.toLocaleString()} / 月\n→ 建议：${api>selfHost*1.3?'已越过 ROI 拐点，启动 SFT+RLVR 蒸馏立省 '+Math.round((1-selfHost/api)*100)+'% ✅':'当前流量偏小，优先打磨 Prompt + Prefix Cache 更划算'}`;}s.oninput=c;c();})();</script>
+</body>
+</html>

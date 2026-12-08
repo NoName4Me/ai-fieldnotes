@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="实现 Mem0 核心的四态记忆更新引擎，彻底消灭重复冗余与新旧事实矛盾。">
+  <title>03 · s03 · 冲突消解与记忆更新状态机：ADD / UPDATE / DELETE / NOOP 彻底根治记忆腐化 · Context &amp; Memory · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← Context 与长期记忆工程体系 总览</a><div class="nav-group-label">四层记忆全景与事实验证提炼</div><a href="00-memory-taxonomy.html">00 · 四层记忆全景与边界</a><a href="01-working-memory-budget.html">01 · s01 · 工作记忆与前缀预算</a><a href="02-episodic-fact-distillation.html">02 · s02 · 原子事实提炼管线</a><div class="nav-group-label">冲突覆写、双时态图谱与虚拟内存</div><a class="selected" href="03-conflict-resolution.html">03 · s03 · 冲突覆写与防记忆腐化</a><a href="04-bitemporal-memory-graph.html">04 · s04 · 双时态知识图谱 Graphiti</a><a href="05-os-paging-letta-memgpt.html">05 · s05 · 虚拟内存分页 Letta/MemGPT</a><div class="nav-group-label">遗忘衰减、隐私合规与 nano-memory 合体</div><a href="06-decay-privacy-and-landscape.html">06 · s06 · 遗忘衰减与三大流派横评</a><a href="07-nano-memory-capstone.html">07 · 07 · nano-memory 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 03 <span>TRACK 06 · 冲突覆写、双时态图谱与虚拟内存 · 约 40 分钟</span></div>
+      <h1>s03 · 冲突消解与记忆更新状态机：ADD / UPDATE / DELETE / NOOP 彻底根治记忆腐化</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s03 · ANTI-STALENESS RECONCILIATION</span><span>Mem0 / Zep (Graphiti) / Letta (MemGPT)</span></div>
+        <div class="motto-quote">“Append-only semantic memory rots; reconcile every new fact against existing memory before writing.”</div>
+        <div class="motto-sub">拆解 Mem0 最核心的“先查旧再决断”写入状态机：每次提炼出新事实，先召回最相似的存量记忆，精准执行 <code>ADD / UPDATE / DELETE / NOOP</code>。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-s03" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_memory.py 源码 ↗</a></span>
+          <strong>当前点亮：s03</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-past" href="01-working-memory-budget.html"><small>s01</small><b>s01 · 工作记忆与前缀预算</b></a><a class="onion-node is-past" href="02-episodic-fact-distillation.html"><small>s02</small><b>s02 · 原子事实提炼管线</b></a><a class="onion-node is-current" href="03-conflict-resolution.html"><small>s03</small><b>s03 · 冲突覆写与防记忆腐化</b></a><a class="onion-node" href="04-bitemporal-memory-graph.html"><small>s04</small><b>s04 · 双时态知识图谱 Graphiti</b></a><a class="onion-node" href="05-os-paging-letta-memgpt.html"><small>s05</small><b>s05 · 虚拟内存分页 Letta/MemGPT</b></a><a class="onion-node" href="06-decay-privacy-and-landscape.html"><small>s06</small><b>s06 · 遗忘衰减与三大流派横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>只增不改的记忆库在三个月后同时存着“偏好 A 框架”“改用 B 框架”“放弃 B 用 C”三条矛盾记忆，模型当场精神分裂。</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>引入冲突消解器 <code>MemoryReconciler</code>，按实体键或相似度检出冲突并原子执行新增、覆写更新、删除或幂等跳过。</p></div>
+</div>
+      <p class="lead">只往向量库里不断 <code>ADD</code> 新事实是最容易犯的架构错误：人的偏好、项目技术栈与团队分工都在持续变化。真正的长期记忆系统本质上是一台<strong>语义级增量对账引擎</strong>。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：数据库 UPSERT、幂等性与状态对账</summary>
+        <p>通过读取-比对-条件更新保证每个逻辑事实键在活跃视图中仅保留最新一致版本。</p>
+        <a href="../../../foundations/data-and-retrieval.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-s03">在站内源码阅读器打开 <code>nano_memory.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p>当新事实 <code>F_new</code> 到达时，系统先检索 Top-K 存量相关记忆，由消解器输出精确操作码：<strong>NOOP</strong>（已存在完全等价事实，拒绝重复膨胀）、<strong>ADD</strong>（全新主题）、<strong>UPDATE</strong>（更新/细化旧事实并保留修订历史）或 <strong>DELETE</strong>（明确否定推翻旧事实）。</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>MEM0 FOUR-OP RECONCILIATION ENGINE</span><span>检索存量 Top-K → 冲突比对 → 原子执行 ADD / UPDATE / DELETE / NOOP</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>NOOP (Dedup)</strong><span>语义重复直接跳过，防止库中堆满 15 条一模一样的偏好</span></div><div class="arch-box"><strong>UPDATE (Supersede)</strong><span>新事实精准覆盖旧事实并递增版本号，旧版归档审计</span></div><div class="arch-box"><strong>DELETE (Retract)</strong><span>用户明确否认或项目下线时立刻清除失效记忆</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-memory</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/context-memory/labs/nano-memory/nano_memory.py · 阶段 03 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>def reconcile_fact(store: dict[str, dict], key: str, value: str) -&gt; str:
+    if key not in store:
+        store[key] = {&#x27;value&#x27;: value, &#x27;version&#x27;: 1}
+        return &#x27;ADD&#x27;
+    if store[key][&#x27;value&#x27;] == value:
+        return &#x27;NOOP&#x27;
+    store[key] = {&#x27;value&#x27;: value, &#x27;version&#x27;: store[key][&#x27;version&#x27;] + 1}
+    return &#x27;UPDATE&#x27;</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="mm03-lab"><div class="lab-head"><span>INTERACTIVE RECONCILER · ADD / UPDATE / DELETE / NOOP</span><b>假设库中已有记忆：“主力数据库 = MySQL”，输入不同新事件观察对账结果</b></div><div class="lab-grid-inputs"><label>新到达的提炼事实<select id="mm03-ev"><option value="same">“我们后端依然在用 MySQL”</option><option value="upd">“核心订单库已经全量迁移到 PostgreSQL 16”</option><option value="del">“这个老项目已彻底下线，以后不用再记它的数据库配置了”</option><option value="add">“我们的前端统一使用 Tailwind CSS”</option></select></label></div><pre id="mm03-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>冲突写回事务原子性</td><td>先查后改需防并发写入同一用户档案的竞态覆写</td><td>两条并发消息同时更新导致后一条把前一条刚加的偏好冲掉</td></tr><tr><td>保留旧值审计轨迹</td><td>UPDATE 时在历史表留痕旧值，支持误覆盖回滚</td><td>提取器偶发误判把重要长期记忆覆盖后无法恢复</td></tr><tr><td>明确陈述优先于推断</td><td>用户显式声明永远覆盖系统早期隐式推断</td><td>系统死抱早期猜测不放，用户反复纠正依然不改</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：直接靠“按时间倒序取最新 5 条”掩盖冲突而不真正清理旧记忆</b><p>如果旧矛盾记忆还留在向量库里，只要某次提问的词面恰好更贴近旧记忆，向量检索依然会把过期一年的错误结论排在第一名拉出来误导模型！必须在写入端根除活跃冲突。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/context-memory/labs/nano-memory/nano_memory.py --stage s03</code> 或点击 <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-s03">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么说 <code>NOOP</code>（幂等跳过）操作和 <code>UPDATE</code> 同等重要？</p><details><summary>展开参考答案</summary><p>用户会在几十次会话里反复提及自己的高频偏好；没有 <code>NOOP</code> 去重，向量库很快会被同一事实的 20 个近义变体填满，导致 Top-5 召回全被同一句话占满而挤掉其他 4 条关键信息。</p></details></div>
+
+      <div class="lesson-footer"><a href="02-episodic-fact-distillation.html">← 02 · s02 · 原子事实提炼管线</a><a class="next" href="04-bitemporal-memory-graph.html">下一章：04 · s04 · 双时态知识图谱 Graphiti →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const m={same:'[裁决：NOOP] 与存量记忆语义等价 → 刷新访问时间戳但绝不重复插入新条目 ✅',upd:'[裁决：UPDATE · v1 -> v2] 将 active 事实原子更新为 “PostgreSQL 16”，旧值 MySQL 移入归档历史 ✅',del:'[裁决：DELETE] 从活跃记忆索引彻底移除老项目数据库记录 ✅',add:'[裁决：ADD · v1] 无冲突存量键，新建独立事实条目（前端 = Tailwind CSS）✅'};const s=document.getElementById('mm03-ev'),o=document.getElementById('mm03-out');s.onchange=()=>o.textContent=m[s.value];o.textContent=m.upd;})();</script>
+</body>
+</html>

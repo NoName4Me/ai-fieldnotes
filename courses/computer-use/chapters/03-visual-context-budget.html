@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="量化多步 GUI 会话的视觉 Token 平方级膨胀，实现滑动窗口截图裁剪与图像尺寸归一化预算控制。">
+  <title>03 · s03 · 视觉上下文预算治理：分辨率降采样、关键帧去重与历史截图自动 GC · Computer-Use GUI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 多模态与 GUI Computer-Use 智能体 总览</a><div class="nav-group-label">混合感知、视觉接地与坐标归一化</div><a href="00-computer-use-overview.html">00 · Computer-Use 工程全景</a><a href="01-hybrid-perception-som.html">01 · s01 · AXTree 与 SoM 视觉接地</a><a href="02-atomic-gui-action-space.html">02 · s02 · 原子动作与坐标归一化</a><div class="nav-group-label">视觉预算、高危门禁与自愈熔断</div><a class="selected" href="03-visual-context-budget.html">03 · s03 · 视觉上下文预算治理</a><a href="04-high-risk-action-guard.html">04 · s04 · 防误点安全门禁与接管</a><a href="05-async-wait-and-loop-breaker.html">05 · s05 · 异步等待与死循环熔断</a><div class="nav-group-label">四大标杆横评与 nano-gui-agent 合体</div><a href="06-computer-use-landscape.html">06 · s06 · 四大 Computer-Use 生态横评</a><a href="07-nano-gui-agent-capstone.html">07 · 07 · nano-gui-agent 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 03 <span>TRACK 08 · 视觉预算、高危门禁与自愈熔断 · 约 35 分钟</span></div>
+      <h1>s03 · 视觉上下文预算治理：分辨率降采样、关键帧去重与历史截图自动 GC</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s03 · SCREENSHOT GC &amp; BUDGET CONTROL</span><span>Browser-Use / Playwright MCP / UI-TARS / OSWorld</span></div>
+        <div class="motto-quote">“Keep the last 2–3 screenshots sharp; collapse older frames into concise action-result summaries.”</div>
+        <div class="motto-sub">解决多模态 GUI Agent 跑 15 步就账单爆炸与显存溢出的核心机制：截图缩放上限、相似帧去重，以及滑动窗口自动垃圾回收旧截图。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py#stage-s03" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_gui_agent.py 源码 ↗</a></span>
+          <strong>当前点亮：s03</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-past" href="01-hybrid-perception-som.html"><small>s01</small><b>s01 · AXTree 与 SoM 视觉接地</b></a><a class="onion-node is-past" href="02-atomic-gui-action-space.html"><small>s02</small><b>s02 · 原子动作与坐标归一化</b></a><a class="onion-node is-current" href="03-visual-context-budget.html"><small>s03</small><b>s03 · 视觉上下文预算治理</b></a><a class="onion-node" href="04-high-risk-action-guard.html"><small>s04</small><b>s04 · 防误点安全门禁与接管</b></a><a class="onion-node" href="05-async-wait-and-loop-breaker.html"><small>s05</small><b>s05 · 异步等待与死循环熔断</b></a><a class="onion-node" href="06-computer-use-landscape.html"><small>s06</small><b>s06 · 四大 Computer-Use 生态横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>每走一步就把一张 2,000 Token 的高清 PNG 永久留在对话历史里，走到第 25 步单次请求就携带 50,000 视觉 Token，又慢又贵！</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>构建 <code>VisualContextPruner</code>：严格只保留最近 <code>K=2</code> 帧截图载荷，更早的视觉帧自动降级为 1 行文本动作摘要。</p></div>
+</div>
+      <p class="lead">在纯文本 Agent 中，20 步交互不过 15K Token；但在 GUI Agent 中，如果不对历史截图做裁剪，第 1 步的截图会被重复发给模型 20 次——总视觉 Token 呈<strong>等差数列平方级增长</strong>！一次 20 步任务轻轻松松烧掉 40 万输入 Token。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：多模态 Patch Token 计费与滑动窗口裁剪</summary>
+        <p>按 <code>1280×720</code> 或 <code>1024×768</code> 规范缩放截图，在清晰识别 12px 文字与控制 Patch 数之间取得黄金平衡。</p>
+        <a href="../../../foundations/llm-and-inference.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py#stage-s03">在站内源码阅读器打开 <code>nano_gui_agent.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p><strong>黄金三招压降 85% 视觉账单：</strong>1) <strong>入口统一缩放</strong>（长边压到 1280px 以内，既看得清小号表单文字，又把单帧 Token 锁死在 ~1,100 tok）；2) <strong>滑动窗口保留最近 2–3 帧原图</strong>，更早帧用 <code>[Frame #3 pruned: clicked Submit, page navigated to /checkout]</code> 替代；3) <strong>画面无变化时跳过重复入栈</strong>。</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>VISUAL CONTEXT PRUNING PIPELINE</span><span>长边限幅 1280px → 仅留最近 K=2 帧原图 → 旧帧折叠为文字摘要</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>Resolution Cap</strong><span>将 4K 截图等比缩至 1280×720，清晰度够用且单帧 Token 立降 70%</span></div><div class="arch-box"><strong>Sliding Image Window</strong><span>历史只留最近 2 帧完整图像，杜绝 20 张旧图反复重传</span></div><div class="arch-box"><strong>Frame Diff Dedup</strong><span>点击未引起页面变化时合并帧，避免塞满一模一样的废图</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-gui-agent</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py · 阶段 03 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>def prune_visual_history(turns: list[dict], keep_last_images: int = 2) -&gt; list[dict]:
+    cutoff = max(0, len(turns) - keep_last_images)
+    out = []
+    for i, t in enumerate(turns):
+        if i &lt; cutoff and t.get(&#x27;image_tokens&#x27;, 0) &gt; 0:
+            out.append({**t, &#x27;image_tokens&#x27;: 0, &#x27;note&#x27;: f&#x27;[pruned frame #{i+1}]&#x27;})
+        else:
+            out.append(t)
+    return out</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="cu03-lab"><div class="lab-head"><span>INTERACTIVE VISUAL BUDGET SIMULATOR</span><b>对比“全量保留所有历史截图”与“仅留最近 2 帧原图”在 20 步任务中的总视觉 Token 消耗</b></div><div class="lab-grid-inputs"><label>GUI 任务总步数<input type="range" id="cu03-n" min="5" max="30" value="20"></label><label>滑动窗口保留原图帧数 K<input type="range" id="cu03-k" min="1" max="5" value="2"></label></div><pre id="cu03-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>保留足够近期视觉上下文</td><td>至少保留最近 2 帧（动作前 + 动作后）以便模型对比变化</td><td>只留 1 帧会导致模型看不出自己上一步点击到底有没有生效</td></tr><tr><td>剪图不剪文字记忆</td><td>裁剪掉旧图片二进制后必须保留当步的动作与结果文字摘要</td><td>把整轮直接删光会导致模型失忆重复执行已做过的步骤</td></tr><tr><td>局部放大裁剪（Zoom-in）</td><td>面对密集小字表格提供按区域局部高清裁剪工具而非全局传 4K</td><td>全局传 4K 烧穿预算，全局缩太小又看不清发票明细数字</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：为了保留 Prefix Cache 而不敢裁剪早期截图，结果让 30 张高清图一路堆到上下文上限</b><p>注意权衡：早期视觉帧对当前界面几乎毫无决策价值，且每步都在占用昂贵的多模态编码算力。采用每 5 步批量滚动折叠（Batch Pruning）既能享受短窗缓存，又能把总视觉 Token 压低 80% 以上。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py --stage s03</code> 或点击 <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py#stage-s03">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么在 GUI Agent 中至少需要同时保留“最近 2 帧截图（而非仅保留最新 1 帧）”？</p><details><summary>展开参考答案</summary><p>仅看最新 1 帧无法直观感知界面刚刚发生了什么变化（例如滚动条到底动了没有、下拉菜单是不是刚刚才弹出来）；保留前 1 帧 + 当前帧能让模型清晰验证上一步动作的因果效果。</p></details></div>
+
+      <div class="lesson-footer"><a href="02-atomic-gui-action-space.html">← 02 · s02 · 原子动作与坐标归一化</a><a class="next" href="04-high-risk-action-guard.html">下一章：04 · s04 · 防误点安全门禁与接管 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const n=+$('cu03-n').value,k=+$('cu03-k').value,per=1200;const naive=Math.round((n*(n+1)/2)*per);let pruned=0;for(let i=1;i<=n;i++)pruned+=Math.min(i,k)*per;$('cu03-out').textContent=`${n} 步 GUI 任务累计视觉输入 Token：\n• 不裁剪全量留存：${naive.toLocaleString()} Tokens ❌\n• 滑动窗口保留最近 ${k} 帧：${pruned.toLocaleString()} Tokens（狂省 ${Math.round((1-pruned/naive)*100)}% 视觉成本 ✅）`;}$('cu03-n').oninput=$('cu03-k').oninput=c;c();})();</script>
+</body>
+</html>

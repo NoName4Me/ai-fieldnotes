@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="深度对比四大开源评测与可观测性项目的架构底座、部署难度与最佳黄金搭配。">
+  <title>06 · s06 · 开源生态源码横评：Langfuse / Arize Phoenix / Promptfoo / Inspect AI · Eval &amp; Red-Team · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← AI 评测、可观测性与红队安全工程 总览</a><div class="nav-group-label">可靠性哲学与全链路观测</div><a href="00-eval-driven-engineering.html">00 · 评测驱动开发全景</a><a href="01-otel-genai-tracing.html">01 · s01 · OTel 全链路 Trace 树</a><a href="02-deterministic-golden-evals.html">02 · s02 · 确定性断言与 Golden 集</a><div class="nav-group-label">裁判校准、红队与轨迹回归</div><a href="03-llm-as-a-judge-calibration.html">03 · s03 · Judge 偏见校准与 Kappa</a><a href="04-automated-red-teaming.html">04 · s04 · 自动化红队攻防体系</a><a href="05-agent-trajectory-evals.html">05 · s05 · Agent 轨迹评测与故障回放</a><div class="nav-group-label">开源生态横评与 nano-eval 合体</div><a class="selected" href="06-open-source-eval-landscape.html">06 · s06 · 四大开源评测生态横评</a><a href="07-nano-eval-capstone.html">07 · 07 · nano-eval 全栈合体实战</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 06 <span>TRACK 05 · 开源生态横评与 nano-eval 合体 · 约 35 分钟</span></div>
+      <h1>s06 · 开源生态源码横评：Langfuse / Arize Phoenix / Promptfoo / Inspect AI</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s06 · STACK SELECTION &amp; CANARY GATES</span><span>Langfuse / Phoenix / Promptfoo / Inspect AI</span></div>
+        <div class="motto-quote">“Pair an online tracer with an offline CI runner — no single tool wins every stage alone.”</div>
+        <div class="motto-sub">横评四大头部开源项目架构分工，给出中小团队到大型企业的最佳实践组合与线上灰度自动回滚门禁。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/eval-observability/labs/nano-eval/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/eval-observability/labs/nano-eval/nano_eval.py#stage-s06" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_eval.py 源码 ↗</a></span>
+          <strong>当前点亮：s06</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-past" href="01-otel-genai-tracing.html"><small>s01</small><b>s01 · OTel 全链路 Trace 树</b></a><a class="onion-node is-past" href="02-deterministic-golden-evals.html"><small>s02</small><b>s02 · 确定性断言与 Golden 集</b></a><a class="onion-node is-past" href="03-llm-as-a-judge-calibration.html"><small>s03</small><b>s03 · Judge 偏见校准与 Kappa</b></a><a class="onion-node is-past" href="04-automated-red-teaming.html"><small>s04</small><b>s04 · 自动化红队攻防体系</b></a><a class="onion-node is-past" href="05-agent-trajectory-evals.html"><small>s05</small><b>s05 · Agent 轨迹评测与故障回放</b></a><a class="onion-node is-current" href="06-open-source-eval-landscape.html"><small>s06</small><b>s06 · 四大开源评测生态横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>手头散落着离线断言、Judge 与在线 Trace，但不知如何在生产选型并串成自动化 CI/CD 流水线。</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>建立覆盖在线观测（Langfuse/Phoenix）+ 离线 CI 与红队（Promptfoo）+ 复杂沙箱评测（Inspect AI）的组合矩阵与灰度门禁引擎。</p></div>
+</div>
+      <p class="lead">开源评测与可观测性生态已高度分化：有的擅长线上高并发 Trace 归档与 Prompt 版本管理，有的擅长本地 CI 快速跑红队断言，有的专为沙箱级复杂 Agent 基准而生。选对组合能帮你省掉半年自研看板的时间。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：在线可观测性存储（ClickHouse vs PostgreSQL）</summary>
+        <p>高吞吐 Trace 写入与多维聚合分析通常采用列式存储（ClickHouse）配合事务元数据库。</p>
+        <a href="../../../foundations/data-and-retrieval.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/eval-observability/labs/nano-eval/nano_eval.py#stage-s06">在站内源码阅读器打开 <code>nano_eval.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p><strong>黄金组合公式：</strong>日常应用与 RAG 团队采用 <strong>Langfuse / Arize Phoenix（线上 Trace + 成本 + 数据集回流）+ Promptfoo（本地与 PR CI 断言 + 红队扫描）</strong>；深度 Coding/Autonomous Agent 团队在此基础上叠加 <strong>Inspect AI</strong> 跑容器级隐藏测试集基准。</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>GOLDEN EVAL STACK COMPOSITION</span><span>开发期 CI 阻断 · 发版期灰度监控 · 线上 Bad Case 闭环回流</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>Langfuse / Arize Phoenix</strong><span>OpenTelemetry 原生接收、成本看板、在线打分与 Bad Case 一键入集</span></div><div class="arch-box"><strong>Promptfoo</strong><span>声明式 YAML 配置、多模型矩阵盲测与内置自动化红队攻击插件</span></div><div class="arch-box"><strong>UK AISI Inspect AI</strong><span>原生面向沙箱工具调用 Agent 的任务、Solver 与 Scorer 评测框架</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-eval</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/eval-observability/labs/nano-eval/nano_eval.py · 阶段 06 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>def release_gate_decision(pass_rate: float, asr: float, cost_delta_pct: float) -&gt; str:
+    if asr &gt; 0.0:
+        return &#x27;BLOCK_SECURITY&#x27;
+    if pass_rate &lt; 0.90 or cost_delta_pct &gt; 30.0:
+        return &#x27;HOLD_REGRESSION&#x27;
+    return &#x27;APPROVE_ROLLOUT&#x27;</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="ev06-lab"><div class="lab-head"><span>INTERACTIVE STACK PICKER · EVAL &amp; OBSERVABILITY</span><b>按团队规模与核心痛点推荐最轻量、最高 ROI 的开源评测组合</b></div><div class="lab-grid-inputs"><label>团队当前最痛的问题<select id="ev06-p"><option value="rag">痛点 1：线上 RAG 慢查询难查、不知道哪次改 Prompt 降质了</option><option value="sec">痛点 2：即将对外部客户开放，急需做 Prompt Injection 与越权红队体检</option><option value="agent">痛点 3：研发 Coding Agent，需要跑容器内隐藏单元测试与多步轨迹基准</option></select></label></div><pre id="ev06-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>Langfuse vs Phoenix 选型锚点</td><td>重产品协作、Prompt 版本管理与成本账本选 Langfuse；重 OTel 纯净标准与向量嵌入可视化诊断选 Phoenix</td><td>选错工具后被迫额外自研大量胶水面板</td></tr><tr><td>CI 门禁分层超时</td><td>PR 门禁控制在 3 分钟内，全量千题回归放夜间 Nightly Build</td><td>PR 评测跑 40 分钟导致全团队开发效率瘫痪</td></tr><tr><td>在线指标触发自动回滚</td><td>灰度 10% 期间 P95 报错率或成本异常即刻切回上一版本</td><td>灰度发现退化却靠人工第二天看周报才反应过来</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：还没建好 50 条核心 Golden 用例，就先花两个月自研华丽的内部评测平台 UI</b><p>评测系统的灵魂是高质量的<strong>数据集与断言逻辑</strong>，而不是前端图表！先用 Promptfoo + Langfuse/Phoenix 开源组合 1 天跑起来，把精力全砸在沉淀真实 Bad Case 上。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/eval-observability/labs/nano-eval/nano_eval.py --stage s06</code> 或点击 <a href="../../../reader.html?doc=courses/eval-observability/labs/nano-eval/nano_eval.py#stage-s06">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么说“在线可观测平台（Langfuse/Phoenix）”和“离线 CI 评测器（Promptfoo/Inspect）”之间必须打通数据回流管道？</p><details><summary>展开参考答案</summary><p>没有回流管道，离线评测集很快就会过时失真；把线上真实出错、被点踩或高耗时 Trace 定期脱敏导入离线 Golden 集，系统才能形成越用越稳的飞轮。</p></details></div>
+
+      <div class="lesson-footer"><a href="05-agent-trajectory-evals.html">← 05 · s05 · Agent 轨迹评测与故障回放</a><a class="next" href="07-nano-eval-capstone.html">下一章：07 · 07 · nano-eval 全栈合体实战 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const m={rag:'[推荐组合] Langfuse (或 Arize Phoenix) 接入 OTel Trace 定位瓶颈 + Promptfoo 固化 100 条 Golden 回归集 ✅',sec:'[推荐组合] Promptfoo Red-Team 自动化攻防套件 + 金丝雀令牌检测 + 零容忍 CI 门禁 ✅',agent:'[推荐组合] Inspect AI 沙箱隐藏测试集基准 + OpenTelemetry 步数/缓存账本追踪 ✅'};const s=document.getElementById('ev06-p'),o=document.getElementById('ev06-out');s.onchange=()=>o.textContent=m[s.value];o.textContent=m.rag;})();</script>
+</body>
+</html>

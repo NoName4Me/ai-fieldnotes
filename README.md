@@ -36,14 +36,30 @@
 
 深入解剖 40 层 CED、CSA2 (~890 B/tok KV)、196B Engram 与 DSpark 原理，掌握算卡、单机 8 卡与多机 PD 分离集群部署及量化混合卸载，配套 [`labs/flash-deploy-kit`](courses/model-deployment/labs/flash-deploy-kit/README.md)。
 
+### 05 · AI 评测、可观测性与红队安全工程（8 章）
+
+打通 OpenTelemetry GenAI 树状追踪、确定性 Golden 断言、LLM-as-a-Judge 偏见校准（Cohen's Kappa）、金丝雀红队攻防与 Langfuse / Arize Phoenix / Promptfoo / Inspect AI 横评，配套 [`labs/nano-eval`](courses/eval-observability/labs/nano-eval/README.md)。
+
+### 06 · Context 与长期记忆工程体系（8 章）
+
+系统拆解四层记忆分类学、缓存友好工作记忆装配、Mem0 原子事实提炼与四态冲突覆写、Zep/Graphiti 双时态知识图谱、Letta/MemGPT 虚拟内存分页与艾宾浩斯遗忘衰减，配套 [`labs/nano-memory`](courses/context-memory/labs/nano-memory/README.md)。
+
+### 07 · 开源模型后训练与 Agent RL 数据飞轮（8 章）
+
+覆盖轨迹拒绝采样（RFT）、LoRA/QLoRA 显存精算与 Assistant-Only Loss Mask、DPO/SimPO 偏好对齐、无 Critic 的 GRPO/RLVR 组内优势数学、多轮 Agentic RL 防 Reward Hacking 与 verl / OpenRLHF / TRL / Unsloth 横评，配套 [`labs/nano-rlvr`](courses/post-training/labs/nano-rlvr/README.md)。
+
+### 08 · 多模态与 GUI Computer-Use 智能体（8 章）
+
+深入剖析 AXTree/DOM 与 Set-of-Mark（SoM）混合感知、0–1000 归一化原子动作、视觉上下文滑动窗口 GC、支付/删除/2FA 防误点与人工接管、死循环熔断及 Browser-Use / Playwright MCP / UI-TARS / OSWorld 横评，配套 [`labs/nano-gui-agent`](courses/computer-use/labs/nano-gui-agent/README.md)。
+
 ## 本地预览与全量实验运行
 
-零构建静态架构，直接使用 Python 3 标准库即可预览全站并跑通全部 10 套自动化测试套件：
+零构建静态架构，直接使用 Python 3 标准库即可预览全站并跑通全部 14 套自动化测试套件：
 
 ```bash
 # 1. 使用统一零依赖 CLI 一键启动本地预览、跑全量测试或压测基准
 python3 workbench.py serve 8000   # 打开工作台、playground.html、study.html 与 graph.html
-python3 workbench.py all          # 一键跑完 10 套单测 + 6 架构压测基准 + 141 页全站校验
+python3 workbench.py all          # 一键跑完 14 套单测 + 10 套 nano-* 演练 + 全站完整性门禁
 # 浏览器打开 http://localhost:8000
 
 # 2. 运行 Agent Harness 六大开源产品 0->1 nano-* 递进实战测试
@@ -79,5 +95,9 @@ python3 -m unittest discover -s courses/model-deployment/labs/flash-deploy-kit -
     ├── openhands/               # 01-G：OpenHands 重容器与 ACI（8 章 + labs/nano-openhands s01→s06）
     ├── knowledge-base/          # 专题 02：Knowledge Systems（30 章 + labs/hybrid-rag-eval）
     ├── agent-platforms/         # 专题 03：智能体平台架构与生态（10 章 + labs/minimal-mcp-server）
-    └── model-deployment/        # 专题 04：DeepSeek Flash 原理与部署实战（8 章 + labs/flash-deploy-kit）
+    ├── model-deployment/        # 专题 04：DeepSeek Flash 原理与部署实战（8 章 + labs/flash-deploy-kit）
+    ├── eval-observability/      # 专题 05：AI 评测、可观测性与红队安全（8 章 + labs/nano-eval）
+    ├── context-memory/          # 专题 06：Context 与长期记忆工程（8 章 + labs/nano-memory）
+    ├── post-training/           # 专题 07：开源模型后训练与 Agent RLVR（8 章 + labs/nano-rlvr）
+    └── computer-use/            # 专题 08：多模态与 GUI Computer-Use（8 章 + labs/nano-gui-agent）
 ```

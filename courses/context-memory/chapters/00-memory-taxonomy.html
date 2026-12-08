@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="建立四层 AI 记忆分类学，剖析长窗口替代不了结构化记忆系统的三大工程原因（成本、注意力稀释与事实冲突）。">
+  <title>00 · 为什么 1M 上下文替代不了记忆系统：四层记忆架构全景 · Context &amp; Memory · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← Context 与长期记忆工程体系 总览</a><div class="nav-group-label">四层记忆全景与事实验证提炼</div><a class="selected" href="00-memory-taxonomy.html">00 · 四层记忆全景与边界</a><a href="01-working-memory-budget.html">01 · s01 · 工作记忆与前缀预算</a><a href="02-episodic-fact-distillation.html">02 · s02 · 原子事实提炼管线</a><div class="nav-group-label">冲突覆写、双时态图谱与虚拟内存</div><a href="03-conflict-resolution.html">03 · s03 · 冲突覆写与防记忆腐化</a><a href="04-bitemporal-memory-graph.html">04 · s04 · 双时态知识图谱 Graphiti</a><a href="05-os-paging-letta-memgpt.html">05 · s05 · 虚拟内存分页 Letta/MemGPT</a><div class="nav-group-label">遗忘衰减、隐私合规与 nano-memory 合体</div><a href="06-decay-privacy-and-landscape.html">06 · s06 · 遗忘衰减与三大流派横评</a><a href="07-nano-memory-capstone.html">07 · 07 · nano-memory 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 00 <span>TRACK 06 · 四层记忆全景与事实验证提炼 · 约 30 分钟</span></div>
+      <h1>为什么 1M 上下文替代不了记忆系统：四层记忆架构全景</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>OVERVIEW · CONTEXT VS LONG-TERM MEMORY</span><span>Mem0 / Zep (Graphiti) / Letta (MemGPT)</span></div>
+        <div class="motto-quote">“A bigger context window is a bigger desk, not a filing cabinet.”</div>
+        <div class="motto-sub">厘清工作记忆、情景记忆、语义记忆与程序性记忆的本质分工，避免把临时报错、用户偏好与企业文档混成一锅粥。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-top" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_memory.py 源码 ↗</a></span>
+          <strong>全局鸟瞰 · 准备进入 s01</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node" href="01-working-memory-budget.html"><small>s01</small><b>s01 · 工作记忆与前缀预算</b></a><a class="onion-node" href="02-episodic-fact-distillation.html"><small>s02</small><b>s02 · 原子事实提炼管线</b></a><a class="onion-node" href="03-conflict-resolution.html"><small>s03</small><b>s03 · 冲突覆写与防记忆腐化</b></a><a class="onion-node" href="04-bitemporal-memory-graph.html"><small>s04</small><b>s04 · 双时态知识图谱 Graphiti</b></a><a class="onion-node" href="05-os-paging-letta-memgpt.html"><small>s05</small><b>s05 · 虚拟内存分页 Letta/MemGPT</b></a><a class="onion-node" href="06-decay-privacy-and-landscape.html"><small>s06</small><b>s06 · 遗忘衰减与三大流派横评</b></a></div>
+      </div>
+      
+      <p class="lead">很多人以为模型支持 1M Token 后就不需要记忆工程了——但现实恰恰相反：把一个用户过去 3 个月 50 次对话的原始文本全部拼在前面，不仅每次提问要多花数美元，更致命的是 1 月份说的“我用 MySQL”和 3 月份说的“我们迁到 Postgres 了”会同时出现在上下文里互相打架。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：计算机存储金字塔（L1/RAM/SSD）类比</summary>
+        <p>AI 记忆系统同样遵循容量与速度/成本的倒金字塔层级设计。</p>
+        <a href="../../../foundations/hardware-computing.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-top">在站内源码阅读器打开 <code>nano_memory.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p>类比认知科学与操作系统，生产级 AI 记忆划分为四层：<strong>Working Memory</strong>（当前活跃上下文）、<strong>Episodic Memory</strong>（带时间戳的过往事件摘要）、<strong>Semantic Memory</strong>（提炼去重后的稳定事实与实体图谱）和 <strong>Procedural Memory</strong>（沉淀下来的 Skills / Rules / Recipes）。</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>FOUR-TIER AI MEMORY HIERARCHY</span><span>不同生命周期的数据走完全不同的存储、更新与淘汰策略</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>L1 · Working &amp; Core</strong><span>当前活跃对话 + 常驻核心档案（毫秒可见，严控 Token 预算）</span></div><div class="arch-box"><strong>L2 · Episodic &amp; Semantic</strong><span>提炼后的原子事实、偏好与双时态实体关系图（按需检索）</span></div><div class="arch-box"><strong>L3 · Procedural &amp; KB</strong><span>可复用工作流 Skills/Recipes 与受控企业知识库</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-memory</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/context-memory/labs/nano-memory/nano_memory.py · 阶段 00 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>MEMORY_TIERS = {
+    &#x27;working&#x27;:  {&#x27;ttl&#x27;: &#x27;session&#x27;, &#x27;mutability&#x27;: &#x27;append_prune&#x27;},
+    &#x27;semantic&#x27;: {&#x27;ttl&#x27;: &#x27;months&#x27;,  &#x27;mutability&#x27;: &#x27;conflict_resolve&#x27;},
+    &#x27;kb_rag&#x27;:   {&#x27;ttl&#x27;: &#x27;versioned&#x27;, &#x27;mutability&#x27;: &#x27;acl_controlled&#x27;},
+}</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="mm00-lab"><div class="lab-head"><span>INTERACTIVE CALCULATOR · RAW REPLAY VS DISTILLED MEMORY</span><b>对比“拼接过去 30 天全量聊天”与“提炼 40 条原子事实记忆”的单次请求开销</b></div><div class="lab-grid-inputs"><label>用户过去 30 天历史会话次数<input type="range" id="mm00-s" min="5" max="100" step="5" value="30"></label></div><pre id="mm00-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>明确写入边界</td><td>临时报错堆栈与一次性中间搜索结果严禁进入长期语义记忆</td><td>长期记忆库被垃圾日志塞满，召回全是过期噪音</td></tr><tr><td>事实溯源元数据</td><td>每条语义记忆必须记录来源 <code>source_session_id</code> 与写入时间</td><td>出现错误记忆时无法排查它是哪天由哪句话生成的</td></tr><tr><td>支持用户显式遗忘</td><td>提供查看、编辑与一键删除单条记忆的透明度接口</td><td>错误推断出的个人偏好永久缠身无法纠正</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：把跨会话长期记忆和企业共享知识库（RAG）混用同一个无隔离向量表</b><p>用户私人记忆是高度个性化、可随对话高频修改的；企业知识库则是权威发布、受部门 ACL 严格管控的。两者混表不仅容易串权，还会让口头闲聊覆盖掉正式制度文档。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/context-memory/labs/nano-memory/nano_memory.py --stage all</code> 或点击 <a href="../../../reader.html?doc=courses/context-memory/labs/nano-memory/nano_memory.py#stage-top">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么说即便模型上下文窗口达到 1M Token，依然需要独立的长期记忆提炼与冲突消解层？</p><details><summary>展开参考答案</summary><p>1) 成本与延迟：每轮重扫几十万历史 Token 代价高昂；2) 事实冲突：原始聊天中混杂大量已推翻的旧决策与试错弯路，未经冲突覆写的原始历史会严重干扰模型判断。</p></details></div>
+
+      <div class="lesson-footer"><a href="../index.html">← 返回专题总览</a><a class="next" href="01-working-memory-budget.html">下一章：01 · s01 · 工作记忆与前缀预算 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const s=document.getElementById('mm00-s'),o=document.getElementById('mm00-out');function c(){const n=+s.value,raw=n*6000,dist=Math.min(2400,400+n*35);o.textContent=`历史累计 ${n} 场会话：\n• 暴力全量拼接原始聊天：${raw.toLocaleString()} Token / 次请求（充满过期冲突噪音 ❌）\n• 提炼结构化原子记忆 + Top-K 召回：约 ${dist.toLocaleString()} Token / 次请求（压缩 ${(raw/dist).toFixed(0)} 倍且事实最新 ✅）`;}s.oninput=c;c();})();</script>
+</body>
+</html>

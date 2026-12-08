@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="对比四大 Computer-Use 开源项目的感知方式、跨应用覆盖能力与评测方法，给出企业落地最佳实践。">
+  <title>06 · s06 · 生态源码横评：Browser-Use / Playwright MCP / UI-TARS / OSWorld · Computer-Use GUI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 多模态与 GUI Computer-Use 智能体 总览</a><div class="nav-group-label">混合感知、视觉接地与坐标归一化</div><a href="00-computer-use-overview.html">00 · Computer-Use 工程全景</a><a href="01-hybrid-perception-som.html">01 · s01 · AXTree 与 SoM 视觉接地</a><a href="02-atomic-gui-action-space.html">02 · s02 · 原子动作与坐标归一化</a><div class="nav-group-label">视觉预算、高危门禁与自愈熔断</div><a href="03-visual-context-budget.html">03 · s03 · 视觉上下文预算治理</a><a href="04-high-risk-action-guard.html">04 · s04 · 防误点安全门禁与接管</a><a href="05-async-wait-and-loop-breaker.html">05 · s05 · 异步等待与死循环熔断</a><div class="nav-group-label">四大标杆横评与 nano-gui-agent 合体</div><a class="selected" href="06-computer-use-landscape.html">06 · s06 · 四大 Computer-Use 生态横评</a><a href="07-nano-gui-agent-capstone.html">07 · 07 · nano-gui-agent 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 06 <span>TRACK 08 · 四大标杆横评与 nano-gui-agent 合体 · 约 35 分钟</span></div>
+      <h1>s06 · 生态源码横评：Browser-Use / Playwright MCP / UI-TARS / OSWorld</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s06 · BENCHMARKS &amp; STACK SELECTION</span><span>Browser-Use / Playwright MCP / UI-TARS / OSWorld</span></div>
+        <div class="motto-quote">“Benchmark on OSWorld, automate browsers with Playwright MCP or Browser-Use, and ground native desktops with UI-TARS.”</div>
+        <div class="motto-sub">横向拆解四大头部开源项目：纯网页自动化双雄、字节开源原生视觉接地模型，以及跨操作系统真实容器评测基准 OSWorld。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py#stage-s06" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_gui_agent.py 源码 ↗</a></span>
+          <strong>当前点亮：s06</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-past" href="01-hybrid-perception-som.html"><small>s01</small><b>s01 · AXTree 与 SoM 视觉接地</b></a><a class="onion-node is-past" href="02-atomic-gui-action-space.html"><small>s02</small><b>s02 · 原子动作与坐标归一化</b></a><a class="onion-node is-past" href="03-visual-context-budget.html"><small>s03</small><b>s03 · 视觉上下文预算治理</b></a><a class="onion-node is-past" href="04-high-risk-action-guard.html"><small>s04</small><b>s04 · 防误点安全门禁与接管</b></a><a class="onion-node is-past" href="05-async-wait-and-loop-breaker.html"><small>s05</small><b>s05 · 异步等待与死循环熔断</b></a><a class="onion-node is-current" href="06-computer-use-landscape.html"><small>s06</small><b>s06 · 四大 Computer-Use 生态横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>面对浏览器插件、MCP 协议、专用视觉模型与评测基准，不知各自边界与生产选型组合。</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>建立覆盖 <strong>Playwright MCP / Browser-Use / UI-TARS / OSWorld</strong> 的架构定位与场景匹配矩阵。</p></div>
+</div>
+      <p class="lead">Computer-Use 生态已形成清晰分工：<strong>网页端</strong>由结构化 AXTree/SoM 方案领跑，<strong>跨桌面原生软件端</strong>由端到端视觉接地模型突破，而<strong>真实评测</strong>则由虚拟机级基准把关。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：MCP 协议与虚拟机沙箱隔离</summary>
+        <p>通过标准 MCP 将浏览器操控能力解耦为可插拔工具服务，并在独立虚拟机/容器中跑端到端评测。</p>
+        <a href="../../harness/index.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py#stage-s06">在站内源码阅读器打开 <code>nano_gui_agent.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p><strong>四大项目核心定位：</strong><a href="https://github.com/microsoft/playwright-mcp" target="_blank" rel="noreferrer">Playwright MCP</a> 主打零截图优先的纯净 Accessibility Tree 快照与标准 MCP 接入，极快极省钱；<a href="https://github.com/browser-use/browser-use" target="_blank" rel="noreferrer">Browser-Use</a> 融合 DOM 标注 + SoM 视觉截图，在复杂动态网页上开箱即用体验极佳；<a href="https://github.com/bytedance/UI-TARS" target="_blank" rel="noreferrer">UI-TARS</a> 是开源端到端 GUI 视觉接地模型标杆，原生统一理解桌面/移动端/网页像素；<a href="https://github.com/xlang-ai/OSWorld" target="_blank" rel="noreferrer">OSWorld</a> 则是学术与工业界公认的真实 Ubuntu/Windows/macOS 跨软件任务评测黄金基准。</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>COMPUTER-USE FOUR-PILLAR LANDSCAPE</span><span>网页结构化双雄 · 桌面像素模型 · 真实操作系统评测基准</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>Playwright MCP &amp; Browser-Use</strong><span>浏览器自动化主力：结构化 AXTree/DOM + SoM 标注，速度快、易集成</span></div><div class="arch-box"><strong>UI-TARS (Vision Grounding)</strong><span>开源端到端纯视觉 GUI 模型：突破无 DOM 的原生桌面与跨应用壁垒</span></div><div class="arch-box"><strong>OSWorld (Eval Benchmark)</strong><span>369+ 真实虚拟机桌面任务与环境状态校验脚本，衡量真实可用度</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-gui-agent</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py · 阶段 06 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>def pick_computer_use_stack(target: str) -&gt; str:
+    return {
+        &#x27;web_fast_mcp&#x27;: &#x27;Playwright MCP (AXTree-first, ultra-low token cost)&#x27;,
+        &#x27;web_complex_visual&#x27;: &#x27;Browser-Use (DOM + Set-of-Mark hybrid)&#x27;,
+        &#x27;desktop_native&#x27;: &#x27;UI-TARS + OSWorld-style isolated VM sandbox&#x27;,
+    }[target]</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="cu06-lab"><div class="lab-head"><span>INTERACTIVE STACK PICKER · COMPUTER-USE</span><b>根据自动化目标场景，一键匹配最稳、最省成本的开源技术栈</b></div><div class="lab-grid-inputs"><label>你的真实自动化目标<select id="cu06-t"><option value="web_fast_mcp">把浏览器能力挂载给现有 Coding Harness 做前端自测与文档查询</option><option value="web_complex_visual">复杂电商/差旅/遗留 ERP 网页跨页填表与比价</option><option value="desktop_native">跨 Photoshop / Excel / 本地桌面客户端的多软件协同操作</option></select></label></div><pre id="cu06-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>优先挂 Playwright MCP</td><td>凡是已有 Agent Harness 且仅需操作网页，优先标准 Playwright MCP 而非重造轮子</td><td>自写浏览器驱动踩遍反爬、弹窗和异步等待深坑</td></tr><tr><td>桌面 Agent 必配 VM/容器沙箱</td><td>给桌面级像素 Agent 分配独立虚拟机或隔离账号空间</td><td>一个误点把工程师宿主机桌面重要文件拖进废纸篓</td></tr><tr><td>用 OSWorld 思维做业务验收</td><td>评测 GUI Agent 不看它口头汇报“已填完”，而是直接验数据库/导出文件真实状态</td><td>模型点完保存其实表单校验报错了，它却自信地汇报任务成功</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：拿单一纯视觉大模型直接操作生产宿主机且不设任何边界沙箱</b><p>纯视觉模型在面对相似图标、弹出系统通知栏或意外焦点切换时必然存在非零误点率。在真实生产环境中，必须做到<strong>“隔离执行环境 + 高危操作人工接管 + 最终状态确定性核验”</strong>三位一体。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py --stage s06</code> 或点击 <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py#stage-s06">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：对比 <code>Playwright MCP</code> 与 <code>UI-TARS</code>，为什么两者不是非此即彼的替代关系，而是极佳的互补组合？</p><details><summary>展开参考答案</summary><p>Playwright MCP 依靠结构化 AXTree 统治标准 Web 场景（速度极快、Token 极省、零坐标误差），但无法触及浏览器外的原生桌面软件与复杂 Canvas；UI-TARS 靠纯像素视觉接地通吃全系统界面，两者配合即可实现“网页走结构、桌面/画布走像素”的最优成本收益比。</p></details></div>
+
+      <div class="lesson-footer"><a href="05-async-wait-and-loop-breaker.html">← 05 · s05 · 异步等待与死循环熔断</a><a class="next" href="07-nano-gui-agent-capstone.html">下一章：07 · 07 · nano-gui-agent 合体复盘 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const m={web_fast_mcp:'[推荐方案] Playwright MCP（AXTree 快照优先，极速省 Token，一行配置无缝接入现有 Harness）✅',web_complex_visual:'[推荐方案] Browser-Use（DOM 剪枝 + Set-of-Mark 视觉双通道 + 内置高危确认钩子）✅',desktop_native:'[推荐方案] UI-TARS 视觉接地模型 + 隔离 VM 沙箱（参考 OSWorld 评测与状态验收机制）✅'};const s=document.getElementById('cu06-t'),o=document.getElementById('cu06-out');s.onchange=()=>o.textContent=m[s.value];o.textContent=m.web_fast_mcp;})();</script>
+</body>
+</html>

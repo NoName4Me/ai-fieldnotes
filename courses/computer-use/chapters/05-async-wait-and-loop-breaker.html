@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f8f7f4">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="实现智能稳定性等待（而非死板的 &lt;code&gt;sleep(5)&lt;/code&gt;）与基于状态指纹的 GUI 死循环熔断自愈机制。">
+  <title>05 · s05 · 异步页面等待、弹窗自愈与视觉死循环熔断器 · Computer-Use GUI · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../course.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../harness/index.html" class="hide-mobile">Agent Harness</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"><a href="../index.html" class="back">← 多模态与 GUI Computer-Use 智能体 总览</a><div class="nav-group-label">混合感知、视觉接地与坐标归一化</div><a href="00-computer-use-overview.html">00 · Computer-Use 工程全景</a><a href="01-hybrid-perception-som.html">01 · s01 · AXTree 与 SoM 视觉接地</a><a href="02-atomic-gui-action-space.html">02 · s02 · 原子动作与坐标归一化</a><div class="nav-group-label">视觉预算、高危门禁与自愈熔断</div><a href="03-visual-context-budget.html">03 · s03 · 视觉上下文预算治理</a><a href="04-high-risk-action-guard.html">04 · s04 · 防误点安全门禁与接管</a><a class="selected" href="05-async-wait-and-loop-breaker.html">05 · s05 · 异步等待与死循环熔断</a><div class="nav-group-label">四大标杆横评与 nano-gui-agent 合体</div><a href="06-computer-use-landscape.html">06 · s06 · 四大 Computer-Use 生态横评</a><a href="07-nano-gui-agent-capstone.html">07 · 07 · nano-gui-agent 合体复盘</a></aside>
+    <article class="lesson">
+      <div class="lesson-overline">CHAPTER 05 <span>TRACK 08 · 视觉预算、高危门禁与自愈熔断 · 约 35 分钟</span></div>
+      <h1>s05 · 异步页面等待、弹窗自愈与视觉死循环熔断器</h1>
+
+      <div class="motto-banner">
+        <div class="motto-meta"><span>LAYER s05 · DOM STABILITY &amp; STUCK DETECTION</span><span>Browser-Use / Playwright MCP / UI-TARS / OSWorld</span></div>
+        <div class="motto-quote">“Half of GUI agent failures are clicking too early; the other half are clicking the same dead button ten times.”</div>
+        <div class="motto-sub">攻克真实网页最折磨人的两大脆弱点：SPA 异步加载骨架屏抢跑，以及被 Cookie 弹窗/禁用按钮卡住后的无限原地打转。</div>
+      </div>
+
+      <div class="onion-strip" aria-label="渐进式六层机制进度条">
+        <div class="onion-head">
+          <span>PROGRESSIVE LAYERS · <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/README.md" style="color:var(--accent-ink);text-decoration:underline;">配套实战指南 ↗</a> · <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py#stage-s05" style="color:var(--accent-ink);text-decoration:underline;">直达 nano_gui_agent.py 源码 ↗</a></span>
+          <strong>当前点亮：s05</strong>
+        </div>
+        <div class="onion-nodes"><a class="onion-node is-past" href="01-hybrid-perception-som.html"><small>s01</small><b>s01 · AXTree 与 SoM 视觉接地</b></a><a class="onion-node is-past" href="02-atomic-gui-action-space.html"><small>s02</small><b>s02 · 原子动作与坐标归一化</b></a><a class="onion-node is-past" href="03-visual-context-budget.html"><small>s03</small><b>s03 · 视觉上下文预算治理</b></a><a class="onion-node is-past" href="04-high-risk-action-guard.html"><small>s04</small><b>s04 · 防误点安全门禁与接管</b></a><a class="onion-node is-current" href="05-async-wait-and-loop-breaker.html"><small>s05</small><b>s05 · 异步等待与死循环熔断</b></a><a class="onion-node" href="06-computer-use-landscape.html"><small>s06</small><b>s06 · 四大 Computer-Use 生态横评</b></a></div>
+      </div>
+      
+<div class="delta-card">
+  <div class="delta-pane"><small>BEFORE · 上一阶段基线</small><p>刚点完提交 50 毫秒就截图，拍到一张空白加载转圈图；或者按钮点不动，模型死心眼连续点 15 次直到耗尽预算。</p></div>
+  <div class="delta-pane added"><small>+ ADDED · 本章点亮机制</small><p>引入“网络空闲 + DOM 突变静默等待器”与基于画面状态指纹的 <code>VisualLoopBreaker</code>（连卡 3 步自动注入脱困策略）。</p></div>
+</div>
+      <p class="lead">真实 Web 应用充满了 React 异步渲染、懒加载列表、突然弹出的促销遮罩和网络抖动。一个没有<strong>稳定性等待</strong>与<strong>卡死检测器</strong>的 GUI Agent，在实验室 Demo 里行云流水，一到真实互联网上成功率立刻跌破 30%。</p>
+      <details class="concept-note">
+        <summary>底层原理与实战直达：状态机指纹（State Hashing）与指数退避</summary>
+        <p>通过组合 <code>(url, dom_signature, frame_hash)</code> 判断动作是否真正推动了界面状态演进。</p>
+        <a href="../../../foundations/systems-software.html" target="_blank" rel="noreferrer">向下钻取底座知识 ↗</a> ·
+        <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py#stage-s05">在站内源码阅读器打开 <code>nano_gui_agent.py</code> 对应层 ↗</a>
+      </details>
+
+      <h2>1. 核心架构蓝图与机制解剖</h2>
+      <p><strong>两道韧性防线：</strong>1) <strong>Smart Stability Wait</strong>：点击后监听网络请求归零 + 连续 300ms 无关键 DOM 变动（上限 8 秒），既不抢跑也不白等；2) <strong>Stuck-State Circuit Breaker</strong>：记录每步 <code>state_hash</code>，若连续 2–3 步指纹完全一致，立刻熔断重复点击并向模型注入系统提示（“刚才操作未产生界面变化，请尝试滚动、按 Esc 关弹窗或换用键盘回车”）。</p>
+      <div class="arch-blueprint">
+        <div class="arch-title"><span>ASYNC WAIT &amp;amp; VISUAL CIRCUIT BREAKER</span><span>智能静默等待 → 状态指纹比对 → 连卡 3 次触发策略切换</span></div>
+        <div class="arch-grid three"><div class="arch-box"><strong>Stability Waiter</strong><span>网络空闲 + DOM 突变静默双信号，彻底淘汰拍脑袋 <code>sleep(5)</code></span></div><div class="arch-box"><strong>State Fingerprint</strong><span>每帧计算 <code>hash(url + visible_som_ids)</code> 客观判断界面有无演进</span></div><div class="arch-box"><strong>Stuck Recovery Prompt</strong><span>连续 3 次状态无变化自动熔断，引导换用 Esc / Scroll / 备选入口</span></div></div>
+      </div>
+
+      <h2>2. 对应 <code>nano-gui-agent</code> 核心代码切片</h2>
+      <div class="code-card">
+        <div class="code-head"><span>courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py · 阶段 05 核心实现</span><button type="button" data-copy>复制</button></div>
+        <pre><code>class VisualLoopBreaker:
+    def __init__(self, max_stagnant: int = 3):
+        self.max_stagnant = max_stagnant
+        self.history: list[str] = []
+    def record_state(self, state_hash: str) -&gt; str:
+        self.history.append(state_hash)
+        if len(self.history) &gt;= self.max_stagnant and len(set(self.history[-self.max_stagnant:])) == 1:
+            return &#x27;TRIP_STUCK_BREAKER&#x27;
+        return &#x27;OK&#x27;</code></pre>
+      </div>
+
+      <h2>3. 交互推演实验</h2>
+      <div class="lab" id="cu05-lab"><div class="lab-head"><span>INTERACTIVE CIRCUIT BREAKER · STAGNANT FRAME DETECTOR</span><b>模拟点击被隐藏弹窗挡住的按钮，观察指纹熔断器如何在第 3 步自动拉响自愈警报</b></div><div class="lab-grid-inputs"><label>连续点击后页面状态指纹未变化的次数<input type="range" id="cu05-c" min="1" max="5" value="3"></label></div><pre id="cu05-out"></pre></div>
+
+      <h2>4. 源码级不变量与生产踩坑反模式</h2>
+      <table class="data-table">
+        <thead><tr><th>核心模块 / 契约</th><th>必须守住的工程不变量</th><th>一旦缺失引发的生产事故</th></tr></thead>
+        <tbody><tr><td>等待必须有硬超时上限</td><td>存在长轮询/WebSocket 聊天室时，<code>networkidle</code> 永不归零，必须设 5–8s 兜底上限</td><td>遇到实时推送仪表盘页面永久死等卡死</td></tr><tr><td>指纹忽略动态秒表噪音</td><td>计算页面状态指纹时剥离实时倒计时/广告轮播节点</td><td>每秒跳动的时钟让指纹每次都不同，骗过死循环检测器</td></tr><tr><td>区分“加载中”与“卡死”</td><td>检测到旋转 Spinner 时先执行一次显式 <code>wait</code> 而非立刻乱点</td><td>在转圈加载期间乱点导致表单重复提交两遍</td></tr></tbody>
+      </table>
+      <div class="insight"><b>生产踩坑预警 · 反模式：在每个动作后面写死 &lt;code&gt;time.sleep(5)&lt;/code&gt;</b><p>写死 5 秒等待是双输：对只需 100ms 响应的本地按钮，20 步白白浪费 100 秒；而对需要 7 秒加载的慢报表页，5 秒后依然拍到半截骨架屏！必须用事件驱动的静默等待加硬上限。</p></div>
+      <div class="inline-note"><strong>动手验证本层：</strong>终端运行 <code>python3 courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py --stage s05</code> 或点击 <a href="../../../reader.html?doc=courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py#stage-s05">站内高亮浏览完整实现 ↗</a>。</div>
+
+      <h2>自测检查点</h2>
+      <div class="checkpoint"><p>自测检查点：为什么在给网页计算“状态指纹（State Hash）”以检测死循环时，不应该直接对整张 PNG 截图做逐字节 MD5？</p><details><summary>展开参考答案</summary><p>网页里只要有一个闪烁的光标、广告轮播图或实时秒表，逐字节 MD5 就会每帧不同，导致检测器永远发现不了 Agent 已经在原地空点 10 次；应当对“URL + 可交互 AXTree 摘要”或感知哈希做容错比对。</p></details></div>
+
+      <div class="lesson-footer"><a href="04-high-risk-action-guard.html">← 04 · s04 · 防误点安全门禁与接管</a><a class="next" href="06-computer-use-landscape.html">下一章：06 · s06 · 四大 Computer-Use 生态横评 →</a></div>
+    </article>
+  </main>
+  <script src="../lesson.js"></script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script>(()=>{const s=document.getElementById('cu05-c'),o=document.getElementById('cu05-out');function c(){const n=+s.value;o.textContent=n>=3?`[TRIP_STUCK_BREAKER ⚠️] 连续 ${n} 步界面状态指纹完全一致！\n→ 强制中止原点击动作，注入自愈指引：“当前元素可能被遮挡或禁用，请尝试按 Esc 关闭遮罩、向下滚动或更换入口。” ✅`:`[OK] 当前停滞计数 ${n}/3，允许继续观察或重试一次。`;}s.oninput=c;c();})();</script>
+</body>
+</html>

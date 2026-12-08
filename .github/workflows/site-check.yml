@@ -13,24 +13,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Run All 10 Python Labs & Harness Suites
+      - name: Run All 14 Python Labs & Harness Suites
         run: |
-          python3 courses/harness/benchmark_all_nanos.py
-          python3 -m unittest discover -s courses/dsh/comparisons -v
-          python3 -m unittest discover -s courses/pi/labs/nano-pi -v
-          python3 -m unittest discover -s courses/opencode/labs/nano-opencode -v
-          python3 -m unittest discover -s courses/cline/labs/nano-cline -v
-          python3 -m unittest discover -s courses/codex/labs/nano-codex -v
-          python3 -m unittest discover -s courses/goose/labs/nano-goose -v
-          python3 -m unittest discover -s courses/openhands/labs/nano-openhands -v
-          python3 -m unittest discover -s courses/knowledge-base/labs/hybrid-rag-eval -v
-          python3 -m unittest discover -s courses/agent-platforms/labs/minimal-mcp-server -v
-          python3 -m unittest discover -s courses/model-deployment/labs/flash-deploy-kit -v
+          python3 workbench.py test
+          python3 workbench.py bench
           bash -n courses/model-deployment/labs/flash-deploy-kit/configs/*.sh
-          for id in pi opencode cline codex goose openhands; do
-            python3 "courses/$id/labs/nano-$id/nano_${id}.py" --stage all > /dev/null
-            python3 "courses/$id/labs/nano-$id/nano_${id}.py" --stage s03 > /dev/null
-          done
 
       - name: Verify catalog, internal links, and rendered diagrams
         run: |
@@ -61,6 +48,10 @@ jobs:
               "courses/knowledge-base/chapters",
               "courses/agent-platforms/chapters",
               "courses/model-deployment/chapters",
+              "courses/eval-observability/chapters",
+              "courses/context-memory/chapters",
+              "courses/post-training/chapters",
+              "courses/computer-use/chapters",
           ]:
               for f in sorted(os.listdir(d)):
                   if f.endswith(".html") and f != "index.html":

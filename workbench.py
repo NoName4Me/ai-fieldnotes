@@ -41,6 +41,17 @@ UNITTEST_DIRS = [
     "courses/knowledge-base/labs/hybrid-rag-eval",
     "courses/agent-platforms/labs/minimal-mcp-server",
     "courses/model-deployment/labs/flash-deploy-kit",
+    "courses/eval-observability/labs/nano-eval",
+    "courses/context-memory/labs/nano-memory",
+    "courses/post-training/labs/nano-rlvr",
+    "courses/computer-use/labs/nano-gui-agent",
+]
+
+EXTRA_NANO_SCRIPTS = [
+    "courses/eval-observability/labs/nano-eval/nano_eval.py",
+    "courses/context-memory/labs/nano-memory/nano_memory.py",
+    "courses/post-training/labs/nano-rlvr/nano_rlvr.py",
+    "courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py",
 ]
 
 
@@ -138,6 +149,10 @@ def cmd_build_index() -> int:
         "knowledge-base": ("02 · Knowledge Systems", "knowledge-base"),
         "agent-platforms": ("03 · 智能体平台架构", "agent-platforms"),
         "model-deployment": ("04 · DeepSeek Flash 部署", "model-deployment"),
+        "eval-observability": ("05 · AI 评测与红队安全", "eval-observability"),
+        "context-memory": ("06 · Context 与长期记忆", "context-memory"),
+        "post-training": ("07 · 后训练与 Agent RLVR", "post-training"),
+        "computer-use": ("08 · GUI Computer-Use", "computer-use"),
     }
 
     def strip_tags(raw: str) -> str:
@@ -200,16 +215,14 @@ def cmd_test() -> int:
         r = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", d, "-v"])
         if r.returncode != 0:
             return r.returncode
-    for cid in sorted(VALID_HARNESSES):
-        r = subprocess.run(
-            [sys.executable, f"courses/{cid}/labs/nano-{cid}/nano_{cid}.py", "--stage", "all"],
-            stdout=subprocess.DEVNULL,
-        )
+    stage_scripts = [f"courses/{cid}/labs/nano-{cid}/nano_{cid}.py" for cid in sorted(VALID_HARNESSES)] + EXTRA_NANO_SCRIPTS
+    for script in stage_scripts:
+        r = subprocess.run([sys.executable, script, "--stage", "all"], stdout=subprocess.DEVNULL)
         if r.returncode != 0:
             return r.returncode
     for cache_dir in glob.glob("courses/**/__pycache__", recursive=True):
         shutil.rmtree(cache_dir, ignore_errors=True)
-    print("All 10 unittest suites and 6 nano-* stage CLI checks passed.")
+    print(f"All {len(UNITTEST_DIRS)} unittest suites and {len(stage_scripts)} nano-* stage CLI checks passed.")
     return 0
 
 
