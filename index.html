@@ -27,23 +27,23 @@
   <main class="wb-main">
     <section class="wb-hero">
       <div>
-        <div class="wb-hero-kicker">ARCHITECTURAL MONOGRAPH · 11 DOMAINS · 17 COURSES</div>
+        <div class="wb-hero-kicker">ARCHITECTURAL MONOGRAPH · 12 DOMAINS · 18 COURSES</div>
         <h1>以源码与机制，<br>拆解 <em>AI 系统工程</em>。</h1>
         <p class="wb-hero-sub">
-          个人 AI 工程研究工作台。沿着真实开源项目的架构、边界与执行路径，把 <strong>Agent Harness 七大流派</strong>、知识检索、模型部署、评测安全、长期记忆、后训练与持久多智能体引擎，沉淀为可验证的心智模型与从 0 到 1 的可运行微缩实战。
+          个人 AI 工程研究工作台。沿着真实开源项目的架构、边界与执行路径，把 <strong>AI 硬件与推理内核</strong>、<strong>Agent Harness 七大流派</strong>、知识检索、模型部署、评测安全、长期记忆、后训练与持久多智能体引擎，沉淀为可验证的心智模型与从 0 到 1 的可运行微缩实战。
         </p>
         <div class="wb-hero-actions">
-          <a class="btn-primary" href="#tracks">浏览十大核心专题 →</a>
+          <a class="btn-primary" href="#tracks">浏览十一大核心专题 →</a>
           <button type="button" class="btn-secondary" onclick="window.AIWorkbench?.openCommandPalette()">
             全站速查（⌘K）
           </button>
         </div>
         <div class="wb-hero-stats">
-          <span><strong>11</strong> 大工程域</span>
-          <span><strong>17</strong> 门独立课</span>
-          <span><strong>172</strong> 篇深度讲义</span>
-          <span><strong>174</strong> 题自测检查点</span>
-          <span><strong>12</strong> 套 nano-* 实战</span>
+          <span><strong>12</strong> 大工程域</span>
+          <span><strong>18</strong> 门独立课</span>
+          <span><strong>180</strong> 篇深度讲义</span>
+          <span><strong>182</strong> 题自测检查点</span>
+          <span><strong>13</strong> 套 nano-* 实战</span>
         </div>
       </div>
 
@@ -59,7 +59,7 @@
             <span>→</span>
           </a>
           <a class="wb-studio-card" href="study.html">
-            <div><strong class="wb-studio-head"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg>174 题自测台</strong><small>全站检查点复习与本地笔记导出</small></div>
+            <div><strong class="wb-studio-head"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg>182 题自测台</strong><small>全站检查点复习与本地笔记导出</small></div>
             <span>→</span>
           </a>
           <a class="wb-studio-card" href="builder.html">
@@ -86,14 +86,14 @@
     <section id="tracks" class="wb-section">
       <div class="wb-section-head">
         <div>
-          <h2>核心工程专题域（01 — 10）</h2>
+          <h2>核心工程专题域（01 — 11）</h2>
           <p>按源码与机制拆解全栈 AI 工程，支持按领域瞬间筛选；所有进度与笔记均自动本地持久化。</p>
         </div>
         <div class="wb-filter-bar" id="wb-track-filters" role="tablist" aria-label="按工程领域筛选专题">
-          <button type="button" class="wb-filter-pill active" data-cat="all">全部 10 大域</button>
+          <button type="button" class="wb-filter-pill active" data-cat="all">全部 11 大域</button>
           <button type="button" class="wb-filter-pill" data-cat="agent">Agent · GUI · 语音</button>
           <button type="button" class="wb-filter-pill" data-cat="data">数据与记忆</button>
-          <button type="button" class="wb-filter-pill" data-cat="model">模型与后训练</button>
+          <button type="button" class="wb-filter-pill" data-cat="model">硬件 · 模型 · 后训练</button>
           <button type="button" class="wb-filter-pill" data-cat="safety">评测与安全</button>
         </div>
       </div>
@@ -452,6 +452,41 @@
             </div>
           </div>
         </article>
+
+        <!-- Track 11: AI Hardware Architecture, GPU Kernels & Inference Operators -->
+        <article class="wb-track-card" data-hue="amber" data-cat="model">
+          <div class="wb-track-top">
+            <span class="wb-track-code">TRACK 11</span>
+            <span class="badge warn">8 章 · 含 nano-kernel (s01→s06)</span>
+          </div>
+          <div>
+            <h3><a href="courses/hardware-kernels/index.html">AI 硬件架构、GPU 内核与推理算子实战</a></h3>
+            <p class="wb-track-desc">
+              从硅片存储层级打通全栈底层：系统拆解 <strong>GPU SM/Warp/Tensor Core 与 Roofline</strong>、<strong>Tiled GEMM 与 32-Bank 冲突</strong>、<strong>FlashAttention Online Softmax</strong>、<strong>PagedAttention CoW</strong>、CUDA/Triton 量化算子融合及 NVLink/IB 集合通信。
+            </p>
+          </div>
+          <div class="wb-track-modules">
+            <span><strong>00–02</strong>显存墙 / Roofline / Tiled GEMM</span>
+            <span><strong>03–04</strong>FlashAttention 与 PagedAttention</span>
+            <span><strong>05</strong>Triton 与 W4A16/FP8 融合</span>
+            <span><strong>06–07</strong>NVLink/NPU 与 nano-kernel</span>
+          </div>
+          <div class="wb-progress-wrap" data-track-progress="hardware-kernels">
+            <div class="wb-progress-meta">
+              <span data-progress-count>已掌握 0 / 8</span>
+              <span data-progress-pct>0%</span>
+            </div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+          <div class="wb-track-foot">
+            <a class="btn-primary" href="courses/hardware-kernels/index.html">打开专题 →</a>
+            <div class="wb-quick-links">
+              <a href="courses/hardware-kernels/chapters/01-gpu-architecture-and-roofline.html">Roofline 建模</a>
+              <a href="courses/hardware-kernels/chapters/03-flash-attention-and-online-softmax.html">FlashAttention</a>
+              <a href="courses/hardware-kernels/chapters/07-nano-kernel-capstone.html">nano-kernel</a>
+            </div>
+          </div>
+        </article>
       </div>
 
       <div class="wb-foundations-strip">
@@ -547,12 +582,12 @@
         </div>
         <div class="wb-atlas-row">
           <span class="wb-atlas-layer">L1</span>
-          <span class="wb-atlas-name">硬件算力、系统软件与存储底座</span>
-          <span class="wb-atlas-topics">CPU/GPU、Roofline、操作系统与沙箱、B+Tree/LSM、HNSW、队列缓存与数学基础</span>
+          <span class="wb-atlas-name">硬件算力、GPU 内核与系统存储底座</span>
+          <span class="wb-atlas-topics">GPU SM/Roofline、Tiled GEMM、FlashAttention、PagedAttention、Triton 量化融合、NVLink 与系统存储</span>
           <div class="wb-atlas-links">
-            <a href="foundations/hardware-computing.html">硬件架构</a>
+            <a href="courses/hardware-kernels/index.html">硬件与算子内核</a>
+            <a href="courses/hardware-kernels/chapters/03-flash-attention-and-online-softmax.html">FlashAttention</a>
             <a href="foundations/systems-software.html">系统软件</a>
-            <a href="foundations/data-and-retrieval.html">存储与检索</a>
           </div>
         </div>
       </div>
@@ -568,7 +603,7 @@
 
       <div class="wb-split">
         <div class="wb-docs-box">
-          <h3>架构评审、事故复盘与 05–10 实战</h3>
+          <h3>架构评审、事故复盘与 05–11 实战</h3>
           <a href="reader.html?doc=docs/system-design-drills.md">
             <span class="wb-doc-title"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>AI 系统设计架构评审 8 道实战剧本（容量速算与权衡树）</span>
             <span>评审 →</span>
@@ -580,6 +615,10 @@
           <a href="reader.html?doc=docs/production-postmortems.md">
             <span class="wb-doc-title"><svg class="ui-icon" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>AI 工程八大真实生产事故复盘剧本</span>
             <span>复盘 →</span>
+          </a>
+          <a href="reader.html?doc=courses/hardware-kernels/labs/nano-kernel/README.md">
+            nano-kernel AI 硬件架构与推理算子实战 (s01→s06)
+            <span>Lab →</span>
           </a>
           <a href="reader.html?doc=courses/durable-multi-agent/labs/nano-durable/README.md">
             nano-durable 长周期多智能体与 Saga 补偿实战 (s01→s06)

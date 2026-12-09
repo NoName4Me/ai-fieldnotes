@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>01 · s01 · GPU 微架构解剖与 Roofline 定量建模 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-shell">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 11 · CHAPTER 01 · LAYER S01</div>
+        <h1>s01 · GPU 微架构解剖（SM / Warp / Tensor Core / HBM3e）与 Roofline 定量建模</h1>
+        <p class="lesson-lead">CPU 的设计目标是让单条线程延迟极低（大缓存、复杂分支预测、乱序执行），而 GPU 把绝大多数晶体管让给了成千上万个轻量算术单元与 Tensor Core，靠海量并发 Warp 切换来隐藏访存延迟。</p>
+      </div>
+
+      <h2>1. GPU 的并行执行层级：Grid → Block → Warp → Thread</h2>
+      <p>以 NVIDIA Hopper (H100 SXM5) 为例，整张卡包含 <strong>132 个 SM（Streaming Multiprocessor）</strong>。你在 CUDA / Triton 里提交一个 Kernel 时，硬件调度器按以下三层把计算映射到物理硅片：</p>
+      <ul>
+        <li><strong>Thread Block（线程块）</strong>：被固定分配到某一个 SM 上运行，块内所有线程共享该 SM 上的片上 <strong>Shared Memory（SRAM，H100 最高 228 KB/SM）</strong>，并可通过 <code>__syncthreads()</code> 极低开销同步。</li>
+        <li><strong>Warp（线程束，固定 32 个线程）</strong>：SM 真正执行的最小调度单位（SIMT，单指令多线程）。当一个 Warp 发起 HBM 读取停顿（Stall）时，Warp Scheduler 会在 1 个时钟周期内零开销切换到另一个就绪的 Warp——这就是 GPU 用 <strong>Occupancy（占用率）</strong> 隐藏数百周期 HBM 延迟的秘密。</li>
+        <li><strong>Tensor Core（张量核心）</strong>：专门执行 $D = A \times B + C$ 矩阵乘加（MMA / WGMMA）的专用电路，单周期吞吐比普通 FP32 CUDA Core 高一个数量级以上。</li>
+      </ul>
+
+      <h2>2. Roofline 性能模型：一行公式看穿瓶颈</h2>
+      <p>给定任意一个算子，定义其<strong>算术强度（Arithmetic Intensity, AI）</strong>为总浮点运算量与总 HBM 访存字节数之比：</p>
+      <pre><code>AI = FLOPs / Bytes_Moved   (单位: FLOPs / Byte)
+Achieved_FLOPs = min(Peak_FLOPs, AI * HBM_Bandwidth)</code></pre>
+      <p>对于线性层 $Y = X W$（其中 $X \in \mathbb{R}^{M \times K}, W \in \mathbb{R}^{K \times N}$，FP16 每元素 2 字节）：</p>
+      <ul>
+        <li>总计算量 $\text{FLOPs} = 2 M K N$。</li>
+        <li>总 HBM 读写量 $\text{Bytes} = 2(MK + KN + MN)$。</li>
+        <li>当 <strong>Decode `bs=1`（$M=1$）</strong> 时，权重项 $KN$ 占绝对主导，于是 $\text{AI} \approx \frac{2KN}{2KN} = 1\text{ FLOPs/Byte}$。即便你买的是 989 TFLOPS 的 H100，此时也只能跑出 $1 \times 3.35 = 3.35\text{ TFLOPS}$，算力利用率仅 **0.34%**！</li>
+        <li>当 <strong>Batch Size 增大到 $M \ge 300$ 或进入 Prefill（如 $M=2048$）</strong> 时，同一份权重被 $M$ 个 token 共享复用，$\text{AI} \approx M$ 跨过 H100 的脊点 295，算子瞬间翻转为 <strong>Compute-Bound</strong>，Tensor Core 才真正跑满。</li>
+      </ul>
+
+      <h2>3. 用 nano-kernel s01 实测 Prefill vs Decode 翻转</h2>
+      <p>运行 <code>python3 courses/hardware-kernels/labs/nano-kernel/nano_kernel.py --stage s01</code>，可以对 70B 模型 FFN 投影层（$K=8192, N=28672$）输出定量诊断：</p>
+      <pre><code>[decode_bs1 ] AI=   1.00 FLOPs/B (Ridge=295.2) -> MEMORY_BOUND  | Achieved=   3.3 TFLOPS | Latency=0.1404 ms
+[decode_bs64] AI=  63.36 FLOPs/B (Ridge=295.2) -> MEMORY_BOUND  | Achieved= 212.3 TFLOPS | Latency=0.1419 ms
+[prefill_2k ] AI=1572.14 FLOPs/B (Ridge=295.2) -> COMPUTE_BOUND | Achieved= 989.0 TFLOPS | Latency=0.9722 ms</code></pre>
+      <p>注意看 `decode_bs1` 与 `decode_bs64` 的延迟对比：<strong>批量扩大了 64 倍，单层延迟几乎一模一样（0.1404ms vs 0.1419ms）</strong>！这就是 Continuous Batching（连续批处理）为什么几乎白嫖 64 倍吞吐、却几乎不增加单用户 TPOT 延迟的底层物理根源。</p>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">为什么在 H100 上把 Decode 阶段的 Batch Size 从 1 提高到 64 时，单层线性投影的延迟几乎不变，总吞吐却接近线性放大 64 倍？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>因为在 FP16 线性层中，当 Batch Size 远小于硬件脊点（H100 约 295）时，HBM 访存被模型权重矩阵 $K \times N$ 主导，算子处于 Memory-Bound 状态。从 bs=1 增至 bs=64 时，权重仍只需从 HBM 读取一次，激活值读写增量极小，而算术强度从 1 升至约 63（仍未超过 295），所以延迟几乎不变、吞吐接近线性提升。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

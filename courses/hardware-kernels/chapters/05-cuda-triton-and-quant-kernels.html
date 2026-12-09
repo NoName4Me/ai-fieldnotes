@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>05 · s05 · 算子编写与量化内核：CUDA vs Triton、W4A16/FP8 与算子融合 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-shell">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 11 · CHAPTER 05 · LAYER S05</div>
+        <h1>s05 · 算子编写与量化内核：CUDA vs Triton 编程模型、W4A16/FP8 反量化融合与算子 Fuse</h1>
+        <p class="lesson-lead">理解了 Roofline 和片上 SRAM 之后，你会发现 AI 算子优化只有两条核心心法：能融合（Fuse）就绝不把中间结果写回 HBM；Decode 期能压权重位宽（W4A16 / FP8）就绝不多搬一个字节。</p>
+      </div>
+
+      <h2>1. 算子融合（Kernel Fusion）与 CUDA vs Triton</h2>
+      <p>在标准 PyTorch 里写一句 <code>y = silu(x) * gate(x)</code> 或 <code>RMSNorm + Residual Add</code>，如果不融合，GPU 会依次启动 3–4 个独立 Kernel：每个逐元素算子都把整个激活张量从 HBM 读进来、算一次加法/乘法、再写回 HBM——算术强度低到不足 0.5 FLOPs/Byte。</p>
+      <p><strong>算子融合</strong>把这几个连续操作合成一个 Kernel：数据只从 HBM 读一次，在寄存器/SRAM 里把 Add → RMSNorm → RoPE 全部算完再写回 HBM，直接把 Memory-Bound 小算子提速 3–5 倍。</p>
+      <table>
+        <thead>
+          <tr><th>维度</th><th>CUDA C++ / CUTLASS</th><th>OpenAI Triton (Python DSL)</th><th>torch.compile (Inductor)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>抽象层级</strong></td><td>Thread / Warp 级（手动管 Shared Memory、Bank Conflict、PTX）</td><td>Block / Tile 级（编译器自动管合并访存与 SRAM 调度）</td><td>图级自动捕获并生成 Triton/C++ 代码</td></tr>
+          <tr><td><strong>开发效率</strong></td><td>低（数百行 C++ 调优数周）</td><td>高（30 行 Python 可达 cuBLAS 80%–95% 性能）</td><td>极高（一行装饰器）</td></tr>
+          <tr><td><strong>核心适用场景</strong></td><td>极致 GEMM、FlashAttention-3、Marlin W4A16 内核</td><td>自定义融合算子（RMSNorm / CrossEntropy / MoE 路由）</td><td>常规逐元素融合与静态形状推理图</td></tr>
+        </tbody>
+      </table>
+
+      <h2>2. 量化内核核心矛盾：通道离群值与分组量化（Group-Wise）</h2>
+      <p>大模型的权重和激活并非均匀分布，极少数维度会出现比常规值大 10–100 倍的<strong>离群值（Outliers）</strong>。如果对整张权重矩阵做粗暴的 <strong>Per-Tensor INT4</strong> 量化（只有 15 个离散刻度 `-7..+7`），那个离群值会把全局 Scale 拉得极大，导致其余 99% 正常权重全部塌缩成 `0`，模型精度瞬间崩盘。</p>
+      <ul>
+        <li><strong>Group-Wise 量化（如 `group_size=128` 或 `32`）</strong>：每 32–128 个连续权重共享一个独立的 FP16 Scale，把离群值的破坏半径严格锁死在单个小组内，信噪比（SQNR）大幅跃升。</li>
+        <li><strong>W4A16 反量化融合（AWQ / GPTQ / Marlin）</strong>：Decode 阶段是 Memory-Bound，把 INT4 权重从 HBM 搬进寄存器（流量降为 1/4），在送进 FP16 Tensor Core 前的最后一纳秒用寄存器位运算实时反量化成 FP16。</li>
+        <li><strong>W8A8 / FP8（Hopper / Blackwell 原生）</strong>：当 Prefill 或大 Batch 进入 Compute-Bound 后，光省带宽不够了，必须让权重和激活同时降到 FP8，直接启用硬件 FP8 Tensor Core（吞吐比 FP16 再翻 2 倍）。</li>
+      </ul>
+
+      <h2>3. 用 nano-kernel s05 实测离群值下的 SQNR 崩塌与拯救</h2>
+      <pre><code>python3 courses/hardware-kernels/labs/nano-kernel/nano_kernel.py --stage s05
+# 输出：
+# [per_tensor      ] SQNR= 16.43 dB | MaxErr=0.4643
+# [per_group(g=32) ] SQNR= 25.06 dB | MaxErr=0.4643</code></pre>
+      <p>仅仅因为 256 个权重里混入了 1 个离群值，Per-Tensor INT4 的信噪比直接跌到 16.4 dB；切成分组量化（<code>g=32</code>）后，SQNR 立马跳升 <strong>+8.6 dB</strong>，保住了其余 7 组权重的有效精度。</p>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">为什么在低并发（小 Batch）推理时，W4A16（4-bit 权重 + 16-bit 激活）能显著加速；但在高并发大 Batch Prefill 阶段，W4A16 反而可能不如原生 FP8（W8A8）快？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>低并发 Decode 是 Memory-Bound，瓶颈在 HBM 读取权重，W4A16 把权重搬运量减至 1/4，反量化开销藏在带宽等待中因此显著提速。但在大 Batch Prefill 阶段算子转为 Compute-Bound，瓶颈在 Tensor Core 算力；W4A16 仍需反量化后跑在 FP16 Tensor Core 上且额外消耗解包指令，而原生 FP8（W8A8）可以直接跑在吞吐翻倍的 FP8 Tensor Core 上，因此算力上限更高。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

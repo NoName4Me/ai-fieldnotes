@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>07 · Capstone · 从 0 到 1 复刻 nano-kernel 与性能排障决策树 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-shell">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 11 · CHAPTER 07 · CAPSTONE</div>
+        <h1>从 0 到 1 复刻 nano-kernel：六层硬件与内核闭环实战及性能排障决策树</h1>
+        <p class="lesson-lead">学完硬件与算子内核，最终极的检验标准不是背下参数表，而是面对线上任意一个“推理太慢 / 显存 OOM / 多卡扩展不动”的工单时，能在 3 分钟内精准定位瓶颈在哪一层。</p>
+      </div>
+
+      <h2>1. 一键运行 nano-kernel 六层验证套件</h2>
+      <p>在仓库根目录直接运行单元测试与全阶段模拟，零 GPU 依赖即可验证 6 大底层不变量：</p>
+      <pre><code>cd courses/hardware-kernels/labs/nano-kernel
+python3 nano_kernel.py --stage all
+python3 -m unittest discover -s . -p "test_*.py" -v</code></pre>
+      <table>
+        <thead>
+          <tr><th>Stage</th><th>核心类 / 函数</th><th>核心断言不变量</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>s01</code></td><td><code>RooflineAnalyzer</code></td><td><code>bs=1</code> Decode 必为 Memory-Bound，<code>2048</code> Prefill 翻转为 Compute-Bound</td></tr>
+          <tr><td><code>s02</code></td><td><code>TiledGEMMSimulator</code></td><td>分块使 HBM 流量降 100x+；行步长 Padding 把 32-way Bank 冲突降为 1-way</td></tr>
+          <tr><td><code>s03</code></td><td><code>flash_attention_tiled</code></td><td>Online Softmax 分块输出与标准注意力最大绝对误差 <code>&lt; 1e-12</code></td></tr>
+          <tr><td><code>s04</code></td><td><code>PagedKVAllocator</code></td><td>前缀分叉 <code>refcount</code> 零拷贝共享，新写入严格隔离不污染父分支</td></tr>
+          <tr><td><code>s05</code></td><td><code>QuantizationKernelSim</code></td><td>强离群值下 Per-Group INT4 相比 Per-Tensor SQNR 提升 8+ dB</td></tr>
+          <tr><td><code>s06</code></td><td><code>CollectiveTopologySim</code></td><td>TP=8 下 NVLink-4 有效 MFU &gt; 40%，PCIe Gen5 跌破 25%</td></tr>
+        </tbody>
+      </table>
+
+      <h2>2. 生产级 AI 性能排障 4 步决策树</h2>
+      <ol>
+        <li><strong>先看显存与 KV 碎片（OOM / 并发上不去）</strong>：先算静态权重 + 动态 KV Cache 总量；确认是否开启 PagedAttention、前缀缓存（RadixAttention / Automatic Prefix Caching）以及 FP8 KV Cache。</li>
+        <li><strong>再判 Roofline 象限（TTFT 慢 vs TPOT 慢）</strong>：
+          <ul>
+            <li><strong>TPOT（生成逐字慢）</strong>：几乎 100% 是 <strong>Memory-Bound</strong>。解法是压权重/KV 字节数（W4A16 / FP8 / GQA / MLA）、启用投机解码（Speculative Decoding）或换更高 HBM 带宽的卡，盲目加批反而可能触发排队。</li>
+            <li><strong>TTFT（首字延迟慢）</strong>：长输入下是 <strong>Compute-Bound</strong>。解法是 Prefill-Decode 分离（PD Disaggregation）、Chunked Prefill、Prefix Cache 命中与 FP8 Tensor Core。</li>
+          </ul>
+        </li>
+        <li><strong>再查算子与 Kernel 碎片（GPU 利用率锯齿抖动）</strong>：用 Nsight Systems / PyTorch Profiler 看是否大量时间花在 Python Dispatch 或碎小逐元素算子上——启用 <code>CUDA Graphs</code> 录制消除 CPU 发射开销，用 Triton / <code>torch.compile</code> 融合小算子。</li>
+        <li><strong>最后看跨卡通信（多卡扩展线性度差）</strong>：检查 TP 是否误跨机、是否掉回 PCIe/Socket、以及 MoE 路由是否出现单卡热点掉队（Straggler）。</li>
+      </ol>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">线上部署一个 70B 模型时，用户反馈「输入 10K 长文档后首字等太久（TTFT 高），但吐出第一个字后生成速度很流畅（TPOT 低）」，而且同时在线请求还会互相卡顿。请按硬件排障决策树给出最对症的三项架构优化。</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>TTFT 高而 TPOT 低说明 Prefill 阶段处于 Compute-Bound 且正在阻塞同一张卡上的 Decode 请求。最对症的三项优化是：(1) 开启 Chunked Prefill 或进一步做 Prefill-Decode（PD）分离，避免长 Prefill 抢占 Decode 延迟；(2) 开启自动 Prefix Caching（RadixAttention），让重复的 System Prompt / 文档前缀免重算；(3) 在 Prefill 节点启用原生 FP8（W8A8）Tensor Core 翻倍计算吞吐。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

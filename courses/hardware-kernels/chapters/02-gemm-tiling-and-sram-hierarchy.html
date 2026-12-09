@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>02 · s02 · 矩阵乘（GEMM）分块、SRAM 复用与 Bank Conflict 排障 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-shell">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 11 · CHAPTER 02 · LAYER S02</div>
+        <h1>s02 · 矩阵乘（GEMM）分块、SRAM/Shared Memory 复用与 Bank Conflict 排障</h1>
+        <p class="lesson-lead">即便数学上算出一个大矩阵乘（如 2048×2048）是 Compute-Bound，如果直接写三层朴素循环从 HBM 逐元素读取，实际吞吐仍会惨跌百倍。决定算子能否逼近理论屋顶的核心技术，就是片上 SRAM 分块（Tiling）。</p>
+      </div>
+
+      <h2>1. 朴素 GEMM 为什么会被 HBM 拖死？</h2>
+      <p>计算 $C = A \times B$（$M \times K$ 乘 $K \times N$）时，如果不做分块，每个输出元素 $C_{ij}$ 都要从 HBM 读入一整行 $A_{i,:}$ 和一整列 $B_{:,j}$。整张矩阵总共需要从 HBM 搬运 $2MNK$ 个元素——相当于把矩阵 $A$ 重复读了 $N$ 遍，把矩阵 $B$ 重复读了 $M$ 遍。</p>
+      <p>通过把输出切分成 $B_M \times B_N$ 的瓦片（Tile，例如 128×128），每个 Thread Block 沿 $K$ 维以步长 $B_K$ 把小块 $A_{\text{tile}}$ 和 $B_{\text{tile}}$ 搬进片上 <strong>Shared Memory（带宽约 20 TB/s）</strong>，在片上复用计算后再累加：</p>
+      <ul>
+        <li><strong>HBM 流量压缩比</strong>：每个 $A$ 元素在片上被复用 $B_N$ 次，每个 $B$ 元素被复用 $B_M$ 次。对 $2048^3$ FP16 GEMM 采用 $128 \times 128 \times 32$ 分块，HBM 总流量可直接压低 <strong>128 倍</strong>！</li>
+        <li><strong>双缓冲（Double Buffering / TMA 异步拷贝）</strong>：在 Hopper 架构上，硬件 TMA（Tensor Memory Accelerator）可以在 Tensor Core 计算第 $k$ 块的同时，异步把第 $k+1$ 块预取进另一半 Shared Memory，进一步隐藏片外延迟。</li>
+      </ul>
+
+      <h2>2. 片上隐形杀手：Shared Memory 32-Bank 冲突</h2>
+      <p>Shared Memory 并不是一块单一的大内存，而是被划分成 <strong>32 个独立的 4-Byte Bank</strong>（地址按 4 字节轮询映射到 Bank 0..31）。当同一个 Warp 里的 32 个线程在同一个周期并发访问 Shared Memory 时：</p>
+      <ul>
+        <li><strong>理想情况（1-way，无冲突）</strong>：32 个线程落到 32 个不同的 Bank，或全部读取完全相同的地址（硬件广播），1 个周期完成。</li>
+        <li><strong>最坏情况（32-way Bank Conflict）</strong>：如果二维 Tile 的行宽恰好是 32 的整数倍（例如 FP16 行宽 64 元素 = 128 字节，正好是 $32 \times 4$ 字节），当线程按列读取时，32 个线程全部撞进 <strong>Bank 0</strong>，硬件被迫串行化执行 32 个周期，片上带宽瞬间暴跌 32 倍。</li>
+        <li><strong>工程解法</strong>：给 Shared Memory 行尾做 <strong>Padding（如行宽从 64 改为 66 元素）</strong> 或采用 <strong>XOR Swizzling（按行号异或偏移列地址）</strong>，即可在不浪费过多 SRAM 的前提下把 32-way 冲突降回 1-way。</li>
+      </ul>
+
+      <h2>3. 用 nano-kernel s02 实测分块省流与 Bank Conflict</h2>
+      <pre><code>python3 courses/hardware-kernels/labs/nano-kernel/nano_kernel.py --stage s02
+# 输出：
+# [Stride=64 (No Pad)] HBM Reduction=127.81x | SRAM/Block=16 KB | Bank Conflict=32-way
+# [Stride=66 (Padded)] HBM Reduction=127.81x | SRAM/Block=16 KB | Bank Conflict=1-way</code></pre>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">在 Shared Memory 中存放 FP16 矩阵瓦片时，为什么将行步长（Stride）设为 64 元素会导致按列访问出现严重的 32-way Bank Conflict，而改成 66 元素就能彻底消除？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>NVIDIA GPU 的 Shared Memory 有 32 个 4-Byte Bank（周期为 128 字节）。FP16 每元素占 2 字节，64 元素恰好是 128 字节，导致相邻两行同一列的元素永远映射到同一个 Bank，32 个线程按列读取会全部撞上 Bank 0（32-way 冲突）。将步长改为 66 元素（132 字节 = 128 + 4）后，相邻行会错开 1 个 Bank，32 个线程均匀分散到 32 个不同 Bank，冲突降为 1-way。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

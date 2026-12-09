@@ -454,6 +454,32 @@ window.AI_NOTEBOOK_CATALOG = {
       ]
     },
     {
+      id: 'hardware-kernels',
+      code: '11',
+      title: 'AI 硬件架构、GPU 内核与推理算子实战',
+      shortTitle: 'AI 硬件架构与推理内核',
+      tagline: 'FLOPs Are Cheap. HBM Bandwidth Is Precious. Fuse Until Compute-Bound. 系统拆解 Roofline、Tiled GEMM、FlashAttention、PagedAttention、Triton 量化融合与 NVLink/IB 集合通信。',
+      url: 'courses/hardware-kernels/index.html',
+      status: 'active',
+      statusLabel: '8 章 · 含 nano-kernel (s01→s06)',
+      upstream: { label: 'FlashAttention / Triton / vLLM PagedAttention', url: 'https://github.com/Dao-AILab/flash-attention' },
+      groups: [
+        { name: '芯片微架构与片上分块', range: '00–02' },
+        { name: '注意力内核、显存分页与量化算子', range: '03–05' },
+        { name: '集群通信、异构芯片与 nano-kernel 合体', range: '06–07' }
+      ],
+      items: [
+        { id: 'hk-00', no: '00', group: '芯片微架构与片上分块', title: '为什么 AI 工程师必须懂硬件？从「显存墙」看穿推理与训练瓶颈', path: 'courses/hardware-kernels/chapters/00-why-hardware-matters.html', tags: 'hardware memory wall hbm bandwidth roofline gpu 硬件 显存墙' },
+        { id: 'hk-01', no: '01', group: '芯片微架构与片上分块', title: 's01 · GPU 微架构解剖（SM / Warp / Tensor Core / HBM3e）与 Roofline 定量建模', path: 'courses/hardware-kernels/chapters/01-gpu-architecture-and-roofline.html', tags: 'gpu sm warp tensor core hbm3e roofline ridge point arithmetic intensity 微架构' },
+        { id: 'hk-02', no: '02', group: '芯片微架构与片上分块', title: 's02 · 矩阵乘（GEMM）分块、SRAM/Shared Memory 复用与 Bank Conflict 排障', path: 'courses/hardware-kernels/chapters/02-gemm-tiling-and-sram-hierarchy.html', tags: 'gemm tiling sram shared memory bank conflict swizzle padding 分块' },
+        { id: 'hk-03', no: '03', group: '注意力内核、显存分页与量化算子', title: 's03 · FlashAttention 核心原理：Online Softmax 数学推导与 IO-Aware 分块融合', path: 'courses/hardware-kernels/chapters/03-flash-attention-and-online-softmax.html', tags: 'flashattention online softmax io-aware tiling sram 注意力内核' },
+        { id: 'hk-04', no: '04', group: '注意力内核、显存分页与量化算子', title: 's04 · 推理引擎显存内核：PagedAttention 分页、Copy-on-Write 前缀复用与 RadixAttention', path: 'courses/hardware-kernels/chapters/04-paged-attention-and-kv-memory.html', tags: 'pagedattention vllm kv cache block table cow copy-on-write radixattention 显存分页' },
+        { id: 'hk-05', no: '05', group: '注意力内核、显存分页与量化算子', title: 's05 · 算子编写与量化内核：CUDA vs Triton 编程模型、W4A16/FP8 反量化融合与算子 Fuse', path: 'courses/hardware-kernels/chapters/05-cuda-triton-and-quant-kernels.html', tags: 'cuda triton kernel fusion w4a16 fp8 awq gptq quantization outlier 算子 量化' },
+        { id: 'hk-06', no: '06', group: '集群通信、异构芯片与 nano-kernel 合体', title: 's06 · 集群互联与异构算力全景：NVLink / IB / RoCE 集合通信与 NVIDIA / TPU / Apple Silicon / 国产 NPU 对比', path: 'courses/hardware-kernels/chapters/06-interconnects-nvlink-and-npu-landscape.html', tags: 'nvlink infiniband roce allreduce all-to-all mfu tpu apple silicon ascend npu 集群互联' },
+        { id: 'hk-07', no: '07', group: '集群通信、异构芯片与 nano-kernel 合体', title: '从 0 到 1 复刻 nano-kernel：六层硬件与内核闭环实战及性能排障决策树', path: 'courses/hardware-kernels/chapters/07-nano-kernel-capstone.html', tags: 'nano-kernel capstone s01 s06 troubleshooting 硬件内核 排障' }
+      ]
+    },
+    {
       id: 'foundations',
       code: '00',
       title: 'AI Foundations',
@@ -478,6 +504,8 @@ window.AI_NOTEBOOK_CATALOG = {
     { id: 'doc-e2e-src', title: 'e2e_agent_stack.py 跨专题四层闭环参考源码', path: 'labs/end-to-end-agent-stack/e2e_agent_stack.py', group: '端到端参考架构与持久执行实战', tags: 'e2e_agent_stack.py source code python' },
     { id: 'doc-durable-lab', title: 'nano-durable 长周期多智能体与持久执行实战 (s01→s06)', path: 'courses/durable-multi-agent/labs/nano-durable/README.md', group: '端到端参考架构与持久执行实战', tags: 'nano-durable temporal checkpointer saga finops a2a lab' },
     { id: 'doc-durable-src', title: 'nano_durable.py 完整六层持久执行与成本熔断源码', path: 'courses/durable-multi-agent/labs/nano-durable/nano_durable.py', group: '端到端参考架构与持久执行实战', tags: 'nano_durable.py source code s01 s06 python' },
+    { id: 'doc-kernel-lab', title: 'nano-kernel AI 硬件架构与推理算子六层实战指南 (s01→s06)', path: 'courses/hardware-kernels/labs/nano-kernel/README.md', group: '端到端参考架构与持久执行实战', tags: 'nano-kernel roofline gemm flashattention pagedattention triton nvlink lab' },
+    { id: 'doc-kernel-src', title: 'nano_kernel.py 完整六层硬件架构与推理算子模拟器源码', path: 'courses/hardware-kernels/labs/nano-kernel/nano_kernel.py', group: '端到端参考架构与持久执行实战', tags: 'nano_kernel.py source code s01 s06 python' },
     { id: 'doc-eval-lab', title: 'nano-eval 六层评测、OTel 追踪与红队门禁指南 (s01→s06)', path: 'courses/eval-observability/labs/nano-eval/README.md', group: '四大新专题 0→1 递进实战', tags: 'nano-eval otel kappa red-team canary lab' },
     { id: 'doc-eval-src', title: 'nano_eval.py 完整六层评测与红队源码', path: 'courses/eval-observability/labs/nano-eval/nano_eval.py', group: '四大新专题 0→1 可运行源码', tags: 'nano_eval.py source code s01 s06 python' },
     { id: 'doc-memory-lab', title: 'nano-memory 融合 Mem0/Graphiti/Letta 六层记忆实战 (s01→s06)', path: 'courses/context-memory/labs/nano-memory/README.md', group: '四大新专题 0→1 递进实战', tags: 'nano-memory mem0 graphiti letta bitemporal lab' },

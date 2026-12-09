@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>04 · s04 · 推理引擎显存内核：PagedAttention 分页与 CoW 前缀复用 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-shell">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 11 · CHAPTER 04 · LAYER S04</div>
+        <h1>s04 · 推理引擎显存内核：PagedAttention 分页、Copy-on-Write 前缀复用与 RadixAttention</h1>
+        <p class="lesson-lead">在生产推理集群中，除了模型权重，吞噬 HBM 显存的第二大巨兽就是动态增长的 KV Cache。vLLM 用操作系统虚拟内存分页的思想，SGLang 用基数树前缀缓存，联手把显存利用率从不到 30% 拉升到 95% 以上。</p>
+      </div>
+
+      <h2>1. 连续显存预留的三大浪费</h2>
+      <p>早期推理框架（如朴素 FasterTransformer / HF Generate）要求每个请求的 KV Cache 在 HBM 中占据一整块物理连续的数组，且因为不知道输出何时遇到 EOS，只能按 <code>max_seq_len</code>（比如 4096 或 32768）提前一次性划走显存：</p>
+      <ul>
+        <li><strong>预留浪费（Reservation）</strong>：一个只生成 120 tokens 的请求占着 4096 tokens 的连续槽位，剩余 97% 谁也用不了。</li>
+        <li><strong>内部碎片（Internal Fragmentation）</strong>：已分配但尚未写满的尾部空间。</li>
+        <li><strong>外部碎片（External Fragmentation）</strong>：不同长度的请求反复进出后，HBM 里留下大量夹缝，总空闲显存足够却拼不出一块连续大段，直接触发 OOM。</li>
+      </ul>
+
+      <h2>2. PagedAttention：把 OS 虚拟内存搬进 GPU 显存</h2>
+      <p>PagedAttention 把 KV Cache 切成固定大小的物理块（<strong>KV Block</strong>，通常每块存 16 或 32 个 token 的 Key/Value）。每个请求只维护一张极小的<strong>逻辑块 → 物理块映射表（Block Table）</strong>：</p>
+      <ul>
+        <li><strong>按需分配，零外部碎片</strong>：物理块可以散落在 HBM 任意地址，内核在算 Attention 时查 Block Table 间接寻址，外部碎片降为 0，内部碎片被严格限制在最后一块（平均浪费仅 8 个 token）。</li>
+        <li><strong>Copy-on-Write（写时复制）前缀共享</strong>：当同一个 Agent 任务分叉出多条采样路径（Beam Search / Parallel Tool Calls / GRPO 组内多路采样），所有子分支的 Block Table 直接指向同一批父前缀物理块，仅将 <code>refcount += 1</code>（零显存拷贝）。只有当某个分支往最后一个未满块写入新 token 且 <code>refcount &gt; 1</code> 时，才触发一次单块 CoW 拷贝。</li>
+        <li><strong>SGLang RadixAttention（跨请求前缀树）</strong>：把用完的 KV Block 不急着立刻清空，而是按 Token 前缀组织成一棵 <strong>LRU Radix Tree</strong>。当下一轮对话或下一个带有相同 System Prompt + Few-Shot 的 Agent 请求进来时，直接命中树上已有 KV Block，跳过整段 Prefill 计算！</li>
+      </ul>
+
+      <h2>3. 用 nano-kernel s04 实测虚拟块表与 CoW 省显存倍率</h2>
+      <pre><code>python3 courses/hardware-kernels/labs/nano-kernel/nano_kernel.py --stage s04
+# 输出：
+# Used Blocks=5 (Shared 3 prefix blocks + 2 branch blocks) | vs Contiguous Saving=19.2x</code></pre>
+      <p>3 条请求共享 48 token 前缀（3 个物理块，<code>refcount=3</code>），两条分叉各追加少量新 token 仅多花 2 个块，总计只用 5 个物理块（80 槽位），相比连续预留 512 槽位直接省下 <strong>19.2 倍</strong> 显存。</p>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">在 PagedAttention + Copy-on-Write 机制下，如果一条请求已经填满 2 个完整的 16-token 物理块，然后分叉出 4 条子采样分支各自生成 1 个新 token，总共需要额外分配几个物理块？为什么？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>总共需要额外分配 4 个物理块（每条子分支各分配 1 个新块）。因为前 2 个共享块已经完全写满（refcount 变为 5，无需拷贝），每条分支在追加第 33 个 token 时直接申请 1 个全新的独占物理块，不会触发对旧块的 CoW 复制。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

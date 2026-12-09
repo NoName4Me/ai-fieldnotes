@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f8f7f4">
-  <meta name="description" content="AI 系统工程自测刷题与个人笔记工作台：聚合全站 17 门课程 174 道源码级自测检查点，支持按专题刷题、间隔复习错题本与个人章节笔记导出。">
+  <meta name="description" content="AI 系统工程自测刷题与个人笔记工作台：聚合全站 18 门课程 182 道源码级自测检查点，支持按专题刷题、间隔复习错题本与个人章节笔记导出。">
   <title>自测刷题与笔记台 · AI Fieldnotes</title>
   <link rel="stylesheet" href="assets/style.css">
   <link rel="stylesheet" href="assets/lesson.css">
@@ -63,10 +63,10 @@
       <div>
         <div class="badge info" style="margin-bottom:8px;">ACTIVE RECALL &amp; PERSONAL NOTES WORKBENCH</div>
         <h1>工程自测刷题与<em>笔记收藏台</em></h1>
-        <p>自动汇聚全站 17 门课程 <strong>174 道源码级工程自测题</strong>，支持按专题刷题、错题重练与间隔掌握追踪；同时集中管理你在各章写下的个人工程笔记与收藏夹。</p>
+        <p>自动汇聚全站 18 门课程 <strong>182 道源码级工程自测题</strong>，支持按专题刷题、错题重练与间隔掌握追踪；同时集中管理你在各章写下的个人工程笔记与收藏夹。</p>
       </div>
       <div class="st-tabs">
-        <button type="button" class="st-tab active" id="tab-quiz">174 题自测刷题</button>
+        <button type="button" class="st-tab active" id="tab-quiz">182 题自测刷题</button>
         <button type="button" class="st-tab" id="tab-notes">我的笔记与收藏</button>
       </div>
     </section>
@@ -76,7 +76,7 @@
       <div class="st-controls">
         <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
           <select id="q-track">
-            <option value="all">全部 17 门课程</option>
+            <option value="all">全部 18 门课程</option>
             <option value="domain:harness">Agent Harness 全域（7 门子课）</option>
             <option value="pi">01-B · Pi 微内核</option>
             <option value="opencode">01-C · OpenCode</option>
@@ -94,6 +94,7 @@
             <option value="computer-use">08 · GUI Computer-Use</option>
             <option value="voice-edge-ai">09 · 实时语音与端侧 AI</option>
             <option value="durable-multi-agent">10 · 长周期多智能体与持久执行</option>
+            <option value="hardware-kernels">11 · AI 硬件架构与推理内核</option>
             <option value="foundations">00 · AI Foundations</option>
           </select>
           <select id="q-filter">
@@ -103,13 +104,13 @@
           </select>
           <button type="button" class="st-btn" id="q-shuffle"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"/><line x1="4" x2="21" y1="20" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" x2="21" y1="15" y2="21"/><line x1="4" x2="9" y1="4" y2="9"/></svg> 随机乱序</button>
         </div>
-        <div style="font-family:var(--mono);font-size:12.5px;color:var(--ink-secondary);" id="q-stats">已掌握 0 / 174</div>
+        <div style="font-family:var(--mono);font-size:12.5px;color:var(--ink-secondary);" id="q-stats">已掌握 0 / 182</div>
       </div>
 
       <div class="st-flashcard" id="q-card">
         <div class="st-card-meta">
           <span id="q-source">SOURCE</span>
-          <span id="q-counter">1 / 174</span>
+          <span id="q-counter">1 / 182</span>
         </div>
         <p class="st-question" id="q-text">正在加载题库…</p>
         <div class="st-answer" id="q-answer"></div>

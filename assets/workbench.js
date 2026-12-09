@@ -208,6 +208,7 @@
           <a class="wb-mega-item" href="${toSiteUrl('courses/computer-use/index.html')}"><span>TRACK 08 · 8 章</span><strong>多模态与 GUI Computer-Use</strong><small>AXTree+SoM、0–1000 坐标与防误点人工接管</small></a>
           <a class="wb-mega-item" href="${toSiteUrl('courses/voice-edge-ai/index.html')}"><span>TRACK 09 · 8 章</span><strong>实时语音与端侧多模态</strong><small>WebRTC、语义轮次、Barge-In 与 Apple MLX</small></a>
           <a class="wb-mega-item" href="${toSiteUrl('courses/durable-multi-agent/index.html')}"><span>TRACK 10 · 8 章</span><strong>长周期多智能体与持久执行</strong><small>Temporal 重放、Checkpointer、A2A、Saga 与 FinOps</small></a>
+          <a class="wb-mega-item" href="${toSiteUrl('courses/hardware-kernels/index.html')}"><span>TRACK 11 · 8 章</span><strong>AI 硬件架构与推理内核</strong><small>Roofline、FlashAttention、PagedAttention、Triton 与 NVLink</small></a>
           <a class="wb-mega-item" href="${toSiteUrl('foundations/index.html')}"><span>TRACK 00 · 5 篇底座</span><strong>AI Foundations 计算机底座</strong><small>GPU 硬件、系统软件、数学 ML、推理与存储检索</small></a>
         </div>
       `;
@@ -246,7 +247,7 @@
       pill.id = 'wb-ring-pill';
       pill.className = 'wb-ring-pill';
       pill.href = toSiteUrl('study.html');
-      pill.title = `全站掌握进度：${stats.done} / ${stats.total} 篇（点击前往 174 题自测台）`;
+      pill.title = `全站掌握进度：${stats.done} / ${stats.total} 篇（点击前往 182 题自测台）`;
       pill.innerHTML = `
         <svg class="wb-ring-svg" viewBox="0 0 20 20">
           <circle class="wb-ring-track" cx="10" cy="10" r="8"></circle>
@@ -313,7 +314,7 @@
       { kind: 'actions', group: '快捷命令 · QUICK ACTIONS', no: 'ACT', title: '切换界面主题（青瓷黛蓝 / 深海蓝图 / 宣纸墨韵）', meta: '快捷键 T', action: cycleTheme, search: 'theme 主题 青瓷 蓝图 墨韵 porcelain midnight ink' },
       { kind: 'actions', group: '快捷命令 · QUICK ACTIONS', no: 'ACT', title: '切换专注阅读模式（隐藏双侧边栏）', meta: '快捷键 Z', action: toggleFocusMode, search: 'focus 专注 阅读 zen mode' },
       { kind: 'harness', group: '交互演练工作台', no: 'LAB', title: 'Agent Harness 实时单步沙箱演练场 · 6 大架构与 A/B 对抗', meta: '演练场', url: toSiteUrl('playground.html'), search: 'playground 演练场 沙箱 单步调试 a/b 对抗 pi opencode cline codex goose openhands' },
-      { kind: 'chapters', group: '交互演练工作台', no: 'QUIZ', title: '工程自测刷题与笔记台 · 全站 17 门课 174 道检查点', meta: '自测台', url: toSiteUrl('study.html'), search: 'study quiz 自测 刷题 面试 检查点 笔记 收藏 复习 174' },
+      { kind: 'chapters', group: '交互演练工作台', no: 'QUIZ', title: '工程自测刷题与笔记台 · 全站 18 门课 182 道检查点', meta: '自测台', url: toSiteUrl('study.html'), search: 'study quiz 自测 刷题 面试 检查点 笔记 收藏 复习 182' },
       { kind: 'chapters', group: '交互演练工作台', no: 'MAP', title: '全栈 AI 系统知识图谱与按角色定制学习路线规划器', meta: '知识图谱', url: toSiteUrl('graph.html'), search: 'graph map 图谱 路线 规划 角色 kv cache 沙箱 aci mcp' },
       { kind: 'harness', group: '交互演练工作台', no: 'BUILD', title: '融合版 Harness 架构生成器 · 六层混搭与 Python 骨架导出', meta: '架构生成器', url: toSiteUrl('builder.html'), search: 'builder fusion 架构 生成器 adr starter 配方 混搭 python' },
       { kind: 'harness', group: '专题总览', no: '01', title: 'Agent Harness 工程体系大专题 · 7 门开源子课总览', meta: '大专题中枢', url: toSiteUrl('courses/harness/index.html'), search: 'agent harness 工程体系 dsh pi opencode cline codex goose openhands s01 s06 大专题' }
@@ -385,7 +386,7 @@
     cmdDialog.innerHTML = `
       <div class="cmd-header">
         ${SEARCH_SVG}
-        <input class="cmd-input" type="text" placeholder="搜索 17 门课程、868 个小节、源码或命令（如 Temporal、Saga、GRPO、Graphiti）…" autocomplete="off" />
+        <input class="cmd-input" type="text" placeholder="搜索 18 门课程、900+ 个小节、源码或命令（如 FlashAttention、Roofline、Saga、GRPO）…" autocomplete="off" />
         <span class="cmd-esc">ESC</span>
       </div>
       <div class="cmd-filters" role="tablist">
@@ -1055,7 +1056,7 @@
         <textarea id="wb-nd-text" placeholder="记录你的源码洞察、团队落地思考或待验证问题（实时自动保存到本地浏览器）…"></textarea>
         <div class="notes-drawer-foot">
           <span id="wb-nd-status">实时自动保存</span>
-          <a href="${toSiteUrl('study.html')}" style="color:var(--accent-ink);text-decoration:none;font-weight:600;">查看全部笔记与 174 题刷题台 →</a>
+          <a href="${toSiteUrl('study.html')}" style="color:var(--accent-ink);text-decoration:none;font-weight:600;">查看全部笔记与 182 题刷题台 →</a>
         </div>
       `;
       document.body.appendChild(bd);

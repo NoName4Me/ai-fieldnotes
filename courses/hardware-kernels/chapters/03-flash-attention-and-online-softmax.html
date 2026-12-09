@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>03 · s03 · FlashAttention 核心原理：Online Softmax 与 IO-Aware 分块融合 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-shell">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 11 · CHAPTER 03 · LAYER S03</div>
+        <h1>s03 · FlashAttention 核心原理：Online Softmax 数学推导与 IO-Aware 分块融合</h1>
+        <p class="lesson-lead">标准自注意力公式看起来人畜无害，但在长上下文（如 32K–128K）下，把 $N \times N$ 的中间分数矩阵 $S$ 和概率矩阵 $P$ 反复写回再读出 HBM，会让 GPU 绝大部分时间都花在“搬运中间垃圾”上。FlashAttention 用一个漂亮的数学递推，把 $O(N^2)$ 的 HBM 访存彻底消灭。</p>
+      </div>
+
+      <h2>1. 为什么标准 Attention 没法直接分块？</h2>
+      <p>标准注意力分三步：$S = Q K^T / \sqrt{d} \to P = \text{softmax}(S) \to O = P V$。最大的拦路虎在中间的 <strong>Safe Softmax</strong>：</p>
+      <pre><code>m_i = max_j(S_ij)
+l_i = sum_j(exp(S_ij - m_i))
+P_ij = exp(S_ij - m_i) / l_i</code></pre>
+      <p>求行最大值 $m_i$ 和分母归一化项 $l_i$ 看似必须看完整行 $N$ 个元素才能算出来，所以传统实现只能先把完整的 $N \times N$ 矩阵 $S$ 写进 HBM，再读出来算 Softmax 写回 $P$，再读出来乘 $V$——对于 $N=65536$、单头 FP16，仅一个头的 $S$ 矩阵就要占 <strong>8 GB 显存</strong>！</p>
+
+      <h2>2. Online Softmax：边扫瓦片、边修正历史累加器</h2>
+      <p>FlashAttention 的核心洞见是：我们不需要先看完整行 $K$，只要在片上 SRAM 里维护三个很小的滚动状态——当前已见最大值 $m_{\text{old}}$、当前归一化分母 $l_{\text{old}}$、以及未除以最终分母的输出累加器 $\tilde{O}_{\text{old}}$。每当新流进一块 $K_{\text{tile}}, V_{\text{tile}}$ 时：</p>
+      <ol>
+        <li>计算当前块分数 $S_{\text{tile}}$ 与局部最大值 $m_{\text{tile}}$。</li>
+        <li>更新全局最大值：$m_{\text{new}} = \max(m_{\text{old}}, m_{\text{tile}})$。</li>
+        <li>算出历史修正系数 $\alpha = \exp(m_{\text{old}} - m_{\text{new}})$，以及当前块指数 $P_{\text{tile}} = \exp(S_{\text{tile}} - m_{\text{new}})$。</li>
+        <li>同步修正分母和输出累加器：
+          <code>l_new = alpha * l_old + sum(P_tile)</code>，
+          <code>O_acc = alpha * O_acc + P_tile @ V_tile</code>。</li>
+        <li>所有列块扫完后，只在最后一步做一次除法 <code>O = O_acc / l_new</code>，把最终结果 $O$ 写回 HBM！</li>
+      </ol>
+      <p>整个过程中，$N \times N$ 的 $S$ 和 $P$ 从未落盘到 HBM，全在 20 TB/s 的片上 SRAM 里即算即扔，HBM 显存占用从 $O(N^2)$ 骤降至 $O(N)$。</p>
+
+      <h2>3. 用 nano-kernel s03 实测数值完全等价</h2>
+      <p>运行 <code>python3 courses/hardware-kernels/labs/nano-kernel/nano_kernel.py --stage s03</code>，可以看到我们的纯 Python Online Softmax 实现与标准注意力的输出误差在双精度下小于 $10^{-12}$：</p>
+      <pre><code>Max abs diff |O_flash - O_std| = 2.220e-16 (exact equivalence)
+HBM elements (N=32, D=8): Standard=3072 vs Flash=1024</code></pre>
+      <p>随着序列长度 $N$ 增大（例如 $N=8192$），Standard 的 $2N^2$ 项会呈平方级爆炸，而 FlashAttention 的 HBM 访存只随 $N$ 线性增长，这正是它在长文本下提速数倍且反向传播只需重算（Recomputation）不存大矩阵的根因。</p>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">FlashAttention 既没有减少矩阵乘的 FLOPs（反向传播甚至还多了重计算 FLOPs），为什么端到端速度反而比标准 PyTorch 注意力快 2 到 4 倍？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>标准注意力在长序列下是典型的 Memory-Bound 算子，瓶颈在于把 $O(N^2)$ 规模的中间分数矩阵 $S$ 和概率矩阵 $P$ 反复读写 HBM。FlashAttention 利用 Online Softmax 重缩放机制，把 Q/K/V 切块装进片上 SRAM 完成全部融合计算，彻底消除了 $O(N^2)$ 的 HBM 读写；因为 HBM 带宽比片上 SRAM 慢近一个数量级，省下的访存时间远远大于多出来的一点计算量。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

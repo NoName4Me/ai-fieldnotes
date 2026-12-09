@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>00 · 为什么 AI 工程师必须懂硬件？从显存墙看穿推理与训练瓶颈 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-shell">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 11 · CHAPTER 00 · OVERVIEW</div>
+        <h1>为什么 AI 工程师必须懂硬件？从「显存墙」看穿推理与训练瓶颈</h1>
+        <p class="lesson-lead">很多人以为硬件是芯片厂和 CUDA 专家的事，做应用或模型部署只要调参数就行。但现实是：大模型时代的绝大多数工程决策——Batch Size 选多大、要不要上 INT4、为什么多加卡吞吐反降、为什么 FlashAttention 不省 FLOPs 却快 3 倍——答案全部写在硅片的存储层级里。</p>
+      </div>
+
+      <h2>1. 过去十年的根本矛盾：算力狂飙，带宽掉队</h2>
+      <p>从 V100 到 H100 再到 B200，GPU 的张量算力（Tensor Core FP16/FP8 TFLOPS）在不到十年里暴涨了超过 <strong>18 倍</strong>，而 HBM 显存带宽只增长了约 <strong>4 到 8 倍</strong>。这种剪刀差造就了现代 AI 系统最核心的物理约束——<strong>显存墙（Memory Wall）</strong>。</p>
+      <table>
+        <thead>
+          <tr><th>芯片代际</th><th>FP16/BF16 算力</th><th>HBM 显存带宽</th><th>硬件脊点（FLOPs/Byte）</th><th>核心工程含义</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>NVIDIA V100 SXM2</strong></td><td>125 TFLOPS</td><td>0.90 TB/s</td><td>139</td><td>早期算力与带宽尚较均衡</td></tr>
+          <tr><td><strong>NVIDIA A100 SXM4</strong></td><td>312 TFLOPS</td><td>2.04 TB/s</td><td>153</td><td>需要更大 Batch 才能吃满 Tensor Core</td></tr>
+          <tr><td><strong>NVIDIA H100 SXM5</strong></td><td>989 TFLOPS</td><td>3.35 TB/s</td><td>295</td><td>每搬 1 字节必须做 295 次计算才不浪费算力</td></tr>
+          <tr><td><strong>NVIDIA B200</strong></td><td>2,250 TFLOPS</td><td>8.00 TB/s</td><td>281</td><td>配合 FP4/FP8 与 1.8 TB/s NVLink 拉高上限</td></tr>
+          <tr><td><strong>Apple M4 Max</strong></td><td>54 TFLOPS</td><td>0.546 TB/s</td><td>99</td><td>统一内存大、脊点低，极适合单人端侧 Decode</td></tr>
+        </tbody>
+      </table>
+
+      <h2>2. 不懂硬件层级最容易踩的四个工程坑</h2>
+      <ul>
+        <li><strong>误区一：「把模型量化成 INT4 会因为反量化开销变慢」</strong>：单路 Decode 严重受限于 HBM 显存带宽（Memory-Bound），Tensor Core 有 99% 的时间都在空等数据。把权重从 16-bit 压到 4-bit，显存搬运量直接降为 1/4，反量化那点寄存器计算完全藏在带宽等待里，吞吐反而能翻 2–3 倍。</li>
+        <li><strong>误区二：「多买 8 张 PCIe 消费卡组 TP=8 就能媲美 SXM 集群」</strong>：Tensor Parallelism 每层 Transformer 都要做两次 AllReduce 同步。PCIe Gen5 有效带宽只有 NVLink-4 的约 1/14，通信暴露时间会把有效 MFU 直接腰斩。</li>
+        <li><strong>误区三：「FlashAttention 是某种近似剪枝，会掉精度」</strong>：FlashAttention 是 <strong>100% 数学精确等价</strong> 的 IO-Aware 算法，它甚至因为重计算多做了一点点 FLOPs，却因为消灭了 $O(N^2)$ 的 HBM 读写，在长上下文下提速 2–4 倍且显存占用从平方变线性。</li>
+        <li><strong>误区四：「长上下文 OOM 只能靠买更大显存的卡」</strong>：传统推理框架按 <code>max_seq_len</code> 连续预留 KV Cache，浪费率高达 60%–80%；引入操作系统分页思想（PagedAttention + CoW 前缀共享）后，同等显存能支撑数倍并发。</li>
+      </ul>
+
+      <h2>3. 本专题的六层学习地图（nano-kernel s01 → s06）</h2>
+      <p>为了让硬件不再停留在抽象名词上，本专题每章对应 <code>courses/hardware-kernels/labs/nano-kernel/nano_kernel.py</code> 中的一层可运行模拟器：</p>
+      <ol>
+        <li><strong>s01 · Roofline 建模</strong>：用算术强度（FLOPs/Byte）定量诊断 Prefill 与 Decode 瓶颈。</li>
+        <li><strong>s02 · Tiled GEMM 与 SRAM 复用</strong>：算清分块矩阵乘的 HBM 省流倍率与 Shared Memory Bank Conflict。</li>
+        <li><strong>s03 · FlashAttention 在线 Softmax</strong>：亲手写出纯 Python 分块注意力，实测误差小于 $10^{-12}$。</li>
+        <li><strong>s04 · PagedAttention 与 CoW 块表</strong>：实现虚拟 KV 块分配器与多分支零拷贝共享。</li>
+        <li><strong>s05 · 分组量化与离群值抗性</strong>：量化对比 Per-Tensor vs Per-Group INT4 的 SQNR 差距。</li>
+        <li><strong>s06 · 集群通信与 MFU 评估</strong>：量化对比 NVLink / InfiniBand / PCIe 对 TP=8 有效算力的冲击。</li>
+      </ol>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">H100 SXM5 的 FP16 脊点（Ridge Point）约 295 FLOPs/Byte，意味着什么？如果某算子的算术强度只有 4 FLOPs/Byte，升级成算力翻倍但显存带宽不变的新卡，这个算子会变快吗？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>脊点 295 FLOPs/Byte 意味着每从 HBM 读取 1 字节数据，至少要执行 295 次浮点运算才能吃满 Tensor Core 峰值算力。算术强度只有 4 FLOPs/Byte 的算子处于深度 Memory-Bound 区间，执行时间完全由 HBM 带宽决定；因此如果只把算力翻倍而显存带宽不变，该算子的实际延迟几乎不会有任何改善。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

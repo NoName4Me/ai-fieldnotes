@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>06 · s06 · 集群互联与异构算力全景：NVLink / IB 与异构芯片对比 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-shell">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 11 · CHAPTER 06 · LAYER S06</div>
+        <h1>s06 · 集群互联与异构算力全景：NVLink / IB / RoCE 集合通信与 NVIDIA / TPU / Apple Silicon / 国产 NPU 对比</h1>
+        <p class="lesson-lead">单卡看 HBM 带宽，多卡集群看互联总线。很多团队花大价钱堆了 8 卡甚至 64 卡，上线一看 MFU（模型算力利用率）不到 20%——八成是被跨卡通信给拖垮了。</p>
+      </div>
+
+      <h2>1. 多卡并行与集合通信原语（NCCL / HCCL）</h2>
+      <ul>
+        <li><strong>Tensor Parallelism（TP，张量并行）</strong>：把单层权重切到多卡，每层 Transformer 必须做 <strong>2 次 AllReduce</strong>（Attention 输出一次、FFN 输出一次）。通信极其频繁，<strong>必须锁死在单机高带宽 NVLink / HCCS 域内（通常 TP ≤ 8）</strong>，严禁跨机跑 TP。</li>
+        <li><strong>Expert Parallelism（EP，MoE 专家并行）</strong>：不同卡存不同专家，Token 按门控路由通过 <strong>All-to-All</strong> 发送到目标专家卡，算完再发回。对多机双向带宽和负载均衡（防掉队 Straggler）极其敏感。</li>
+        <li><strong>Pipeline Parallelism（PP，流水线并行）</strong>：按层切分，只需相邻阶段做点对点 <code>Send/Recv</code>，通信量最小，适合跨机 InfiniBand / RoCE，但要处理流水线气泡（Bubble）。</li>
+      </ul>
+
+      <h2>2. 用 nano-kernel s06 量化不同互联对 TP=8 MFU 的冲击</h2>
+      <pre><code>python3 courses/hardware-kernels/labs/nano-kernel/nano_kernel.py --stage s06
+# 输出（单层 64MB 激活，计算耗时 1.2ms，50% 计算-通信 Overlap）：
+# [NVLink-4 (H100)  ] Comm=0.271 ms | Exposed=0.135 ms | Effective MFU=46.73%
+# [IB-NDR (400Gb/s) ] Comm=2.517 ms | Exposed=1.258 ms | Effective MFU=25.38%
+# [PCIe-Gen5        ] Comm=3.532 ms | Exposed=1.766 ms | Effective MFU=21.04%</code></pre>
+      <p>同样是 8 张顶级计算卡，一旦从 NVLink-4（单向 450 GB/s）掉到 PCIe Gen5（单向 ~32 GB/s），哪怕有一半通信被异步 Overlap 藏住，有效 MFU 依然从 <strong>46.7% 暴跌到 21.0%</strong>——这就是为什么 SXM 模组比 PCIe 卡贵出一大截，却在多卡 TP 场景下性价比反而更高。</p>
+
+      <h2>3. 异构 AI 芯片生态横向对比（AI 通才必知边界）</h2>
+      <table>
+        <thead>
+          <tr><th>硬件体系</th><th>计算与内存特点</th><th>软件栈生态</th><th>最适合的工程战场</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>NVIDIA Hopper / Blackwell</strong></td><td>Tensor Core + 高带宽 HBM3e + 900–1800 GB/s NVLink</td><td>CUDA / CUTLASS / Triton / NCCL（事实标准）</td><td>通用大模型训练、高并发推理与前沿算子研发</td></tr>
+          <tr><td><strong>Google TPU (v5p / Trillium)</strong></td><td>脉动阵列（MXU）+ 3D Torus 光电路交换（OCS）</td><td>JAX / XLA / Pallas（强静态图编译）</td><td>超大规模固定拓扑预训练与长上下文批量推理</td></tr>
+          <tr><td><strong>Apple Silicon (M3/M4 Ultra)</strong></td><td>最高 192–512 GB 统一内存（UMA）+ 546–800 GB/s 带宽</td><td>Metal / MLX / llama.cpp</td><td>个人/边缘私有化大模型 Decode（低并发超大模型极划算）</td></tr>
+          <tr><td><strong>国产 NPU（昇腾 910B 等）</strong></td><td>达芬奇 Cube/Vector 分离核 + HCCS 卡间互联</td><td>CANN / Ascend C / vLLM-Ascend</td><td>政企信创私有化部署与国产算力集群适配</td></tr>
+        </tbody>
+      </table>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">为什么在多机训练或部署中，通常把 Tensor Parallelism（TP）严格限制在单机 8 卡 NVLink 内部，而把跨机切分交给 Pipeline Parallelism（PP）或 Data Parallelism（DP）？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>因为 TP 在每一层 Transformer 的前向和反向中都要执行高频同步 AllReduce，暴露的通信延迟直接计入关键路径。机内 NVLink 带宽比跨机 InfiniBand/RoCE 高出一个数量级；一旦跨机跑 TP，网络带宽瓶颈会让通信时间超过计算时间本身，导致 MFU 断崖式暴跌。而 PP 仅在阶段边界传输单份激活（点对点通信量小），DP 则可将梯度 AllReduce 与反向计算高度重叠，因此更适合跨机。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

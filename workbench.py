@@ -47,6 +47,7 @@ UNITTEST_DIRS = [
     "courses/computer-use/labs/nano-gui-agent",
     "courses/voice-edge-ai/labs/nano-voice-agent",
     "courses/durable-multi-agent/labs/nano-durable",
+    "courses/hardware-kernels/labs/nano-kernel",
     "labs/end-to-end-agent-stack",
 ]
 
@@ -57,6 +58,7 @@ EXTRA_NANO_SCRIPTS = [
     "courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py",
     "courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py",
     "courses/durable-multi-agent/labs/nano-durable/nano_durable.py",
+    "courses/hardware-kernels/labs/nano-kernel/nano_kernel.py",
 ]
 
 
@@ -160,6 +162,7 @@ def cmd_build_index() -> int:
         "computer-use": ("08 · GUI Computer-Use", "computer-use"),
         "voice-edge-ai": ("09 · 实时语音与端侧 AI", "voice-edge-ai"),
         "durable-multi-agent": ("10 · 长周期多智能体与持久执行", "durable-multi-agent"),
+        "hardware-kernels": ("11 · AI 硬件架构与推理内核", "hardware-kernels"),
     }
 
     def strip_tags(raw: str) -> str:
