@@ -135,14 +135,14 @@
   <script>
 (() => {
   const m = {
-    ops: `[Crash Recovery] 扫描 events/00000.json .. 00014.json → 重建会话消息视图与最新工作目录元数据，从 seq=15 无缝续跑 ✅`,
+    ops: `[Crash Recovery] 扫描 events/00000.json .. 00014.json → 重建会话消息视图与最新工作目录元数据，从 seq=15 无缝续跑 [通过]`,
     rl: `[Trajectory Export · SWE-bench / GRPO 格式]
 {
   "instance_id": "issue_402",
   "reward": 1.0,  // 容器内验证测试集 100% 通过！
   "turns": 6,
   "messages": [System, User, Action(aci_view), Obs, Action(aci_edit), Obs(AST_OK), Action(pytest), Obs(exit=0)]
-} → 高信噪比黄金训练样本直接入库 ✅`
+} → 高信噪比黄金训练样本直接入库 [通过]`
   };
   document.querySelectorAll('#oh03-tabs .step-tab').forEach(b => {
     b.addEventListener('click', () => {

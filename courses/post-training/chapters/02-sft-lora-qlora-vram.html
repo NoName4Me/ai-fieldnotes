@@ -89,6 +89,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const $=id=>document.getElementById(id);function c(){const p=+$('pt02-p').value,m=$('pt02-m').value;const f={full_bf16:16.0,lora_bf16:2.6,qlora_4bit:0.95}[m];const gb=(p*f+3.0).toFixed(1);const gpu=+gb<=24?'单张 24GB (RTX 4090 / A10G) ✅':(+gb<=80?'单张 80GB (A100 / H100) ✅':`需多卡并行（约 ${Math.ceil(+gb/72)} × 80GB H100 + DeepSpeed ZeRO/FSDP）`);$('pt02-out').textContent=`${p}B 模型 · ${m} 模式：\n• 预估训练显存占用（含基础激活缓冲）：约 ${gb} GB\n• 推荐最低硬件配置：${gpu}`;}$('pt02-p').oninput=$('pt02-m').onchange=c;c();})();</script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const p=+$('pt02-p').value,m=$('pt02-m').value;const f={full_bf16:16.0,lora_bf16:2.6,qlora_4bit:0.95}[m];const gb=(p*f+3.0).toFixed(1);const gpu=+gb<=24?'单张 24GB (RTX 4090 / A10G) [通过]':(+gb<=80?'单张 80GB (A100 / H100) [通过]':`需多卡并行（约 ${Math.ceil(+gb/72)} × 80GB H100 + DeepSpeed ZeRO/FSDP）`);$('pt02-out').textContent=`${p}B 模型 · ${m} 模式：\n• 预估训练显存占用（含基础激活缓冲）：约 ${gb} GB\n• 推荐最低硬件配置：${gpu}`;}$('pt02-p').oninput=$('pt02-m').onchange=c;c();})();</script>
 </body>
 </html>

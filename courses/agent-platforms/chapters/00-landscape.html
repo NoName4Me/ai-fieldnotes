@@ -105,11 +105,11 @@
 (() => {
   const m = {
     cli: `[推荐层级：Agent Harness / Runtime]
-直接参考 01 大专题（Pi / OpenCode / Codex CLI），聚焦本地工具 ACI、缓存与内核沙箱，切忌一上来硬搭重型可视化拖拽平台 ✅`,
+直接参考 01 大专题（Pi / OpenCode / Codex CLI），聚焦本地工具 ACI、缓存与内核沙箱，切忌一上来硬搭重型可视化拖拽平台 [通过]`,
     biz: `[推荐层级：Agent Platform]
-需要完整的控制面（租户 RBAC、配额计费、版本灰度、审计与知识库挂接），优先基于 Coze Studio / Dify 二次开发 ✅`,
+需要完整的控制面（租户 RBAC、配额计费、版本灰度、审计与知识库挂接），优先基于 Coze Studio / Dify 二次开发 [通过]`,
     custom: `[推荐层级：Agent Framework / Embeddable State Machine]
-推荐采用 LangGraph 或 Goose oi-kit 式显式步进状态机，把编排逻辑保留在 Git 版本控制的代码里 ✅`
+推荐采用 LangGraph 或 Goose oi-kit 式显式步进状态机，把编排逻辑保留在 Git 版本控制的代码里 [通过]`
   };
   const sel = document.getElementById('ap00-goal'), out = document.getElementById('ap00-out');
   if (sel && out) { sel.addEventListener('change', () => out.textContent = m[sel.value]); out.textContent = m.cli; }

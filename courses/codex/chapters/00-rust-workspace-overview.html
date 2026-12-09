@@ -130,7 +130,7 @@
   const notes = {
     laptop: `[本机开发场景 → Codex 原生内核沙箱完胜]
 • 启动开销：< 2ms（直接 fork + 加载 Seatbelt/Landlock 规则集）
-• 工具链兼容：100% 原生读取本机 cargo/uv/brew 缓存，同时内核强制拦截向 ~/.ssh 或工作区外任何目录写字节 ✅`,
+• 工具链兼容：100% 原生读取本机 cargo/uv/brew 缓存，同时内核强制拦截向 ~/.ssh 或工作区外任何目录写字节 [通过]`,
     cloud: `[多租户公有云托管场景 → 需升级为 OpenHands 级容器 / MicroVM]
 • 进程级沙箱共享宿主机内核与进程视图，面对恶意租户逃逸风险时，应叠加容器 Namespace 或 Firecracker MicroVM 强隔离（详见 01-G OpenHands）。`
   };

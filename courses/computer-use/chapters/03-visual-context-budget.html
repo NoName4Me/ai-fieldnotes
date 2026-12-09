@@ -94,6 +94,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const $=id=>document.getElementById(id);function c(){const n=+$('cu03-n').value,k=+$('cu03-k').value,per=1200;const naive=Math.round((n*(n+1)/2)*per);let pruned=0;for(let i=1;i<=n;i++)pruned+=Math.min(i,k)*per;$('cu03-out').textContent=`${n} 步 GUI 任务累计视觉输入 Token：\n• 不裁剪全量留存：${naive.toLocaleString()} Tokens ❌\n• 滑动窗口保留最近 ${k} 帧：${pruned.toLocaleString()} Tokens（狂省 ${Math.round((1-pruned/naive)*100)}% 视觉成本 ✅）`;}$('cu03-n').oninput=$('cu03-k').oninput=c;c();})();</script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const n=+$('cu03-n').value,k=+$('cu03-k').value,per=1200;const naive=Math.round((n*(n+1)/2)*per);let pruned=0;for(let i=1;i<=n;i++)pruned+=Math.min(i,k)*per;$('cu03-out').textContent=`${n} 步 GUI 任务累计视觉输入 Token：\n• 不裁剪全量留存：${naive.toLocaleString()} Tokens [拦截]\n• 滑动窗口保留最近 ${k} 帧：${pruned.toLocaleString()} Tokens（狂省 ${Math.round((1-pruned/naive)*100)}% 视觉成本 [通过]）`;}$('cu03-n').oninput=$('cu03-k').oninput=c;c();})();</script>
 </body>
 </html>

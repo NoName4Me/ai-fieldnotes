@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>01 · s01 · 事件溯源与确定性重放：Temporal / Restate 的 Workflow 与 Activity 边界 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../builder.html" class="hide-mobile">生成器</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav" aria-label="章节目录"></aside>
+    <article class="lesson">
+      <div class="lesson-head">
+        <div class="lesson-kicker">LAYER S01 · EVENT SOURCING & REPLAY</div>
+        <h1>s01 · 事件溯源与确定性重放：Temporal / Restate 的 Workflow 与 Activity 边界</h1>
+        <p class="lead">Temporal 与 Restate 之所以能让一段普通业务代码具备“永生”能力，秘诀在于把代码一分为二：绝对确定性的 Workflow 编排层，与所有非确定性副作用隔离在内的 Activity 执行层。</p>
+      </div>
+      <h2 id="sec-1">一、黄金铁律：Workflow 必须绝对确定性</h2>
+<p>当 Worker 在第 3 步崩溃，新启动的 Worker 会从头重新执行同一段 Workflow 函数，但遇到已经记录在 Event History 中的 Activity 时，引擎<strong>不会真的再次发起网络请求</strong>，而是直接把历史日志里保存的返回值喂给代码。</p>
+             <p>这就要求 Workflow 代码本身绝对不能包含非确定性操作：不能直接调用 <code>time.time()</code>、<code>random.random()</code>、<code>uuid4()</code>，更不能直接发起 LLM HTTP 请求——因为重放时如果走进了不同的 <code>if/else</code> 分支，就会触发致命的 <strong>Non-Determinism Error</strong>。</p>
+<h2 id="sec-2">二、nano-durable s01 核心实现：Deterministic Replay Engine</h2>
+<pre><code class="language-python">class DurableWorkflowEngine:
+    def __init__(self) -&gt; None:
+        self.history: list[HistoryEvent] = []
+        self.live_invocations: int = 0
+
+    def run_activity(self, key: str, fn: Callable[[], Any]) -&gt; Any:
+        # 若事件日志中已有该 Activity 的完成记录，直接确定性重放
+        for ev in self.history:
+            if ev.kind == "ACTIVITY_COMPLETED" and ev.key == key:
+                return ev.payload
+        self.live_invocations += 1
+        result = fn()
+        self.history.append(HistoryEvent(len(self.history) + 1, "ACTIVITY_COMPLETED", key, result))
+        return result</code></pre>
+             <p>在 <code>nano_durable.py --stage s01</code> 中，Workflow 在第 2 步前模拟 Worker OOM 崩溃；重启后再次进入同一 Workflow，<code>step1_plan</code> 直接命中历史重放，整个生命周期 <code>live_invocations</code> 严格等于 <code>2</code> 而非 <code>3</code>。</p>
+<h2 id="sec-3">三、实战陷阱：版本升级与 History 膨胀</h2>
+<ul>
+             <li><strong>代码变更兼容性</strong>：线上已有跑了 2 天的老 Workflow 实例，发新版本改了步骤顺序会导致重放错位，生产上必须使用 <code>patched()</code> 版本门控或 Worker Build ID 灰度隔离。</li>
+             <li><strong>Continue-As-New 防止日志爆炸</strong>：循环轮询类 Agent 不能把几万条历史事件无限堆在同一份 History 里，达到阈值（如 2,000 事件）必须将精简后的当前状态打包开启新执行段（Continue-As-New）。</li>
+             </ul>
+      <h2 id="checkpoint">自测检查点</h2>
+      <div class="checkpoint">
+        <p><strong>自测检查点：</strong>在 Temporal / Restate 架构中，为什么绝不能在 Workflow 函数体内直接调用 LLM API 或生成随机 UUID，而必须把它们放进 Activity？</p>
+        <details>
+          <summary>点击核对参考答案与工程要点</summary>
+          <p>因为 Worker 崩溃恢复时会从头重放 Workflow 代码以重建内存状态。LLM 输出与随机 UUID 都是非确定性的；如果放在 Workflow 内部，重放时会产生与崩溃前不同的结果或分支路径，导致事件历史序列对不上（Non-Determinism Error）或重复产生 LLM 费用。封装为 Activity 后，其返回值会被持久化在 Event History 中，重放时直接返回历史快照。</p>
+        </details>
+      </div>
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> Track 10 长周期多智能体与持久执行引擎</span>
+    <span><a href="../index.html">返回 Track 10 总览 ↑</a></span>
+  </footer>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../lesson.js"></script>
+</body>
+</html>

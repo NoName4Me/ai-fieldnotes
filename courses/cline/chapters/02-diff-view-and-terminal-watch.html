@@ -144,8 +144,8 @@
   function run() {
     out.textContent = sel.value === 'ordered'
       ? `[Block 1] 命中第 12 行 import 块 → 更新 cursor=148
-[Block 2] 从 cursor=148 向后命中第 90 行逻辑 → 原子完成两处修改 ✅`
-      : `[安全拒绝] 第 2 块位于 cursor=1820 之前，原子拒绝本次乱序补丁并提示模型按行序输出 ✅`;
+[Block 2] 从 cursor=148 向后命中第 90 行逻辑 → 原子完成两处修改 [通过]`
+      : `[安全拒绝] 第 2 块位于 cursor=1820 之前，原子拒绝本次乱序补丁并提示模型按行序输出 [通过]`;
   }
   sel.addEventListener('change', run);
   run();

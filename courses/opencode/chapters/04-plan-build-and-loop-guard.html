@@ -158,15 +158,15 @@
     const act = $('oc04-act').value;
     if (act === 'repeat3') {
       $('oc04-out').textContent = `[DoomLoopBreaker 触发熔断！]
-连续 3 次相同参数调用 ("grep", "{\"pattern\":\"nonExistentSymbol\"}") → 挂起循环等待人工介入 ✅`;
+连续 3 次相同参数调用 ("grep", "{\"pattern\":\"nonExistentSymbol\"}") → 挂起循环等待人工介入 [通过]`;
       return;
     }
     if (mode === 'plan' && act === 'edit') {
-      $('oc04-out').textContent = `[硬权限门禁拦截] 当前模式 = plan，写工具 edit 被拒绝，Prefix Cache 100% 保持完好 ✅`;
+      $('oc04-out').textContent = `[硬权限门禁拦截] 当前模式 = plan，写工具 edit 被拒绝，Prefix Cache 100% 保持完好 [通过]`;
     } else if (mode === 'plan' && act === 'grep') {
-      $('oc04-out').textContent = `[PLAN 模式 · 只读探针放行] grep 无弹窗高速检索全库影响面 ✅`;
+      $('oc04-out').textContent = `[PLAN 模式 · 只读探针放行] grep 无弹窗高速检索全库影响面 [通过]`;
     } else {
-      $('oc04-out').textContent = `[PLAN -> BUILD 切换] 注入 build-switch 提醒并解锁 edit/write/bash，直接复用已缓存上下文精准落刀 ✅`;
+      $('oc04-out').textContent = `[PLAN -> BUILD 切换] 注入 build-switch 提醒并解锁 edit/write/bash，直接复用已缓存上下文精准落刀 [通过]`;
     }
   }
   ['oc04-mode', 'oc04-act'].forEach(id => $(id).addEventListener('change', run));

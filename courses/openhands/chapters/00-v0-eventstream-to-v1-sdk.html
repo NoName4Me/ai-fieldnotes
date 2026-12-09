@@ -131,10 +131,10 @@
   1) action = agent.step(condensed_view)
   2) risk = security_analyzer.assess(action)  // 顺序确定性门禁
   3) obs = workspace.execute(action)          // 本地或远程容器统一接口返回 MCP 格式 ToolResult
-  4) event_store.append(action, obs) -> 触发只读 UI WebSocket 广播 ✅（堆栈一目了然！）`,
+  4) event_store.append(action, obs) -> 触发只读 UI WebSocket 广播 [通过]（堆栈一目了然！）`,
     v0: `[V0 双向异步 EventStream]
   Controller.on_event() -> stream.add_event(Action) -> 异步队列 -> Runtime.on_event() -> stream.add_event(Observation) -> Security.on_event() ...
-  ⚠️ 多个监听器同时响应同一条事件，一旦超时取消极易发生状态不一致。`
+  [注意] 多个监听器同时响应同一条事件，一旦超时取消极易发生状态不一致。`
   };
   document.querySelectorAll('#oh00-tabs .step-tab').forEach(b => {
     b.addEventListener('click', () => {

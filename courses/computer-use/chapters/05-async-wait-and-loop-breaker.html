@@ -94,6 +94,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const s=document.getElementById('cu05-c'),o=document.getElementById('cu05-out');function c(){const n=+s.value;o.textContent=n>=3?`[TRIP_STUCK_BREAKER ⚠️] 连续 ${n} 步界面状态指纹完全一致！\n→ 强制中止原点击动作，注入自愈指引：“当前元素可能被遮挡或禁用，请尝试按 Esc 关闭遮罩、向下滚动或更换入口。” ✅`:`[OK] 当前停滞计数 ${n}/3，允许继续观察或重试一次。`;}s.oninput=c;c();})();</script>
+  <script>(()=>{const s=document.getElementById('cu05-c'),o=document.getElementById('cu05-out');function c(){const n=+s.value;o.textContent=n>=3?`[TRIP_STUCK_BREAKER [注意]] 连续 ${n} 步界面状态指纹完全一致！\n→ 强制中止原点击动作，注入自愈指引：“当前元素可能被遮挡或禁用，请尝试按 Esc 关闭遮罩、向下滚动或更换入口。” [通过]`:`[OK] 当前停滞计数 ${n}/3，允许继续观察或重试一次。`;}s.oninput=c;c();})();</script>
 </body>
 </html>

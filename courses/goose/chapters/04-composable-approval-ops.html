@@ -138,9 +138,9 @@
   const outMap = {
     smart: `[Smart Approve 分流结果]
   • logs__query (readOnlyHint=true)  -> ALLOW（静默自动执行）
-  • k8s__rollout_restart (destructive=true) -> ASK（状态机切换至 pending_approval 交宿主弹窗确认）✅`,
+  • k8s__rollout_restart (destructive=true) -> ASK（状态机切换至 pending_approval 交宿主弹窗确认）[通过]`,
     manual: `[Manual Approve] 两个工具均进入 pending_approval 列表，逐项经人类确认后才放行。`,
-    chat: `[Chat Only] 全部工具调用返回 PermissionDenied，强制模型仅输出排查建议文档 ✅`,
+    chat: `[Chat Only] 全部工具调用返回 PermissionDenied，强制模型仅输出排查建议文档 [通过]`,
     auto: `[Autonomous] 仅推荐在隔离 CI 容器内开启：两个工具均直接进入 ready_for_tools 执行。`
   };
   const sel = document.getElementById('gs04-mode');

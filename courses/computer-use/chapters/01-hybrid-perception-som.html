@@ -89,6 +89,6 @@ def extract_som_elements(nodes: list[dict]) -&gt; list[dict]:
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const m={shop:'原始 HTML：~98,000 Tokens（直接挤爆上下文 ❌）\nAXTree + SoM 剪枝后：仅保留视口内 42 个可见按钮/链接（~720 Tokens，压缩 99.3% ✅）',saas:'原始 DOM：混杂底层被挡住的 65 个表单按钮 ❌\n遮挡裁剪后：仅暴露顶层 Modal 内的 [1] 取消 / [2] 确认提交 2 个按钮（杜绝穿透误点 ✅）'};const s=document.getElementById('cu01-p'),o=document.getElementById('cu01-out');s.onchange=()=>o.textContent=m[s.value];o.textContent=m.shop;})();</script>
+  <script>(()=>{const m={shop:'原始 HTML：~98,000 Tokens（直接挤爆上下文 [拦截]）\nAXTree + SoM 剪枝后：仅保留视口内 42 个可见按钮/链接（~720 Tokens，压缩 99.3% [通过]）',saas:'原始 DOM：混杂底层被挡住的 65 个表单按钮 [拦截]\n遮挡裁剪后：仅暴露顶层 Modal 内的 [1] 取消 / [2] 确认提交 2 个按钮（杜绝穿透误点 [通过]）'};const s=document.getElementById('cu01-p'),o=document.getElementById('cu01-out');s.onchange=()=>o.textContent=m[s.value];o.textContent=m.shop;})();</script>
 </body>
 </html>

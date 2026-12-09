@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>02 · s02 · 状态图 Checkpointer 与跨天人工审批挂起（Interrupt / Resume / Time-Travel） · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../builder.html" class="hide-mobile">生成器</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav" aria-label="章节目录"></aside>
+    <article class="lesson">
+      <div class="lesson-head">
+        <div class="lesson-kicker">LAYER S02 · CHECKPOINTER & HITL</div>
+        <h1>s02 · 状态图 Checkpointer 与跨天人工审批挂起（Interrupt / Resume / Time-Travel）</h1>
+        <p class="lead">企业级 Agent 最常见的需求不是全自动盲跑，而是在高危节点（如生产发版、大额退款、改库迁移）优雅停下，等负责人第二天在 Slack 或工单里点下“批准”后无缝续跑。</p>
+      </div>
+      <h2 id="sec-1">一、Superstep 检查点与零进程占用休眠</h2>
+<p>与 Temporal 记录细粒度事件日志不同，以 LangGraph Checkpointer 为代表的状态图持久化模型在每个图节点（Superstep）执行前后，将结构化 <code>State</code> 与 <code>next_node</code> 作为不可变快照写入 PostgreSQL / SQLite，按 <code>thread_id</code> 形成可回溯的检查点链表。</p>
+             <div class="arch-blueprint"><div class="bp-title">HUMAN-IN-THE-LOOP INTERRUPT &amp; RESUME LIFECYCLE</div>
+             <div class="bp-row"><div class="bp-box">Node 1: 生成变更 Diff<br><small>Checkpoint #1 落盘</small></div><div class="bp-arrow">→</div><div class="bp-box accent">Interrupt Before: deploy_prod<br><small>释放 Worker 进程，休眠 18 小时</small></div><div class="bp-arrow">→</div><div class="bp-box">外部审批 Signal 到达<br><small>加载 Checkpoint #1 并续跑</small></div></div></div>
+<h2 id="sec-2">二、nano-durable s02 核心实现：CheckpointedGraph</h2>
+<pre><code class="language-python">last = stack[-1]
+if last.interrupted_for and approval is None:
+    return last  # 尚未收到人工审批信号，继续保持挂起态
+
+state = dict(last.state)
+if approval and approval.get("approved"):
+    state["approved_by"] = approval.get("reviewer", "unknown")
+    state["deployed"] = True</code></pre>
+             <p>这种设计还免费赠送了 <strong>Time-Travel（时间旅行）</strong> 能力：当生产 Agent 在第 7 步走偏时，工程师可以直接拉出 <code>step=4</code> 的 Checkpoint，修改其中某一条字段或 Prompt，fork 出一条全新分支重跑验证，无需重新走完前面昂贵的 4 步。</p>
+<h2 id="sec-3">三、工程落地 Checklist</h2>
+<ul>
+             <li><strong>State 必须严格可序列化</strong>：绝不要把数据库连接句柄、打开的文件对象或不可序列化的类实例塞进 Graph State。</li>
+             <li><strong>审批超时策略（SLA Escalation）</strong>：每个挂起的 Interrupt 必须绑定超时定时器（如 24 小时未批自动升级通知或安全取消），防止僵尸挂起线程永久堆积。</li>
+             </ul>
+      <h2 id="checkpoint">自测检查点</h2>
+      <div class="checkpoint">
+        <p><strong>自测检查点：</strong>Checkpointer 模式下的“跨天人工审批挂起”为什么不会耗尽服务器内存或线程池？它带来的附加调试价值是什么？</p>
+        <details>
+          <summary>点击核对参考答案与工程要点</summary>
+          <p>因为遇到 Interrupt 节点时，引擎会将当前线程的 State 与待执行节点序列化写入持久化存储后立即结束本次请求，完全释放 Worker 内存与协程，不维持任何长阻塞等待；等外部审批信号到达后再按 thread_id 从数据库恢复现场。附加价值是天然支持 Time-Travel：可以从任意历史 Checkpoint 分叉修改状态并重放，大幅降低复杂故障复现成本。</p>
+        </details>
+      </div>
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> Track 10 长周期多智能体与持久执行引擎</span>
+    <span><a href="../index.html">返回 Track 10 总览 ↑</a></span>
+  </footer>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../lesson.js"></script>
+</body>
+</html>

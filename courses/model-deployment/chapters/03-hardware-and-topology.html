@@ -173,15 +173,15 @@
 
     let plan = '';
     if (gpuGB === 24) {
-      plan = '⚠️ 纯 GPU 显存严重不足！若为工作站，请配备 ≥384GB DDR5 主机内存并使用第 05 章 llama.cpp `-ot ".ffn_.*_exps.=CPU"` 混合卸载方案；若需高吞吐生产，请换用企业级多卡或改选 Qwen3.8-27B。';
+      plan = '[注意] 纯 GPU 显存严重不足！若为工作站，请配备 ≥384GB DDR5 主机内存并使用第 05 章 llama.cpp `-ot ".ffn_.*_exps.=CPU"` 混合卸载方案；若需高吞吐生产，请换用企业级多卡或改选 Qwen3.8-27B。';
     } else if (gpuGB === 512) {
       plan = totalGB <= 450
         ? '✓ 单台 512GB Mac Studio 可完整装入统一内存（记得调高 iogpu.wired_limit_mb），适合 1–2 并发本地深度研发体验。'
-        : '⚠️ 超过单台 512GB 安全水位，请调小并发/窗口或选择更紧致的量化档位。';
+        : '[注意] 超过单台 512GB 安全水位，请调小并发/窗口或选择更紧致的量化档位。';
     } else if (tp <= 8) {
       plan = `✓ 单机生产拓扑：推荐 1 台 ${tp}×${gpuGB}GB NVLink 服务器，启动参数设 --tp ${tp} --enable-ep --speculative-algorithm DSPARK --enable-hierarchical-cache。`;
     } else {
-      plan = `⚡ 多机集群拓扑：总需求已超单机 8 卡，建议采用 ${tp / 8} 节点 RDMA 互联（跨机 PP 或大规模 PD 分离：Prefill 池 + Mooncake RDMA + Decode 池）。`;
+      plan = `多机集群拓扑：总需求已超单机 8 卡，建议采用 ${tp / 8} 节点 RDMA 互联（跨机 PP 或大规模 PD 分离：Prefill 池 + Mooncake RDMA + Decode 池）。`;
     }
 
     $('df-out').textContent =

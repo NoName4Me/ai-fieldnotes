@@ -151,9 +151,9 @@
     $('oh05-out').textContent = isAmort
       ? `[OpenHands 三明治摊销压缩 · ${steps} 步任务]
 • Pinned Head 永久保留原始 Issue 验收条件；
-• 全程仅触发 ${compactCount} 次批量压缩重算，其余 ${steps - compactCount} 步均为纯尾部追加，Prefix Cache 命中率高达 ${Math.round(((steps - compactCount) / steps) * 100)}% ✅`
+• 全程仅触发 ${compactCount} 次批量压缩重算，其余 ${steps - compactCount} 步均为纯尾部追加，Prefix Cache 命中率高达 ${Math.round(((steps - compactCount) / steps) * 100)}% [通过]`
       : `[逐帧平移滑动窗口反例 · ${steps} 步任务]
-• 从第 21 步起每一步数组下标整体左移，导致连续 ${steps - 20} 步 Prefix Cache 0% 命中，延迟与算力账单暴增 ❌`;
+• 从第 21 步起每一步数组下标整体左移，导致连续 ${steps - 20} 步 Prefix Cache 0% 命中，延迟与算力账单暴增 [拦截]`;
   }
   ['oh05-steps', 'oh05-pol'].forEach(id => $(id).addEventListener('input', calc));
   calc();

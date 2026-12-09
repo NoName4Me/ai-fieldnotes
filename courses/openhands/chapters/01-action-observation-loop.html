@@ -139,7 +139,7 @@ Observation : CmdOutputObservation(action_id="act_01", exit_code=1, metadata={"c
     ipy: `Action      : IPythonRunCellAction(id="act_02", code="import pandas as pd; df = pd.read_csv('rates.csv'); df.isna().sum()")
 Observation : IPythonCellObservation(action_id="act_02", content="region    2\nrate      0\ndtype: int64")  // 变量 df 继续驻留在内核内存中供下一步直接复用！`,
     fin: `Action      : FinishAction(id="act_03", message="已修复空地区税率默认回退逻辑并通过全部测试。")
-Conversation: 状态切换为 FINISHED，触发归档回调 ✅`
+Conversation: 状态切换为 FINISHED，触发归档回调 [通过]`
   };
   document.querySelectorAll('#oh01-tabs .step-tab').forEach(b => {
     b.addEventListener('click', () => {

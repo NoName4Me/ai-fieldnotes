@@ -4,8 +4,8 @@
   "description": "面向工程师的交互式 AI 系统工程工作台：覆盖 7 大开源 Agent Harness、知识库与 RAG、智能体平台、DeepSeek Flash 推理部署及实时沙箱演练场。",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f8f7f4",
-  "theme_color": "#0d7a69",
+  "background_color": "#f5f7fa",
+  "theme_color": "#1a4b7c",
   "icons": [
     {
       "src": "assets/favicon.svg",

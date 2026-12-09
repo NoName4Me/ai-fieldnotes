@@ -143,10 +143,10 @@
   function run() {
     const pol = $('cl01-pol').value;
     const user = $('cl01-user').value;
-    const s1 = pol === 'safe' ? `[Tool 1] read_file → 命中白名单自动放行 ✅` : `[Tool 1] read_file → 人工确认通过`;
+    const s1 = pol === 'safe' ? `[Tool 1] read_file → 命中白名单自动放行 [通过]` : `[Tool 1] read_file → 人工确认通过`;
     const s2 = user === 'feedback'
-      ? `[Tool 2] execute_command("npm install") → 用户驳回并附言 → 模型下一步立即改用内置模块完成 ✅`
-      : `[Tool 2] execute_command("npm test") → 用户批准执行并返回测试结果 ✅`;
+      ? `[Tool 2] execute_command("npm install") → 用户驳回并附言 → 模型下一步立即改用内置模块完成 [通过]`
+      : `[Tool 2] execute_command("npm test") → 用户批准执行并返回测试结果 [通过]`;
     $('cl01-out').textContent = `${s1}
 ${s2}`;
   }

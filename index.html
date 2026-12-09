@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#08090e">
+  <meta name="theme-color" content="#f5f7fa">
   <meta name="description" content="AI Fieldnotes：个人 AI 工程学习工作台，涵盖 Agent Harness 七大开源代表产品（DSH / Pi / OpenCode / Cline / Codex CLI / Goose / OpenHands）、知识库与 RAG、智能体平台架构、DeepSeek Flash 原理与部署及计算机底层基础。">
   <title>AI Fieldnotes · 个人 AI 工程学习工作台</title>
   <link rel="stylesheet" href="assets/style.css">
@@ -16,13 +16,10 @@
     </a>
     <nav>
       <a class="active" href="#tracks">专题</a>
-      <a href="courses/harness/index.html" class="hide-mobile">Agent Harness</a>
       <a href="playground.html">演练场</a>
       <a href="study.html">自测台</a>
+      <a href="builder.html" class="hide-mobile">生成器</a>
       <a href="graph.html" class="hide-mobile">图谱</a>
-      <a href="#atlas" class="hide-mobile">全栈地图</a>
-      <a href="foundations/index.html" class="hide-mobile">基础知识</a>
-      <a href="#labs" class="hide-mobile">实战手册</a>
       <a class="github" href="https://github.com/NoName4Me/learn-ai-notebook" target="_blank" rel="noreferrer">GitHub ↗</a>
     </nav>
   </header>
@@ -30,122 +27,70 @@
   <main class="wb-main">
     <section class="wb-hero">
       <div>
+        <div class="wb-hero-kicker">ARCHITECTURAL MONOGRAPH · 11 DOMAINS · 17 COURSES</div>
         <h1>以源码与机制，<br>拆解 <em>AI 系统工程</em>。</h1>
         <p class="wb-hero-sub">
-          个人 AI 深度学习工作台。沿着真实开源项目的架构、边界与执行路径，把 <strong>Agent Harness 七大代表流派</strong>、知识库与 RAG、智能体平台、开源大模型原理与部署及底层计算机基础，整理成可验证的心智模型与从 0 到 1 可运行微缩实战。
+          个人 AI 工程研究工作台。沿着真实开源项目的架构、边界与执行路径，把 <strong>Agent Harness 七大流派</strong>、知识检索、模型部署、评测安全、长期记忆、后训练与持久多智能体引擎，沉淀为可验证的心智模型与从 0 到 1 的可运行微缩实战。
         </p>
         <div class="wb-hero-actions">
-          <a class="btn-primary" href="courses/harness/index.html">进入 Agent Harness 大专题 →</a>
+          <a class="btn-primary" href="#tracks">浏览十大核心专题 →</a>
           <button type="button" class="btn-secondary" onclick="window.AIWorkbench?.openCommandPalette()">
-            快速搜索全部讲义（⌘K）
+            全站速查（⌘K）
           </button>
         </div>
         <div class="wb-hero-stats">
-          <span><strong>10</strong> 大工程域 · <strong>16</strong> 门独立课</span>
-          <span><strong>164</strong> 篇源码级深度讲义</span>
-          <span><strong>140+</strong> 个交互实验 · <strong>15</strong> 套单测</span>
-          <span><strong>11</strong> 套 s01→s06 剥洋葱实战</span>
+          <span><strong>11</strong> 大工程域</span>
+          <span><strong>17</strong> 门独立课</span>
+          <span><strong>172</strong> 篇深度讲义</span>
+          <span><strong>174</strong> 题自测检查点</span>
+          <span><strong>12</strong> 套 nano-* 实战</span>
         </div>
+      </div>
+
+      <aside class="wb-workbench-panel" aria-label="个人学习控制台">
+        <div class="wb-panel-head">
+          <span>学习控制台</span>
+          <span>LOCAL PROGRESS · 4 STUDIOS</span>
+        </div>
+        <div id="wb-resume-slot"></div>
         <div class="wb-studio-strip">
           <a class="wb-studio-card" href="playground.html">
-            <div><strong>⚡ Harness 实时沙箱演练场</strong><small>单步调试 6 大架构 · Prefix Cache 账本 · A/B 对抗</small></div>
+            <div><strong class="wb-studio-head"><svg class="ui-icon" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/></svg>沙箱演练场</strong><small>6 大 Harness 单步调试与 A/B 对抗</small></div>
             <span>→</span>
           </a>
           <a class="wb-studio-card" href="study.html">
-            <div><strong>🎯 166 题自测刷题与笔记台</strong><small>全站 16 门课检查点间隔复习 · 笔记与收藏导出</small></div>
+            <div><strong class="wb-studio-head"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg>174 题自测台</strong><small>全站检查点复习与本地笔记导出</small></div>
             <span>→</span>
           </a>
           <a class="wb-studio-card" href="builder.html">
-            <div><strong>🧩 融合版 Harness 架构生成器</strong><small>6 层混搭体检 · 导出 ADR 文档与可运行 Python 骨架</small></div>
+            <div><strong class="wb-studio-head"><svg class="ui-icon" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>架构生成器</strong><small>6 层混搭体检与 Python 骨架导出</small></div>
             <span>→</span>
           </a>
           <a class="wb-studio-card" href="graph.html">
-            <div><strong>🗺️ 全栈 AI 系统知识图谱与按角色定制学习路线规划器</strong><small>按 KV 缓存 / 内核沙箱 / ACI / MCP 支柱穿透全站课程，按工程师角色自动追踪进度</small></div>
+            <div><strong class="wb-studio-head"><svg class="ui-icon" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>知识图谱</strong><small>按角色与技术支柱规划学习路线</small></div>
             <span>→</span>
           </a>
         </div>
-        <div id="wb-resume-slot"></div>
-      </div>
-
-      <div class="wb-map-panel" aria-label="全站知识结构图">
-        <div class="wb-map-head">
-          <span>全站知识结构（10 大工程域）</span>
-          <span>点击任意模块直达</span>
+        <div class="wb-seams-strip" aria-label="Agent Harness 七大子课直达">
+          <a href="courses/pi/index.html">Pi</a>
+          <a href="courses/opencode/index.html">OpenCode</a>
+          <a href="courses/cline/index.html">Cline</a>
+          <a href="courses/codex/index.html">Codex</a>
+          <a href="courses/goose/index.html">Goose</a>
+          <a href="courses/openhands/index.html">OpenHands</a>
+          <a href="courses/dsh/index.html">DSH</a>
         </div>
-
-        <div class="wb-map-tier">
-          <div class="wb-tier-label">九大工程专题域 · 纵深源码拆解与从 0 到 1 复刻</div>
-          <div class="wb-tier-grid">
-            <a class="wb-map-node" href="courses/harness/index.html">
-              <strong>01 · Agent Harness 体系</strong>
-              <small>7 大开源代表流派（71 章）</small>
-            </a>
-            <a class="wb-map-node" href="courses/knowledge-base/index.html">
-              <strong>02 · Knowledge Systems</strong>
-              <small>解析/混合检索/WeKnora（30 章）</small>
-            </a>
-            <a class="wb-map-node" href="courses/agent-platforms/index.html">
-              <strong>03 · 智能体平台架构</strong>
-              <small>编排/MCP/沙箱/Coze（10 章）</small>
-            </a>
-            <a class="wb-map-node" href="courses/model-deployment/index.html">
-              <strong>04 · DeepSeek Flash 部署</strong>
-              <small>CED/CSA2/集群调优（8 章）</small>
-            </a>
-            <a class="wb-map-node" href="courses/eval-observability/index.html">
-              <strong>05 · AI 评测与红队安全</strong>
-              <small>OTel/Kappa/红队门禁（8 章）</small>
-            </a>
-            <a class="wb-map-node" href="courses/context-memory/index.html">
-              <strong>06 · Context 与长期记忆</strong>
-              <small>Mem0/Graphiti/Letta（8 章）</small>
-            </a>
-            <a class="wb-map-node" href="courses/post-training/index.html">
-              <strong>07 · 后训练与 Agent RLVR</strong>
-              <small>RFT/LoRA/DPO/GRPO（8 章）</small>
-            </a>
-            <a class="wb-map-node" href="courses/computer-use/index.html">
-              <strong>08 · GUI Computer-Use</strong>
-              <small>AXTree/SoM/UI-TARS（8 章）</small>
-            </a>
-            <a class="wb-map-node" href="courses/voice-edge-ai/index.html" style="grid-column: 1 / -1;">
-              <strong>09 · 实时语音与端侧多模态智能体</strong>
-              <small>WebRTC 500ms 延迟预算 · VAD 语义轮次 · Barge-In 状态回滚 · Apple MLX / llama.cpp（8 章）</small>
-            </a>
-          </div>
-        </div>
-
-        <div class="wb-map-tier">
-          <div class="wb-tier-label">Agent Harness 七大独立产品子课 · 一键直达</div>
-          <div class="wb-seams-strip">
-            <a href="courses/pi/index.html">01-B Pi 微内核</a>
-            <a href="courses/opencode/index.html">01-C OpenCode</a>
-            <a href="courses/cline/index.html">01-D Cline</a>
-            <a href="courses/codex/index.html">01-E Codex CLI</a>
-            <a href="courses/goose/index.html">01-F Goose</a>
-            <a href="courses/openhands/index.html">01-G OpenHands</a>
-            <a href="courses/dsh/index.html">01-A DSH</a>
-          </div>
-        </div>
-
-        <div class="wb-map-tier">
-          <div class="wb-tier-label">底层底座 · 随时向下钻取</div>
-          <a class="wb-map-node base" href="foundations/index.html">
-            <strong>00 · AI Foundations 基础知识体系（5 篇）</strong>
-            <small>硬件与 GPU → 系统软件与分布式 → 数学与 ML → LLM 推理 → 数据存储与检索</small>
-          </a>
-        </div>
-      </div>
+      </aside>
     </section>
 
     <section id="tracks" class="wb-section">
       <div class="wb-section-head">
         <div>
-          <h2>核心工程专题域（01 — 09）</h2>
+          <h2>核心工程专题域（01 — 10）</h2>
           <p>按源码与机制拆解全栈 AI 工程，支持按领域瞬间筛选；所有进度与笔记均自动本地持久化。</p>
         </div>
         <div class="wb-filter-bar" id="wb-track-filters" role="tablist" aria-label="按工程领域筛选专题">
-          <button type="button" class="wb-filter-pill active" data-cat="all">全部 9 大域</button>
+          <button type="button" class="wb-filter-pill active" data-cat="all">全部 10 大域</button>
           <button type="button" class="wb-filter-pill" data-cat="agent">Agent · GUI · 语音</button>
           <button type="button" class="wb-filter-pill" data-cat="data">数据与记忆</button>
           <button type="button" class="wb-filter-pill" data-cat="model">模型与后训练</button>
@@ -439,7 +384,7 @@
         </article>
 
         <!-- Track 09: Realtime Voice & Edge AI -->
-        <article class="wb-track-card" data-hue="sky" data-cat="agent,model" style="grid-column: 1 / -1;">
+        <article class="wb-track-card" data-hue="sky" data-cat="agent,model">
           <div class="wb-track-top">
             <span class="wb-track-code">TRACK 09</span>
             <span class="badge info">8 章 · 含 nano-voice-agent (s01→s06)</span>
@@ -469,6 +414,41 @@
               <a href="courses/voice-edge-ai/chapters/03-barge-in-and-state-rollback.html">Barge-In 回滚</a>
               <a href="courses/voice-edge-ai/chapters/05-edge-inference-mlx-llamacpp.html">MLX 带宽速算</a>
               <a href="courses/voice-edge-ai/chapters/07-nano-voice-agent-capstone.html">nano-voice</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- Track 10: Durable Execution & Multi-Agent Workflows -->
+        <article class="wb-track-card" data-hue="indigo" data-cat="agent,safety">
+          <div class="wb-track-top">
+            <span class="wb-track-code">TRACK 10</span>
+            <span class="badge accent">8 章 · 含 nano-durable (s01→s06)</span>
+          </div>
+          <div>
+            <h3><a href="courses/durable-multi-agent/index.html">长周期多智能体与持久执行引擎</a></h3>
+            <p class="wb-track-desc">
+              攻克跨小时/跨天生产级 Agent 编排：围绕 <strong>Temporal / Restate / LangGraph / A2A / FinOps Gateway</strong>，系统拆解事件溯源确定性重放、Checkpointer 跨天人工审批挂起、乒乓死循环检测、权限衰减、LIFO Saga 补偿与成本熔断。
+            </p>
+          </div>
+          <div class="wb-track-modules">
+            <span><strong>00–02</strong>事件重放与跨天审批</span>
+            <span><strong>03–04</strong>多 Agent 拓扑与 A2A</span>
+            <span><strong>05</strong>幂等键与 Saga 补偿</span>
+            <span><strong>06–07</strong>FinOps 与 nano-durable</span>
+          </div>
+          <div class="wb-progress-wrap" data-track-progress="durable-multi-agent">
+            <div class="wb-progress-meta">
+              <span data-progress-count>已掌握 0 / 8</span>
+              <span data-progress-pct>0%</span>
+            </div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+          <div class="wb-track-foot">
+            <a class="btn-primary" href="courses/durable-multi-agent/index.html">打开专题 →</a>
+            <div class="wb-quick-links">
+              <a href="courses/durable-multi-agent/chapters/01-event-sourcing-and-replay.html">确定性重放</a>
+              <a href="courses/durable-multi-agent/chapters/05-idempotency-locks-and-sagas.html">Saga 补偿</a>
+              <a href="courses/durable-multi-agent/chapters/07-nano-durable-capstone.html">nano-durable</a>
             </div>
           </div>
         </article>
@@ -588,10 +568,22 @@
 
       <div class="wb-split">
         <div class="wb-docs-box">
-          <h3>生产事故复盘与 05–08 新专题实战</h3>
+          <h3>架构评审、事故复盘与 05–10 实战</h3>
+          <a href="reader.html?doc=docs/system-design-drills.md">
+            <span class="wb-doc-title"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>AI 系统设计架构评审 8 道实战剧本（容量速算与权衡树）</span>
+            <span>评审 →</span>
+          </a>
+          <a href="reader.html?doc=labs/end-to-end-agent-stack/README.md">
+            <span class="wb-doc-title"><svg class="ui-icon" viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>跨专题端到端参考架构（融合 01+05+06+10 闭环实战）</span>
+            <span>E2E →</span>
+          </a>
           <a href="reader.html?doc=docs/production-postmortems.md">
-            🔥 AI 工程八大真实生产事故复盘剧本
+            <span class="wb-doc-title"><svg class="ui-icon" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>AI 工程八大真实生产事故复盘剧本</span>
             <span>复盘 →</span>
+          </a>
+          <a href="reader.html?doc=courses/durable-multi-agent/labs/nano-durable/README.md">
+            nano-durable 长周期多智能体与 Saga 补偿实战 (s01→s06)
+            <span>Lab →</span>
           </a>
           <a href="reader.html?doc=courses/eval-observability/labs/nano-eval/README.md">
             nano-eval 评测、OTel 与红队门禁实战 (s01→s06)
@@ -614,7 +606,7 @@
             <span>Lab →</span>
           </a>
           <a href="reader.html?doc=courses/harness/benchmark_all_nanos.py">
-            ⚡ 跨六大 Harness 统一工程压力基准套件
+            <span class="wb-doc-title"><svg class="ui-icon" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>跨六大 Harness 统一工程压力基准套件</span>
             <span>Code →</span>
           </a>
         </div>

@@ -140,8 +140,8 @@
 {"jsonrpc":"2.0","id":901,"method":"item/commandExecution/requestApproval","params":{"command":"cargo update","reason":"Needs temporary network access"}}
 [GUI -> app-server] {"jsonrpc":"2.0","id":901,"result":{"decision":"acceptForSession"}}`,
     `[Parallel Subagents Fan-Out · 强制继承 workspace-write 边界]
-  ├─ Worker-1 (auth_tests) -> apply_patch 完成 ✅
-  └─ Worker-2 (api_docs, 收紧为 read-only 核查) -> 校验报告完成 ✅`
+  ├─ Worker-1 (auth_tests) -> apply_patch 完成 [通过]
+  └─ Worker-2 (api_docs, 收紧为 read-only 核查) -> 校验报告完成 [通过]`
   ];
   document.querySelectorAll('#cx06-tabs .step-tab').forEach((b, i) => {
     b.addEventListener('click', () => {

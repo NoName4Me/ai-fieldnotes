@@ -140,7 +140,7 @@
 [opencode acp -> Editor] {"jsonrpc":"2.0","id":1,"result":{"sessionId":"ses_main_01"}}`,
     `[Server 内部派发 TaskTool] 创建子会话 ses_sub_02 (parent_id="ses_main_01", 禁用嵌套 task)
   → 子会话内部消化 28,400 tok 搜索中间输出`,
-    `[TaskTool 回填父会话] 仅返回 180 Token 精炼定位报告 → 父会话上下文保持极度清爽 ✅`
+    `[TaskTool 回填父会话] 仅返回 180 Token 精炼定位报告 → 父会话上下文保持极度清爽 [通过]`
   ];
   function pick(i) {
     document.querySelectorAll('#oc06-tabs .step-tab').forEach((b, idx) => b.classList.toggle('active', idx === i));

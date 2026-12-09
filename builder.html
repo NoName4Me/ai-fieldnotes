@@ -161,10 +161,10 @@
       ];
 
       const PRESETS = [
-        { id: 'geek_cli', label: '⚡ 极客低成本本地 CLI', picks: { s01: 'pi_loop', s02: 'cx_patch', s03: 'pi_dag', s04: 'cx_kernel', s05: 'oc_cache', s06: 'pi_reload' } },
-        { id: 'ide_pair', label: '💻 IDE 深度人机结对助手', picks: { s01: 'oc_daemon', s02: 'oh_aci', s03: 'cl_shadow', s04: 'gs_smart', s05: 'oc_cache', s06: 'oc_acp' } },
-        { id: 'cloud_pr', label: '☁️ 云端无人值守 PR 机器人', picks: { s01: 'cx_sqeq', s02: 'oh_aci', s03: 'gs_byo', s04: 'oh_dual', s05: 'oh_amort', s06: 'oc_acp' } },
-        { id: 'saas_embed', label: '🏛️ 企业 SaaS 内嵌异步引擎', picks: { s01: 'gs_step', s02: 'oc_9stage', s03: 'gs_byo', s04: 'gs_smart', s05: 'gs_pair', s06: 'gs_mcp' } }
+        { id: 'geek_cli', label: '01 · 极客低成本本地 CLI', picks: { s01: 'pi_loop', s02: 'cx_patch', s03: 'pi_dag', s04: 'cx_kernel', s05: 'oc_cache', s06: 'pi_reload' } },
+        { id: 'ide_pair', label: '02 · IDE 深度人机结对助手', picks: { s01: 'oc_daemon', s02: 'oh_aci', s03: 'cl_shadow', s04: 'gs_smart', s05: 'oc_cache', s06: 'oc_acp' } },
+        { id: 'cloud_pr', label: '03 · 云端无人值守 PR 机器人', picks: { s01: 'cx_sqeq', s02: 'oh_aci', s03: 'gs_byo', s04: 'oh_dual', s05: 'oh_amort', s06: 'oc_acp' } },
+        { id: 'saas_embed', label: '04 · 企业 SaaS 内嵌异步引擎', picks: { s01: 'gs_step', s02: 'oc_9stage', s03: 'gs_byo', s04: 'gs_smart', s05: 'gs_pair', s06: 'gs_mcp' } }
       ];
 
       let state = { ...PRESETS[0].picks };
@@ -308,16 +308,16 @@ if __name__ == "__main__":
         // Synergy & Anti-pattern advisor
         const alerts = [];
         if (state.s04 === 'pi_hook' && state.s03 === 'gs_byo') {
-          alerts.push({ warn: true, text: '⚠️ 架构风险提示：你选择了云端/合规持久化（s03），但安全边界仅选了进程内应用层钩子（s04）；多租户或不可信仓库强烈建议升级至 Codex 内核沙箱或 OpenHands 双平面容器。' });
+          alerts.push({ warn: true, text: '[风险] 架构风险提示：你选择了云端/合规持久化（s03），但安全边界仅选了进程内应用层钩子（s04）；多租户或不可信仓库强烈建议升级至 Codex 内核沙箱或 OpenHands 双平面容器。' });
         }
         if (state.s03 === 'cl_shadow' && state.s01 === 'gs_step') {
-          alerts.push({ warn: true, text: '⚠️ 架构冲突提示：Shadow Git 快照依赖本地磁盘工作树，若 s01 准备部署在无状态 Serverless/WASM 环境，建议将 s03 改为宿主外部化存储。' });
+          alerts.push({ warn: true, text: '[风险] 架构冲突提示：Shadow Git 快照依赖本地磁盘工作树，若 s01 准备部署在无状态 Serverless/WASM 环境，建议将 s03 改为宿主外部化存储。' });
         }
         if (state.s02 === 'oh_aci' && state.s05 === 'oc_cache') {
-          alerts.push({ warn: false, text: '✨ 黄金协同组合：写前 AST 拒写门禁 + 增量 Linter 配合 system[0/1] 分段缓存，可同时将单次改码一次通过率与缓存命中率推到 90%+！' });
+          alerts.push({ warn: false, text: '[协同] 黄金协同组合：写前 AST 拒写门禁 + 增量 Linter 配合 system[0/1] 分段缓存，可同时将单次改码一次通过率与缓存命中率推到 90%+！' });
         }
         if (!alerts.length) {
-          alerts.push({ warn: false, text: '✅ 六层架构契约自洽无冲突：核心循环、编辑容错、持久化与安全边界高度匹配。' });
+          alerts.push({ warn: false, text: '[通过] 六层架构契约自洽无冲突：核心循环、编辑容错、持久化与安全边界高度匹配。' });
         }
         document.getElementById('bd-alerts').innerHTML = alerts.map(a => `<div class="bd-alert${a.warn ? ' warn' : ''}">${a.text}</div>`).join('');
         document.getElementById('bd-profile-tag').textContent = activePreset === 'custom' ? 'CUSTOM FUSION' : activePreset.toUpperCase();

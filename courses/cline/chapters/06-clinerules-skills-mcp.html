@@ -135,7 +135,7 @@
     const eager = cnt * 2500;
     const lazy = cnt * 45 + used * 2500;
     $('cl06-out').textContent =
-`全量塞入需占 ${eager.toLocaleString()} Token；采用渐进式 Skills 后仅占 ${lazy.toLocaleString()} Token（节省 ${(((eager - lazy) / eager) * 100).toFixed(1)}% 窗口空间）✅`;
+`全量塞入需占 ${eager.toLocaleString()} Token；采用渐进式 Skills 后仅占 ${lazy.toLocaleString()} Token（节省 ${(((eager - lazy) / eager) * 100).toFixed(1)}% 窗口空间）[通过]`;
   }
   ['cl06-cnt', 'cl06-used'].forEach(id => $(id).addEventListener('input', calc));
   calc();

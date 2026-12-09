@@ -112,11 +112,11 @@
 (() => {
   const m = {
     agent1m: `[推荐首选：DeepSeek-V4.1-Flash (SGLang + HiCache / FP8)]
-优势：Prefill 8B 激活 + CSA2/FP4 ~890 B/tok 极致 KV 压缩，在 8×H200 上可高并发驻留海量 1M 前缀缓存 ✅`,
+优势：Prefill 8B 激活 + CSA2/FP4 ~890 B/tok 极致 KV 压缩，在 8×H200 上可高并发驻留海量 1M 前缀缓存 [通过]`,
     single: `[推荐首选：Qwen / GLM 中等尺寸量化档（如 32B–72B FP8/AWQ）]
-优势：静态权重体积小，1–2 张消费级/工作站显卡即可全量常驻 HBM，避免大 MoE 跨 PCIe 频繁卸载带宽瓶颈 ✅`,
+优势：静态权重体积小，1–2 张消费级/工作站显卡即可全量常驻 HBM，避免大 MoE 跨 PCIe 频繁卸载带宽瓶颈 [通过]`,
     dual: `[推荐组合：旗舰深思考模型（Plan 阶段 20%）+ DeepSeek-V4.1-Flash（Act 阶段 80%）]
-优势：配合 Cline / OpenCode 双模式路由，兼顾顶层设计上限与极速批量编码吞吐 ✅`
+优势：配合 Cline / OpenCode 双模式路由，兼顾顶层设计上限与极速批量编码吞吐 [通过]`
   };
   const sel = document.getElementById('md07-wl');
   const out = document.getElementById('md07-out');

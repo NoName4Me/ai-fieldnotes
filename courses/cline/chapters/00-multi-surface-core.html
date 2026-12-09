@@ -130,8 +130,8 @@
     $('cl00-out').textContent = isDelta
       ? `[编辑前基线] ${legacy} 条存量告警
 [执行修改后] NewProblems = After(${legacy + 1}) - Before(${legacy}) = 仅回传 1 条本次新引入的类型错误！
-→ 模型下一步精准修好该处，绝不乱动无关历史文件 ✅`
-      : `[粗糙全量灌入] 把 ${legacy + 1} 条告警全部塞进工具结果 → 模型开始擅自修改十几个无关老文件引发连锁回归 ❌`;
+→ 模型下一步精准修好该处，绝不乱动无关历史文件 [通过]`
+      : `[粗糙全量灌入] 把 ${legacy + 1} 条告警全部塞进工具结果 → 模型开始擅自修改十几个无关老文件引发连锁回归 [拦截]`;
   }
   ['cl00-legacy', 'cl00-mode'].forEach(id => $(id).addEventListener('input', calc));
   calc();

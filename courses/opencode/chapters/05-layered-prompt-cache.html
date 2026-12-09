@@ -149,8 +149,8 @@
     const fullCost = (base * steps / 1e6) * 3.0;
     const optCost = (base / 1e6) * 3.0 + (base * (steps - 1) / 1e6) * 0.30;
     $('oc05-out').textContent = isolated
-      ? `[OpenCode 分段隔离 · 40 步测算] 第 2~40 步连续 39 次命中 Prefix Cache！固定前缀总成本：$${optCost.toFixed(4)} ✅`
-      : `[顶部时间戳污染 · 40 步测算] 每步前缀全部失效重算！固定前缀总成本飙升至：$${fullCost.toFixed(4)}（贵了 ${(fullCost / optCost).toFixed(1)} 倍）❌`;
+      ? `[OpenCode 分段隔离 · 40 步测算] 第 2~40 步连续 39 次命中 Prefix Cache！固定前缀总成本：$${optCost.toFixed(4)} [通过]`
+      : `[顶部时间戳污染 · 40 步测算] 每步前缀全部失效重算！固定前缀总成本飙升至：$${fullCost.toFixed(4)}（贵了 ${(fullCost / optCost).toFixed(1)} 倍）[拦截]`;
   }
   ['oc05-base', 'oc05-layout'].forEach(id => $(id).addEventListener('input', calc));
   calc();

@@ -89,6 +89,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const $=id=>document.getElementById(id);function c(){const nx=+$('cu02-x').value,r=$('cu02-res').value;[w,h]=r.split('x').map(Number);const px=Math.round(nx/1000*w),py=Math.round(0.35*h);$('cu02-out').textContent=`模型输出归一化点 (${nx}, 350) @ ${r}：\n→ 驱动层精确下发逻辑点击坐标：(${px} px, ${py} px) ✅（自动屏蔽 Retina 2x 物理像素偏差！）`;}$('cu02-x').oninput=$('cu02-res').onchange=c;c();})();</script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const nx=+$('cu02-x').value,r=$('cu02-res').value;[w,h]=r.split('x').map(Number);const px=Math.round(nx/1000*w),py=Math.round(0.35*h);$('cu02-out').textContent=`模型输出归一化点 (${nx}, 350) @ ${r}：\n→ 驱动层精确下发逻辑点击坐标：(${px} px, ${py} px) [通过]（自动屏蔽 Retina 2x 物理像素偏差！）`;}$('cu02-x').oninput=$('cu02-res').onchange=c;c();})();</script>
 </body>
 </html>

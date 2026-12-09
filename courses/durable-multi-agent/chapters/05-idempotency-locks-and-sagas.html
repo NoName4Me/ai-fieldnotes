@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>05 · s05 · 分布式副作用治理：幂等键、租约锁、Outbox 与 LIFO Saga 补偿事务 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../builder.html" class="hide-mobile">生成器</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav" aria-label="章节目录"></aside>
+    <article class="lesson">
+      <div class="lesson-head">
+        <div class="lesson-kicker">LAYER S05 · IDEMPOTENCY & SAGA COMPENSATION</div>
+        <h1>s05 · 分布式副作用治理：幂等键、租约锁、Outbox 与 LIFO Saga 补偿事务</h1>
+        <p class="lead">大模型调外部写 API 最可怕的不是直接报错，而是“网络超时了但对方其实执行成功了”，或者“三步里前两步成功了、第三步挂了”。这一节把分布式事务经典三件套搬进 Agent 工具层。</p>
+      </div>
+      <h2 id="sec-1">一、稳定幂等键（Idempotency Key）的生成规范</h2>
+<p>不要在每次重试时临时生成新的 <code>uuid4()</code> 当作请求 ID——那只会让重试变成一次全新的重复扣款！正确的幂等键必须由业务与执行位置确定性派生：<code>f"{workflow_id}:{step_name}:{attempt_epoch}"</code>，在同一步骤的超时重试中保持完全不变。</p>
+<h2 id="sec-2">二、LIFO Saga 补偿事务（反向清理半成品）</h2>
+<p>分布式外部系统（库存、支付、物流、GitHub API）无法套用单库 ACID 事务。每注册一个带副作用的正向动作（如 <code>reserve_inventory</code>、<code>hold_funds</code>），必须同步声明对应的补偿动作（<code>release_inventory</code>、<code>void_hold</code>）。一旦后续步骤抛出不可恢复故障，协调器按 <strong>LIFO（后进先出）</strong> 逆序依次执行已成功步骤的补偿函数。</p>
+             <pre><code class="language-python">completed = []
+try:
+    for name, action, compensate in steps:
+        action()
+        completed.append((name, compensate))
+except RuntimeError:
+    for name, compensate in reversed(completed):  # 严格 LIFO 逆序回滚
+        compensate()</code></pre>
+<h2 id="sec-3">三、租约锁（Lease Lock）与 Transactional Outbox</h2>
+<ul>
+             <li><strong>防脑裂租约锁</strong>：长耗时任务（如独占操作同一 Git 仓库分支）必须持有带 TTL 自动续期的租约锁，防止僵尸 Worker 醒来后覆盖新 Worker 的写入。</li>
+             <li><strong>Outbox 模式</strong>：当既要更新本地数据库状态又要发外部消息时，先把待发事件与状态变更放在同一本地数据库事务中写入 Outbox 表，再由独立中继器可靠投递。</li>
+             </ul>
+      <h2 id="checkpoint">自测检查点</h2>
+      <div class="checkpoint">
+        <p><strong>自测检查点：</strong>为什么 Agent 调用支付或工单创建 API 时，绝不能在每次网络重试时重新生成一个随机 UUID 作为 Idempotency Key？Saga 补偿为什么必须按 LIFO 逆序执行？</p>
+        <details>
+          <summary>点击核对参考答案与工程要点</summary>
+          <p>随机 UUID 在重试时会变化，服务端会将其误判为全新请求从而导致重复扣款或重复建单；幂等键必须由 workflow_id 与 step_id 确定性派生。Saga 补偿按 LIFO 逆序执行是因为后一步往往依赖前一步建立的资源或状态（如先锁库存再扣款再发货），必须先撤销依赖者再释放底层资源，才能保证状态机平滑退回一致态。</p>
+        </details>
+      </div>
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> Track 10 长周期多智能体与持久执行引擎</span>
+    <span><a href="../index.html">返回 Track 10 总览 ↑</a></span>
+  </footer>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../lesson.js"></script>
+</body>
+</html>

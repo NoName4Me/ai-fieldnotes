@@ -87,6 +87,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const s=document.getElementById('pt00-t'),o=document.getElementById('pt00-out');function c(){const m=+s.value,api=Math.round(m*6.5),selfHost=2200+Math.round(m*0.35);o.textContent=`月流量 ${m}M Token 成本估算：\n• 闭源旗舰 API 账单：约 $${api.toLocaleString()} / 月\n• 蒸馏 8B 私有部署（含训练分摊 + 推理卡）：约 $${selfHost.toLocaleString()} / 月\n→ 建议：${api>selfHost*1.3?'已越过 ROI 拐点，启动 SFT+RLVR 蒸馏立省 '+Math.round((1-selfHost/api)*100)+'% ✅':'当前流量偏小，优先打磨 Prompt + Prefix Cache 更划算'}`;}s.oninput=c;c();})();</script>
+  <script>(()=>{const s=document.getElementById('pt00-t'),o=document.getElementById('pt00-out');function c(){const m=+s.value,api=Math.round(m*6.5),selfHost=2200+Math.round(m*0.35);o.textContent=`月流量 ${m}M Token 成本估算：\n• 闭源旗舰 API 账单：约 $${api.toLocaleString()} / 月\n• 蒸馏 8B 私有部署（含训练分摊 + 推理卡）：约 $${selfHost.toLocaleString()} / 月\n→ 建议：${api>selfHost*1.3?'已越过 ROI 拐点，启动 SFT+RLVR 蒸馏立省 '+Math.round((1-selfHost/api)*100)+'% [通过]':'当前流量偏小，优先打磨 Prompt + Prefix Cache 更划算'}`;}s.oninput=c;c();})();</script>
 </body>
 </html>

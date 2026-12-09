@@ -154,9 +154,9 @@
   const m = {
     gate: `[模型提交修改] new_str 末尾漏了 ')'
 [ACI Lint Gate 拦截] ast.parse(candidate) 抛出 SyntaxError (line 24)
-→ 拒绝写入磁盘！utils.py 保持修改前 100% 完好状态，返回清晰行号提示让模型一次性补齐右括号重提 ✅`,
-    codeact: `[传统碎 JSON 工具流] 连续发起 40 次 read_file 工具调用（耗时 95 秒，撑爆上下文）❌
-[OpenHands CodeAct 流] 在持久 IPython 内核一次运行 4 行 glob + json.load 过滤代码 → 耗时 0.08 秒直接打印出 ['auth-svc', 'pay-svc'] ✅`
+→ 拒绝写入磁盘！utils.py 保持修改前 100% 完好状态，返回清晰行号提示让模型一次性补齐右括号重提 [通过]`,
+    codeact: `[传统碎 JSON 工具流] 连续发起 40 次 read_file 工具调用（耗时 95 秒，撑爆上下文）[拦截]
+[OpenHands CodeAct 流] 在持久 IPython 内核一次运行 4 行 glob + json.load 过滤代码 → 耗时 0.08 秒直接打印出 ['auth-svc', 'pay-svc'] [通过]`
   };
   const sel = document.getElementById('oh02-scn');
   const out = document.getElementById('oh02-out');

@@ -84,6 +84,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const $=id=>document.getElementById(id);function c(){const n=+$('ev00-n').value,j=+$('ev00-j').value;const det=n,jud=Math.round(n*j/100);const cost=(jud*0.004).toFixed(2);const sec=Math.round(2+jud*0.35);$('ev00-out').textContent=`单次 PR 评测计划：${det} 条确定性断言（<2秒，成本 $0）+ ${jud} 条语义裁判（并发耗时 ~${sec}s，成本约 $${cost}）✅`;}$('ev00-n').oninput=$('ev00-j').oninput=c;c();})();</script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const n=+$('ev00-n').value,j=+$('ev00-j').value;const det=n,jud=Math.round(n*j/100);const cost=(jud*0.004).toFixed(2);const sec=Math.round(2+jud*0.35);$('ev00-out').textContent=`单次 PR 评测计划：${det} 条确定性断言（<2秒，成本 $0）+ ${jud} 条语义裁判（并发耗时 ~${sec}s，成本约 $${cost}）[通过]`;}$('ev00-n').oninput=$('ev00-j').oninput=c;c();})();</script>
 </body>
 </html>

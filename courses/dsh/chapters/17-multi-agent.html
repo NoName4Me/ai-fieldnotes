@@ -159,7 +159,7 @@
       roles: '推荐：Handoff（显式控制权移交）。严格限制最大移交跳数（防止 A↔B 死循环），并在移交时传递脱敏状态摘要与最小权限集。'
     };
     const conflict = shared === 'yes'
-      ? '\n\n⚠️ 并发写入警告：检测到共享可变状态！必须引入隔离工作区（如独立 Git worktree）、租约锁或单写者聚合节点，否则并发 Agent 会相互覆盖修改。'
+      ? '\n\n[注意] 并发写入警告：检测到共享可变状态！必须引入隔离工作区（如独立 Git worktree）、租约锁或单写者聚合节点，否则并发 Agent 会相互覆盖修改。'
       : '\n\n✓ 状态隔离良好：各子任务无写冲突，注意传递父级 AbortSignal 以便取消时统一回收子任务。';
     $('ma-out').textContent = recs[task] + conflict;
   }

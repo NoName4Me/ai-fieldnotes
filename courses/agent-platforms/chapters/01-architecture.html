@@ -122,11 +122,11 @@ CREATE TABLE app_releases (
 (() => {
   const m = {
     exec: `[爆炸半径 = 仅该单次沙箱容器]
-执行面通过 cgroups CPU/RAM 硬限额与超时熔断器 10 秒内强杀该容器，控制面与其他 200 个租户会话零感知 ✅`,
+执行面通过 cgroups CPU/RAM 硬限额与超时熔断器 10 秒内强杀该容器，控制面与其他 200 个租户会话零感知 [通过]`,
     ctrl: `[爆炸半径 = 仅后台配置管理页面 15s 不可编辑]
-编排面与执行面基于本地缓存快照继续服务所有在线对话与 Webhook，零业务中断 ✅`,
+编排面与执行面基于本地缓存快照继续服务所有在线对话与 Webhook，零业务中断 [通过]`,
     llm: `[爆炸半径 = 单次重试延迟 +300ms]
-模型网关熔断器检测到 503 阈值后自动无感降级路由至备选开源集群（如 DeepSeek Flash），业务连续性 100% 保持 ✅`
+模型网关熔断器检测到 503 阈值后自动无感降级路由至备选开源集群（如 DeepSeek Flash），业务连续性 100% 保持 [通过]`
   };
   const sel = document.getElementById('ap01-f'), out = document.getElementById('ap01-out');
   if (sel && out) { sel.addEventListener('change', () => out.textContent = m[sel.value]); out.textContent = m.exec; }

@@ -175,7 +175,7 @@
   <div class="arch-title"><span>FILTERED VECTOR SEARCH ANATOMY · WHY POST-FILTER FAILS</span><span>当用户仅拥有 1% 文档权限时的真实检索行为对比</span></div>
   <div class="arch-grid two">
     <div class="arch-zone warn">
-      <div class="arch-zone-label"><span>❌ Post-Filter（先全局搜向量 Top-20 → 再验权限）</span></div>
+      <div class="arch-zone-label"><span>[拦截] Post-Filter（先全局搜向量 Top-20 → 再验权限）</span></div>
       <div class="arch-box"><strong>极高概率返回 0 条结果！</strong><span>全局最相似的 20 条有 99% 概率属于其他部门无权文档，后置剔除后候选集直接清空，造成“明明库里有文档却答不出”。</span></div>
     </div>
     <div class="arch-zone highlight">

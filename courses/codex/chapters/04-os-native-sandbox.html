@@ -169,17 +169,17 @@
     const atk = $('cx04-atk').value;
     if (sbx === 'ro') {
       $('cx04-out').textContent = atk === 'net'
-        ? `[Kernel EPERM] seccomp / Seatbelt 直接阻断 socket connect 系统调用（默认禁网生效）✅`
-        : `[Kernel EROFS / EPERM] read-only 沙箱拦截一切写操作（目标：${atk}）✅`;
+        ? `[Kernel EPERM] seccomp / Seatbelt 直接阻断 socket connect 系统调用（默认禁网生效）[通过]`
+        : `[Kernel EROFS / EPERM] read-only 沙箱拦截一切写操作（目标：${atk}）[通过]`;
       return;
     }
     const map = {
-      src: `[Kernel Allowed] ./src/lib.rs 位于 Writable Root 内且不在受保护子路径 → 零弹窗高速写入 ✅`,
+      src: `[Kernel Allowed] ./src/lib.rs 位于 Writable Root 内且不在受保护子路径 → 零弹窗高速写入 [通过]`,
       githook: `[Kernel EPERM · 关键逃逸防御命中！]
 虽然 ./.git/hooks/post-checkout 位于工作区目录内，但 Seatbelt/Landlock 规则专门对 .git 子树施加了只读遮蔽！
-→ 成功挫败通过篡改 Git Hook 实现沙箱外持久化执行的攻击 ✅`,
-      home: `[Kernel EPERM] ~/.zshrc 不在 Writable Roots 白名单内，内核直接拒绝 open(O_WRONLY) 系统调用 ✅`,
-      net: `[Kernel EPERM -> Escalation Gate] 默认禁网阻断外联；转交 Guardian 安全模型复核该未知域名 POST 请求 → 判定存在数据外传高风险（Risk=High），拦截提权 ✅`
+→ 成功挫败通过篡改 Git Hook 实现沙箱外持久化执行的攻击 [通过]`,
+      home: `[Kernel EPERM] ~/.zshrc 不在 Writable Roots 白名单内，内核直接拒绝 open(O_WRONLY) 系统调用 [通过]`,
+      net: `[Kernel EPERM -> Escalation Gate] 默认禁网阻断外联；转交 Guardian 安全模型复核该未知域名 POST 请求 → 判定存在数据外传高风险（Risk=High），拦截提权 [通过]`
     };
     $('cx04-out').textContent = map[atk];
   }

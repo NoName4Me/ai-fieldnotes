@@ -92,6 +92,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const cases={mix:[1,1,1,0,0,0,0,0],hard:[1,0,0,0,0,0,0,0],all1:[1,1,1,1,1,1,1,1]};const s=document.getElementById('pt04-g'),o=document.getElementById('pt04-out');function r(){const arr=cases[s.value],m=arr.reduce((a,b)=>a+b,0)/arr.length;const sd=Math.sqrt(arr.reduce((a,b)=>a+(b-m)**2,0)/arr.length);const adv=sd<1e-8?arr.map(()=>0):arr.map(x=>+((x-m)/sd).toFixed(3));o.textContent=`Rewards = [${arr.join(', ')}]\nMean = ${m.toFixed(3)} | Std = ${sd.toFixed(3)}\nGRPO Advantages A_i = [${adv.join(', ')}]\n→ 诊断：${sd<1e-8?'⚠️ 零方差组（梯度为 0），应触发 DAPO 动态重采跳过！':'✅ 有效学习信号：正向强化正确轨迹，负向压制错误路径！'}`;}s.onchange=r;r();})();</script>
+  <script>(()=>{const cases={mix:[1,1,1,0,0,0,0,0],hard:[1,0,0,0,0,0,0,0],all1:[1,1,1,1,1,1,1,1]};const s=document.getElementById('pt04-g'),o=document.getElementById('pt04-out');function r(){const arr=cases[s.value],m=arr.reduce((a,b)=>a+b,0)/arr.length;const sd=Math.sqrt(arr.reduce((a,b)=>a+(b-m)**2,0)/arr.length);const adv=sd<1e-8?arr.map(()=>0):arr.map(x=>+((x-m)/sd).toFixed(3));o.textContent=`Rewards = [${arr.join(', ')}]\nMean = ${m.toFixed(3)} | Std = ${sd.toFixed(3)}\nGRPO Advantages A_i = [${adv.join(', ')}]\n→ 诊断：${sd<1e-8?'[注意] 零方差组（梯度为 0），应触发 DAPO 动态重采跳过！':'[通过] 有效学习信号：正向强化正确轨迹，负向压制错误路径！'}`;}s.onchange=r;r();})();</script>
 </body>
 </html>

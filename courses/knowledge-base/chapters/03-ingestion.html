@@ -170,9 +170,9 @@ class Connector:
 <script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
 (() => {
   const m = {
-    outoforder: `[版本戳守卫命中] 数据库当前 doc_version=5 >= 来件 v4 → 幂等忽略过期消息，严防旧版本覆盖新知识 ✅`,
-    corrupt: `[重试退避与 DLQ 隔离] 第 3 次失败后转入 Dead-Letter Queue 并记录文档 ID 告警，绝不堵死同队列其他 500 份正常文档 ✅`,
-    delete: `[Tombstone 级联清理] 立即在主索引与向量库按 doc_id 原子删除全部关联 Chunk，并在权限缓存中同步失效 ✅`
+    outoforder: `[版本戳守卫命中] 数据库当前 doc_version=5 >= 来件 v4 → 幂等忽略过期消息，严防旧版本覆盖新知识 [通过]`,
+    corrupt: `[重试退避与 DLQ 隔离] 第 3 次失败后转入 Dead-Letter Queue 并记录文档 ID 告警，绝不堵死同队列其他 500 份正常文档 [通过]`,
+    delete: `[Tombstone 级联清理] 立即在主索引与向量库按 doc_id 原子删除全部关联 Chunk，并在权限缓存中同步失效 [通过]`
   };
   const sel = document.getElementById('kb03-evt');
   const out = document.getElementById('kb03-out');

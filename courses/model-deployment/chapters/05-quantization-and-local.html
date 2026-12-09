@@ -109,7 +109,7 @@ llama-server   -m /data/gguf/DeepSeek-V4-Flash-UD-Q4_K_XL.gguf   -ngl 999   -ot 
     $('md05-out').textContent =
 `单步 Decode 需读取活跃权重：${actB}B × ${bpp} B/param ≈ ${readGB.toFixed(1)} GB
 • 单卡 H200 (4.8 TB/s, 72% 实效带宽) 单并发 Roofline 上限：约 ${Math.round(roofTps)} tokens/s
-• 工程启示：Decode 阶段严格受显存带宽限制（Memory-Bound），FP8/NVFP4 不仅省显存，更直接把单流生成速度拉高 2x–4x ✅`;
+• 工程启示：Decode 阶段严格受显存带宽限制（Memory-Bound），FP8/NVFP4 不仅省显存，更直接把单流生成速度拉高 2x–4x [通过]`;
   }
   if ($('md05-q')) { ['md05-q', 'md05-act'].forEach(id => $(id).addEventListener('input', calc)); calc(); }
 })();

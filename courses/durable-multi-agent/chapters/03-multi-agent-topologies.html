@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>03 · s03 · 多智能体拓扑架构与防失控：Supervisor / Swarm / Handoff 与乒乓死循环检测 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../builder.html" class="hide-mobile">生成器</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav" aria-label="章节目录"></aside>
+    <article class="lesson">
+      <div class="lesson-head">
+        <div class="lesson-kicker">LAYER S03 · MULTI-AGENT TOPOLOGIES</div>
+        <h1>s03 · 多智能体拓扑架构与防失控：Supervisor / Swarm / Handoff 与乒乓死循环检测</h1>
+        <p class="lead">盲目把一个能靠单 Agent + 好工具解决的问题拆成 5 个互相聊天的角色扮演 Agent，是工程上最常见的“过度设计陷阱”。本节给出多智能体拆分的真实阈值、三种经典拓扑与防死循环硬护栏。</p>
+      </div>
+      <h2 id="sec-1">一、什么时候才真的需要多智能体？</h2>
+<p>只有满足以下任意一条时，拆分多 Agent 才具备净收益：<strong>(1) 权限边界隔离</strong>（只读调研 Agent 与有写权限的执行 Agent 分离）；<strong>(2) 上下文噪音隔离</strong>（子任务产生 3 万 Token 日志，只把 200 Token 结论交回主干）；<strong>(3) 异构模型成本拆分</strong>（规划用强推理模型，批量提取用轻量模型）。</p>
+             <table><thead><tr><th>拓扑模式</th><th>控制权归属</th><th>核心优势</th><th>典型风险</th></tr></thead><tbody>
+             <tr><td><strong>Supervisor（主管-专员）</strong></td><td>中央主管统一派单与汇总</td><td>流程可控、易于审计和设置预算上限</td><td>主管节点成为吞吐与上下文瓶颈</td></tr>
+             <tr><td><strong>Swarm / Handoff（接力交棒）</strong></td><td>当前 Agent 决定把控制权交给谁</td><td>客服/分诊场景自然流畅、延迟低</td><td>极易出现 A→B→A→B 乒乓死循环</td></tr>
+             <tr><td><strong>Fan-Out / Fan-In（并行扇出）</strong></td><td>静态或动态 DAG 并行执行后聚合</td><td>吞吐极高（多文件审查、多源检索）</td><td>并发冲突写入与聚合冲突消解复杂</td></tr>
+             </tbody></table>
+<h2 id="sec-2">二、nano-durable s03：滑动窗口乒乓环路检测器</h2>
+<pre><code class="language-python">class MultiAgentSupervisor:
+    def execute(self, handoff_trace: list[tuple[str, str]]) -&gt; dict[str, Any]:
+        visited = []
+        for idx, edge in enumerate(handoff_trace, 1):
+            visited.append(edge)
+            if idx &gt; self.max_hops:
+                return {"status": "aborted_max_hops", "hops": idx}
+            if len(visited) &gt;= 4:
+                tail = visited[-4:]
+                if tail[0] == tail[2] and tail[1] == tail[3]:
+                    return {"status": "tripped_ping_pong_cycle", "cycle": [tail[0], tail[1]]}
+        return {"status": "completed", "hops": len(visited)}</code></pre>
+             <p>生产系统中，<strong>Max Hops（硬最大跳数）</strong> 只是兜底，必须叠加 <strong>Cycle Window 检测</strong>：一旦发现 <code>coder → reviewer → coder → reviewer</code> 连续两次无进展交棒，立刻熔断并升级至人工介入，防止白烧 20 轮 Token。</p>
+      <h2 id="checkpoint">自测检查点</h2>
+      <div class="checkpoint">
+        <p><strong>自测检查点：</strong>在决定是否将单 Agent 拆分为多 Agent 架构时，哪三个工程理由是站得住脚的？为什么 Swarm 接力拓扑必须配乒乓环路检测？</p>
+        <details>
+          <summary>点击核对参考答案与工程要点</summary>
+          <p>三个硬工程理由是：权限安全边界隔离、子任务上下文噪音隔离、以及大小模型异构成本拆分（而不是为了拟人化角色扮演）。Swarm/Handoff 拓扑去中心化地由 Agent 自主决定交棒对象，一旦两个 Agent 对完成标准理解不一致，极易陷入 A→B→A→B 的无限互踢，必须通过滑动窗口环路检测与最大跳数上限强制熔断。</p>
+        </details>
+      </div>
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> Track 10 长周期多智能体与持久执行引擎</span>
+    <span><a href="../index.html">返回 Track 10 总览 ↑</a></span>
+  </footer>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../lesson.js"></script>
+</body>
+</html>

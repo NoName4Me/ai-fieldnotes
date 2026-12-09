@@ -165,14 +165,14 @@ def repo_guard_extension(ext: ExtensionHost):
         ? `[1. tool_call 钩子触发] safety-guard.ts 命中禁令 "git push --force"
 [2. 短路跳过真实进程执行] 构造结构化拒绝回传模型：
     ToolResult(isError=true): "PolicyBlocked: force push to main is disallowed. Create a feature branch."
-[3. 模型自省恢复] 下一轮自动改调 bash("git checkout -b fix/race") ✅`
+[3. 模型自省恢复] 下一轮自动改调 bash("git checkout -b fix/race") [通过]`
         : `[警告 · 未挂载 safety-guard.ts]
-[1. tool_call 无拦截通过] 命令直接送入 Shell 执行 ❌`;
+[1. tool_call 无拦截通过] 命令直接送入 Shell 执行 [拦截]`;
     } else {
       $('pi04-out').textContent = redact
         ? `[1. tool_call 通过] 允许读取工作区内文件 config/sample.ini
-[2. tool_result 后置钩子触发] token-redactor.ts 自动将敏感键值替换为 <REDACTED_CREDENTIAL> ✅`
-        : `[1. tool_call 通过] 未启用后置脱敏扩展，原始配置内容直接进入会话历史 ⚠️`;
+[2. tool_result 后置钩子触发] token-redactor.ts 自动将敏感键值替换为 <REDACTED_CREDENTIAL> [通过]`
+        : `[1. tool_call 通过] 未启用后置脱敏扩展，原始配置内容直接进入会话历史 [注意]`;
     }
   }
   ['pi04-guard', 'pi04-redact', 'pi04-cmd'].forEach(id => $(id).addEventListener('change', sim));

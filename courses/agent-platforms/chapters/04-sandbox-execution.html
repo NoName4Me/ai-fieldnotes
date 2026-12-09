@@ -127,7 +127,7 @@
     $('ap04-out').textContent =
 `隔离强度：${meta.sec} · 预热领用延迟：${meta.cold}
 • 建议常驻空闲暖池（Warm Pool）：${warmPool} 个实例（吸收 25% 突发洪峰零冷启动）
-• 峰值总内存预算（含暖池共 ${peak + warmPool} 实例）：约 ${totalGb.toFixed(1)} GB RAM ✅`;
+• 峰值总内存预算（含暖池共 ${peak + warmPool} 实例）：约 ${totalGb.toFixed(1)} GB RAM [通过]`;
   }
   if ($('ap04-eng')) { ['ap04-eng', 'ap04-qps'].forEach(id => $(id).addEventListener('input', calc)); calc(); }
 })();

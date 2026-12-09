@@ -141,12 +141,12 @@
   <script>
 (() => {
   const data = {
-    ssh: `[传统单进程 CLI] SIGHUP 信号直接终止主循环 → 跑了一半的任务丢失 ❌
-[OpenCode C/S 架构] opencode serve 在远端后台持续推进并写入 SQLite；重新开盖执行 opencode attach → 毫秒级恢复全部历史并接着看实时 SSE 流 ✅`,
-    dual: `[传统单进程 CLI] 状态锁死在当前终端私有内存里，外部浏览器无从订阅 ❌
-[OpenCode C/S 架构] 终端 TUI 与 opencode web 同时订阅同一个 Session 的 SSE 事件流，实时同步 ✅`,
-    ide: `[传统单进程 CLI] 每个编辑器插件都得重写一套配置与权限逻辑 ❌
-[OpenCode C/S 架构] 直接通过 opencode acp 接入，所有编辑器共享 75+ 模型配置与 AGENTS.md ✅`
+    ssh: `[传统单进程 CLI] SIGHUP 信号直接终止主循环 → 跑了一半的任务丢失 [拦截]
+[OpenCode C/S 架构] opencode serve 在远端后台持续推进并写入 SQLite；重新开盖执行 opencode attach → 毫秒级恢复全部历史并接着看实时 SSE 流 [通过]`,
+    dual: `[传统单进程 CLI] 状态锁死在当前终端私有内存里，外部浏览器无从订阅 [拦截]
+[OpenCode C/S 架构] 终端 TUI 与 opencode web 同时订阅同一个 Session 的 SSE 事件流，实时同步 [通过]`,
+    ide: `[传统单进程 CLI] 每个编辑器插件都得重写一套配置与权限逻辑 [拦截]
+[OpenCode C/S 架构] 直接通过 opencode acp 接入，所有编辑器共享 75+ 模型配置与 AGENTS.md [通过]`
   };
   const sel = document.getElementById('oc00-scn');
   const out = document.getElementById('oc00-out');

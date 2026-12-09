@@ -124,9 +124,9 @@ python3 courses/codex/labs/nano-codex/nano_codex.py</code></pre>
   <script>
 (() => {
   const lvl = {
-    l1: `[Level 1 · 纯提示词约束] 防御力极弱：遇到间接 Prompt Injection 或上下文过长立刻失效 ❌`,
-    l2: `[Level 2 · 命令字符串正则黑名单] 挡得住直白命令，但子进程执行的测试脚本或构建工具内部文件操作可轻易绕过 ⚠️`,
-    l3: `[Level 3 · OS 内核态 MAC 沙箱] 无论派生多少层子孙进程，任何越界写盘、篡改 .git/hooks 或未授权 socket 外联均在系统调用层被内核直接拒绝 ✅`
+    l1: `[Level 1 · 纯提示词约束] 防御力极弱：遇到间接 Prompt Injection 或上下文过长立刻失效 [拦截]`,
+    l2: `[Level 2 · 命令字符串正则黑名单] 挡得住直白命令，但子进程执行的测试脚本或构建工具内部文件操作可轻易绕过 [注意]`,
+    l3: `[Level 3 · OS 内核态 MAC 沙箱] 无论派生多少层子孙进程，任何越界写盘、篡改 .git/hooks 或未授权 socket 外联均在系统调用层被内核直接拒绝 [通过]`
   };
   const sel = document.getElementById('cx07-lvl');
   const out = document.getElementById('cx07-out');

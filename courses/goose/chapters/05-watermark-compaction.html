@@ -73,8 +73,8 @@
 <div class="arch-blueprint">
   <div class="arch-title"><span>PAIR-SAFE COMPACTION BOUNDARY</span><span>切分游标必须落在完整的 User 或纯文本边界上</span></div>
   <div class="arch-grid two">
-    <div class="arch-box"><strong>错误切法：按固定条数硬切 <code>messages[-4:]</code></strong><span>切出来的保留段第一条是 <code>role="tool" (call_id="c9")</code>，而发出 <code>c9</code> 的 Assistant 消息被压进了摘要里 → 模型 API 直接拒绝请求 ❌</span></div>
-    <div class="arch-box"><strong><code>oi-kit</code> 正确切法：向前/向后吸附完整轮次边界</strong><span>若理想切点落在 <code>role="tool"</code> 上，游标自动向前滑动把对应的 <code>assistant(tool_calls)</code> 一并纳入保留区，确保协议 100% 合法 ✅</span></div>
+    <div class="arch-box"><strong>错误切法：按固定条数硬切 <code>messages[-4:]</code></strong><span>切出来的保留段第一条是 <code>role="tool" (call_id="c9")</code>，而发出 <code>c9</code> 的 Assistant 消息被压进了摘要里 → 模型 API 直接拒绝请求 [拦截]</span></div>
+    <div class="arch-box"><strong><code>oi-kit</code> 正确切法：向前/向后吸附完整轮次边界</strong><span>若理想切点落在 <code>role="tool"</code> 上，游标自动向前滑动把对应的 <code>assistant(tool_calls)</code> 一并纳入保留区，确保协议 100% 合法 [通过]</span></div>
   </div>
 </div>
 
@@ -136,9 +136,9 @@
   const m = {
     safe: `[原始序列尾段] #6 Assistant(calls=[c1,c2]) -> #7 Tool(c1) -> #8 Tool(c2) -> #9 Assistant("Done")
 [目标保留 3 条] 初始 idx=6 的下一位 #7 是 role="tool" → 游标自动前移吸附至 #6！
-[结果] 保留 [#6, #7, #8, #9] 完整闭合块，API 校验 100% 通过 ✅`,
+[结果] 保留 [#6, #7, #8, #9] 完整闭合块，API 校验 100% 通过 [通过]`,
     naive: `[朴素切片 messages[-3:]] 截出 [#7 Tool(c1), #8 Tool(c2), #9 Assistant]
-[致命报错] HTTP 400: messages.1: unexpected tool_use_id 'c1' without preceding assistant tool_calls ❌`
+[致命报错] HTTP 400: messages.1: unexpected tool_use_id 'c1' without preceding assistant tool_calls [拦截]`
   };
   const sel = document.getElementById('gs05-alg');
   const out = document.getElementById('gs05-out');

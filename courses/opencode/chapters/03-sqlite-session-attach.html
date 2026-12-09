@@ -141,7 +141,7 @@
 `[服务端状态] Session "ses_refactor" 后台运行中，最新序号 = 12
 [客户端重连] opencode attach (last_seq=${last})
   1) SQLite 增量查询补发错过的 ${missed} 条记录：${missed > 0 ? `[seq ${last + 1} .. seq 12]` : '[]'}
-  2) 立即切换至 SSE 流监听 seq >= 13 的后续增量 ✅`;
+  2) 立即切换至 SSE 流监听 seq >= 13 的后续增量 [通过]`;
   }
   slider.addEventListener('input', update);
   update();

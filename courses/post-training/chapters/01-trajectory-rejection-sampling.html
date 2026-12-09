@@ -94,6 +94,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const $=id=>document.getElementById(id);function c(){const k=+$('pt01-k').value,ms=+$('pt01-s').value;const cov=Math.round(500*(1-Math.pow(0.72,k)));const kept=Math.round(cov*Math.min(1,ms/10));$('pt01-out').textContent=`500 道种子题 × K=${k} 路采样：\n• 至少 1 路通过校验的覆盖题数：${cov} / 500 题\n• 经步数上限 (<=${ms} 步) 剪枝后留存黄金样本：${kept} 条（去重后每题留最短优解）✅`;}$('pt01-k').oninput=$('pt01-s').oninput=c;c();})();</script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const k=+$('pt01-k').value,ms=+$('pt01-s').value;const cov=Math.round(500*(1-Math.pow(0.72,k)));const kept=Math.round(cov*Math.min(1,ms/10));$('pt01-out').textContent=`500 道种子题 × K=${k} 路采样：\n• 至少 1 路通过校验的覆盖题数：${cov} / 500 题\n• 经步数上限 (<=${ms} 步) 剪枝后留存黄金样本：${kept} 条（去重后每题留最短优解）[通过]`;}$('pt01-k').oninput=$('pt01-s').oninput=c;c();})();</script>
 </body>
 </html>

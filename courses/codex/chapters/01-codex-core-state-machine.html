@@ -148,10 +148,10 @@
 [Core -> EQ] Event { id: "sub_1", msg: TaskStarted }
 [Core -> EQ] Event { id: "sub_1", msg: PatchApplyBegin { files: ["src/pool.rs"] } }
 [Core -> EQ] Event { id: "sub_1", msg: PatchApplyEnd { success: true } }
-[Core -> EQ] Event { id: "sub_1", msg: TaskComplete } ✅`,
+[Core -> EQ] Event { id: "sub_1", msg: TaskComplete } [通过]`,
     abort: `[SQ -> Core] Submission { id: "sub_2", op: Op::Interrupt }
 [Core 内部动作] 触发 CancellationToken -> 终止活跃 HTTP SSE 流 & 回收受控 PTY 子进程组
-[Core -> EQ] Event { id: "sub_2", msg: TurnAborted { reason: Interrupted } }（状态干净归位，无僵尸子进程残留）✅`
+[Core -> EQ] Event { id: "sub_2", msg: TurnAborted { reason: Interrupted } }（状态干净归位，无僵尸子进程残留）[通过]`
   };
   document.querySelectorAll('#cx01-tabs .step-tab').forEach(b => {
     b.addEventListener('click', () => {

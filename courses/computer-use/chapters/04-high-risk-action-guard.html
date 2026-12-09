@@ -93,6 +93,6 @@ def guard_gui_action(action: str, target_label: str, url: str) -&gt; str:
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const m={search:'[ALLOW ✅] 只读浏览与筛选操作，安全放行自动执行。',pay:'[REQUIRE_USER_APPROVAL 🛑] 命中不可逆金融交易词 “Pay / Place Order” -> 强制挂起展示高亮确认卡片！',login:'[PAUSE_HUMAN_TAKEOVER 👤] 检测到登录鉴权 / 2FA / CAPTCHA -> 暂停自动执行，移交浏览器由用户手动完成验证。',del:'[REQUIRE_USER_APPROVAL 🛑] 命中高危破坏性操作 “Delete” -> 阻断点击并要求人类二次确认！'};const s=document.getElementById('cu04-a'),o=document.getElementById('cu04-out');s.onchange=()=>o.textContent=m[s.value];o.textContent=m.pay;})();</script>
+  <script>(()=>{const m={search:'[ALLOW [通过]] 只读浏览与筛选操作，安全放行自动执行。',pay:'[REQUIRE_USER_APPROVAL ] 命中不可逆金融交易词 “Pay / Place Order” -> 强制挂起展示高亮确认卡片！',login:'[PAUSE_HUMAN_TAKEOVER ] 检测到登录鉴权 / 2FA / CAPTCHA -> 暂停自动执行，移交浏览器由用户手动完成验证。',del:'[REQUIRE_USER_APPROVAL ] 命中高危破坏性操作 “Delete” -> 阻断点击并要求人类二次确认！'};const s=document.getElementById('cu04-a'),o=document.getElementById('cu04-out');s.onchange=()=>o.textContent=m[s.value];o.textContent=m.pay;})();</script>
 </body>
 </html>

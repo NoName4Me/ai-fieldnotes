@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>00 · 为什么普通异步循环扛不住长周期 Agent？崩溃恢复与副作用不变量 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../builder.html" class="hide-mobile">生成器</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav" aria-label="章节目录"></aside>
+    <article class="lesson">
+      <div class="lesson-head">
+        <div class="lesson-kicker">OVERVIEW · WHY DURABLE EXECUTION</div>
+        <h1>为什么普通异步循环扛不住长周期 Agent？崩溃恢复与副作用不变量</h1>
+        <p class="lead">单轮对话只需几秒，进程重启大不了让用户重试；但当 Agent 负责跨小时代码迁移、跨天生产发布审批或多系统资金对账时，普通内存里的 while True 循环会在第一次 K8s 缩容或网络抖动中造成不可逆灾难。</p>
+      </div>
+      <h2 id="sec-1">一、长周期 Agent 的四大结构性失效模式</h2>
+<p>绝大多数原型期 Agent 框架只关注单次会话内的 Prompt 拼接与工具循环，一旦进入生产级长周期执行（Long-Running Workflows），以下四个问题会集中爆发：</p>
+             <table><thead><tr><th>失效模式</th><th>触发场景</th><th>普通内存循环的后果</th><th>持久执行引擎的解法</th></tr></thead><tbody>
+             <tr><td><strong>进程突发终止</strong></td><td>K8s 滚动发布、Spot 实例回收、OOM Killer</td><td>内存中的消息历史与中间结果全部蒸发</td><td>Append-Only 事件日志落盘，任意新 Worker 秒级接管</td></tr>
+             <tr><td><strong>副作用重复执行</strong></td><td>超时重试、崩溃重启从头跑</td><td>重复扣款、重复发邮件、重复开 3 个 PR</td><td>确定性重放 + 稳定幂等键（Idempotency Key）</td></tr>
+             <tr><td><strong>跨天挂起占资源</strong></td><td>等待人工审批、等待外部 Webhook 回调</td><td>长连接耗尽线程池，发版即丢失等待状态</td><td>状态序列化休眠（Zero-Thread Wait），Signal 到达再唤醒</td></tr>
+             <tr><td><strong>多 Agent 失控烧钱</strong></td><td>两 Agent 互相踢皮球或死循环重试</td><td>一夜烧掉数千美元 Token 额度</td><td>最大跳数 + 乒乓环路检测 + 硬美元预算熔断器</td></tr>
+             </tbody></table>
+<h2 id="sec-2">二、从“短命请求”到“持久状态机”的范式迁移</h2>
+<div class="arch-blueprint"><div class="bp-title">EPHEMERAL LOOP VS DURABLE EXECUTION ENGINE</div>
+             <div class="bp-row"><div class="bp-box"><strong>传统内存循环</strong><br>状态仅存于 RAM 栈帧 → 崩溃即失忆 → 重试必重做副作用</div>
+             <div class="bp-arrow">→</div>
+             <div class="bp-box accent"><strong>持久执行引擎（Durable Execution）</strong><br>步骤结果写入 Event History / Checkpointer → 崩溃后确定性重放 → 外部副作用至多生效一次</div></div></div>
+             <p>核心认知只有一句话：<strong>把 Agent 的“思考与编排状态”升级为数据库级别的持久化状态机，把“调用 LLM 与外部 API”降级为可追踪、可重试、可缓存的原子 Activity。</strong></p>
+<h2 id="sec-3">三、本专题 s01 → s06 六层渐进路线图</h2>
+<ul>
+             <li><strong>s01 · 事件溯源与确定性重放</strong>：严格划清 Workflow 与 Activity 的边界，复刻 Temporal / Restate 核心引擎。</li>
+             <li><strong>s02 · Checkpointer 与跨天人工审批</strong>：实现 Interrupt / Resume 挂起恢复与 Time-Travel 分叉调试。</li>
+             <li><strong>s03 · 多智能体拓扑与死循环检测</strong>：剖析 Supervisor / Swarm / Handoff 权衡，构建乒乓环路断路器。</li>
+             <li><strong>s04 · A2A 协议与权限衰减</strong>：跨系统任务委托绝不越权，子任务只回传压缩摘要保护主上下文。</li>
+             <li><strong>s05 · 幂等键与 LIFO Saga 补偿</strong>：分布式多步写入失败时按逆序自动清理半成品副作用。</li>
+             <li><strong>s06 · FinOps 分级路由与成本熔断</strong>：用复杂度路由、语义缓存与单任务预算闸门守住生产账单。</li>
+             </ul>
+      <h2 id="checkpoint">自测检查点</h2>
+      <div class="checkpoint">
+        <p><strong>自测检查点：</strong>为什么仅靠在代码里加 try/except 和指数退避重试，无法解决长周期 Agent 在生产发布或 Worker OOM 后的状态一致性问题？</p>
+        <details>
+          <summary>点击核对参考答案与工程要点</summary>
+          <p>try/except 只能捕获进程存活期间的瞬时异常；一旦 Worker 进程被操作系统或 K8s 终止，内存中的执行指针与上下文会彻底丢失。若从头重跑，已完成且不可逆的外部副作用（如发版、扣款、建单）会被重复触发。必须通过持久化事件日志或 Checkpointer 记录已完成步骤的结果，并在重启后跳过已成功步骤。</p>
+        </details>
+      </div>
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> Track 10 长周期多智能体与持久执行引擎</span>
+    <span><a href="../index.html">返回 Track 10 总览 ↑</a></span>
+  </footer>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../lesson.js"></script>
+</body>
+</html>

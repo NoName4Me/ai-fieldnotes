@@ -88,6 +88,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const s=document.getElementById('ve03-w'),o=document.getElementById('ve03-out');const full='您好！为您查到三趟航班：第一趟早八点直飞价格六百八，第二趟下午两点价格五百二，第三趟晚九点含餐食。';function c(){const k=+s.value;const shown=full.slice(0,k);const dropped=full.length-k;o.textContent=`[Barge-In 触发 · 已清空音频缓冲 & 取消在途 TTS]\n• 写入对话历史的真实已听内容：“${shown} [interrupted]”\n• 精确回滚丢弃未播报幽灵文本：${dropped} 字 ✅`;}s.oninput=c;c();})();</script>
+  <script>(()=>{const s=document.getElementById('ve03-w'),o=document.getElementById('ve03-out');const full='您好！为您查到三趟航班：第一趟早八点直飞价格六百八，第二趟下午两点价格五百二，第三趟晚九点含餐食。';function c(){const k=+s.value;const shown=full.slice(0,k);const dropped=full.length-k;o.textContent=`[Barge-In 触发 · 已清空音频缓冲 & 取消在途 TTS]\n• 写入对话历史的真实已听内容：“${shown} [interrupted]”\n• 精确回滚丢弃未播报幽灵文本：${dropped} 字 [通过]`;}s.oninput=c;c();})();</script>
 </body>
 </html>

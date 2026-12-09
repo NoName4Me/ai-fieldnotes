@@ -83,6 +83,6 @@ python3 courses/post-training/labs/nano-rlvr/nano_rlvr.py --stage all</code></pr
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const $=id=>document.getElementById(id);function c(){const n=+$('pt07-n').value,v=$('pt07-v').value;if(v==='no'){$('pt07-out').textContent='⚠️ 暂停训模型！请先回 Track 05 建好独立隐藏评测集与确定性校验器，否则无法验证训练真假提升。';return;}$('pt07-out').textContent=n>=800?`✅ 飞轮就绪（${n} 条黄金轨迹 + 独立校验器）→ 可立即启动冷启动 SFT + GRPO/RLVR 蒸馏！`:`ℹ️ 轨迹量偏少（${n} 条），建议先用旗舰模型配合拒绝采样攒够 800–1,500 条再开训。`;}$('pt07-n').oninput=$('pt07-v').onchange=c;c();})();</script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const n=+$('pt07-n').value,v=$('pt07-v').value;if(v==='no'){$('pt07-out').textContent='[注意] 暂停训模型！请先回 Track 05 建好独立隐藏评测集与确定性校验器，否则无法验证训练真假提升。';return;}$('pt07-out').textContent=n>=800?`[通过] 飞轮就绪（${n} 条黄金轨迹 + 独立校验器）→ 可立即启动冷启动 SFT + GRPO/RLVR 蒸馏！`:`ℹ️ 轨迹量偏少（${n} 条），建议先用旗舰模型配合拒绝采样攒够 800–1,500 条再开训。`;}$('pt07-n').oninput=$('pt07-v').onchange=c;c();})();</script>
 </body>
 </html>

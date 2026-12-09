@@ -46,6 +46,8 @@ UNITTEST_DIRS = [
     "courses/post-training/labs/nano-rlvr",
     "courses/computer-use/labs/nano-gui-agent",
     "courses/voice-edge-ai/labs/nano-voice-agent",
+    "courses/durable-multi-agent/labs/nano-durable",
+    "labs/end-to-end-agent-stack",
 ]
 
 EXTRA_NANO_SCRIPTS = [
@@ -54,6 +56,7 @@ EXTRA_NANO_SCRIPTS = [
     "courses/post-training/labs/nano-rlvr/nano_rlvr.py",
     "courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py",
     "courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py",
+    "courses/durable-multi-agent/labs/nano-durable/nano_durable.py",
 ]
 
 
@@ -156,6 +159,7 @@ def cmd_build_index() -> int:
         "post-training": ("07 · 后训练与 Agent RLVR", "post-training"),
         "computer-use": ("08 · GUI Computer-Use", "computer-use"),
         "voice-edge-ai": ("09 · 实时语音与端侧 AI", "voice-edge-ai"),
+        "durable-multi-agent": ("10 · 长周期多智能体与持久执行", "durable-multi-agent"),
     }
 
     def strip_tags(raw: str) -> str:

@@ -88,6 +88,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const $=id=>document.getElementById(id);function c(){const dw=+$('pt03-w').value,dl=+$('pt03-l').value,b=0.1;const m=b*(dw-dl),loss=(-Math.log(1/(1+Math.exp(-m)))).toFixed(4);$('pt03-out').textContent=`隐式奖励边距 β·(Δw - Δl) = ${m.toFixed(3)} -> DPO Loss = ${loss}\n状态诊断：${dw<0?'⚠️ 警惕 Likelihood Displacement：Chosen 自身概率正在下降！':(m>0.4?'✅ 边界拉开健康，好样本提升且坏样本被压制':'ℹ️ 边距尚小，继续稳步微调')}`;}$('pt03-w').oninput=$('pt03-l').oninput=c;c();})();</script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const dw=+$('pt03-w').value,dl=+$('pt03-l').value,b=0.1;const m=b*(dw-dl),loss=(-Math.log(1/(1+Math.exp(-m)))).toFixed(4);$('pt03-out').textContent=`隐式奖励边距 β·(Δw - Δl) = ${m.toFixed(3)} -> DPO Loss = ${loss}\n状态诊断：${dw<0?'[注意] 警惕 Likelihood Displacement：Chosen 自身概率正在下降！':(m>0.4?'[通过] 边界拉开健康，好样本提升且坏样本被压制':'ℹ️ 边距尚小，继续稳步微调')}`;}$('pt03-w').oninput=$('pt03-l').oninput=c;c();})();</script>
 </body>
 </html>

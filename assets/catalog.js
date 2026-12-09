@@ -428,6 +428,32 @@ window.AI_NOTEBOOK_CATALOG = {
       ]
     },
     {
+      id: 'durable-multi-agent',
+      code: '10',
+      title: '长周期多智能体与持久执行引擎',
+      shortTitle: 'Durable & Multi-Agent',
+      tagline: 'Replay Deterministically. Pause Without Threads. Compensate Side Effects. 拆解 Temporal / Restate / LangGraph / A2A 与 FinOps 成本熔断。',
+      url: 'courses/durable-multi-agent/index.html',
+      status: 'active',
+      statusLabel: '8 章 · 含 nano-durable (s01→s06)',
+      upstream: { label: 'Temporal / Restate / LangGraph / A2A', url: 'https://github.com/temporalio/temporal' },
+      groups: [
+        { name: '持久执行与跨天挂起', range: '00–02' },
+        { name: '多智能体拓扑、A2A 与 Saga 补偿', range: '03–05' },
+        { name: 'FinOps 熔断与 nano-durable 合体', range: '06–07' }
+      ],
+      items: [
+        { id: 'dm-00', no: '00', group: '持久执行与跨天挂起', title: '为什么普通异步循环扛不住长周期 Agent？崩溃恢复与副作用不变量', path: 'courses/durable-multi-agent/chapters/00-why-durable-execution.html', tags: 'durable execution crash recovery long-running agent 持久执行' },
+        { id: 'dm-01', no: '01', group: '持久执行与跨天挂起', title: 's01 · 事件溯源与确定性重放：Temporal / Restate 的 Workflow 与 Activity 边界', path: 'courses/durable-multi-agent/chapters/01-event-sourcing-and-replay.html', tags: 'temporal restate event sourcing deterministic replay workflow activity 事件溯源' },
+        { id: 'dm-02', no: '02', group: '持久执行与跨天挂起', title: 's02 · 状态图 Checkpointer 与跨天人工审批挂起（Interrupt / Resume / Time-Travel）', path: 'courses/durable-multi-agent/chapters/02-state-graph-and-checkpointer.html', tags: 'langgraph checkpointer interrupt resume hitl time-travel 人工审批' },
+        { id: 'dm-03', no: '03', group: '多智能体拓扑、A2A 与 Saga 补偿', title: 's03 · 多智能体拓扑架构与防失控：Supervisor / Swarm / Handoff 与乒乓死循环检测', path: 'courses/durable-multi-agent/chapters/03-multi-agent-topologies.html', tags: 'multi-agent supervisor swarm handoff cycle breaker deadlock 多智能体' },
+        { id: 'dm-04', no: '04', group: '多智能体拓扑、A2A 与 Saga 补偿', title: 's04 · 跨系统 Agent 协作协议：A2A AgentCard、权限衰减与上下文摘要回传', path: 'courses/durable-multi-agent/chapters/04-a2a-and-task-delegation.html', tags: 'a2a agentcard delegation permission attenuation summary 协作协议' },
+        { id: 'dm-05', no: '05', group: '多智能体拓扑、A2A 与 Saga 补偿', title: 's05 · 分布式副作用治理：幂等键、租约锁、Outbox 与 LIFO Saga 补偿事务', path: 'courses/durable-multi-agent/chapters/05-idempotency-locks-and-sagas.html', tags: 'idempotency key lease lock outbox saga compensation 幂等 补偿' },
+        { id: 'dm-06', no: '06', group: 'FinOps 熔断与 nano-durable 合体', title: 's06 · 生产级 FinOps 与成本熔断：模型分级路由、语义缓存与单任务预算闸门', path: 'courses/durable-multi-agent/chapters/06-budget-finops-and-routing.html', tags: 'finops model routing semantic cache circuit breaker budget 成本熔断' },
+        { id: 'dm-07', no: '07', group: 'FinOps 熔断与 nano-durable 合体', title: '从 0 到 1 复刻 nano-durable：六层闭环与 Temporal / Restate / LangGraph 选型决策树', path: 'courses/durable-multi-agent/chapters/07-nano-durable-capstone.html', tags: 'nano-durable capstone temporal restate langgraph s01 s06 实战复盘' }
+      ]
+    },
+    {
       id: 'foundations',
       code: '00',
       title: 'AI Foundations',
@@ -447,6 +473,11 @@ window.AI_NOTEBOOK_CATALOG = {
   ],
   docs: [
     { id: 'doc-postmortems', title: 'AI 系统工程八大真实生产事故复盘与排障剧本', path: 'docs/production-postmortems.md', group: '深度研究与事故复盘', tags: 'postmortem outage prefix cache oom acl sandbox mcp 事故 复盘 排障' },
+    { id: 'doc-sys-drills', title: 'AI 系统设计架构评审 8 道实战剧本（容量速算与权衡树）', path: 'docs/system-design-drills.md', group: '深度研究与事故复盘', tags: 'system design drills architecture review capacity latency cost 架构评审 面试' },
+    { id: 'doc-e2e-lab', title: '跨专题端到端参考架构实战（融合 Track 01 + 05 + 06 + 10）', path: 'labs/end-to-end-agent-stack/README.md', group: '端到端参考架构与持久执行实战', tags: 'end-to-end reference stack durable memory eval guard 端到端' },
+    { id: 'doc-e2e-src', title: 'e2e_agent_stack.py 跨专题四层闭环参考源码', path: 'labs/end-to-end-agent-stack/e2e_agent_stack.py', group: '端到端参考架构与持久执行实战', tags: 'e2e_agent_stack.py source code python' },
+    { id: 'doc-durable-lab', title: 'nano-durable 长周期多智能体与持久执行实战 (s01→s06)', path: 'courses/durable-multi-agent/labs/nano-durable/README.md', group: '端到端参考架构与持久执行实战', tags: 'nano-durable temporal checkpointer saga finops a2a lab' },
+    { id: 'doc-durable-src', title: 'nano_durable.py 完整六层持久执行与成本熔断源码', path: 'courses/durable-multi-agent/labs/nano-durable/nano_durable.py', group: '端到端参考架构与持久执行实战', tags: 'nano_durable.py source code s01 s06 python' },
     { id: 'doc-eval-lab', title: 'nano-eval 六层评测、OTel 追踪与红队门禁指南 (s01→s06)', path: 'courses/eval-observability/labs/nano-eval/README.md', group: '四大新专题 0→1 递进实战', tags: 'nano-eval otel kappa red-team canary lab' },
     { id: 'doc-eval-src', title: 'nano_eval.py 完整六层评测与红队源码', path: 'courses/eval-observability/labs/nano-eval/nano_eval.py', group: '四大新专题 0→1 可运行源码', tags: 'nano_eval.py source code s01 s06 python' },
     { id: 'doc-memory-lab', title: 'nano-memory 融合 Mem0/Graphiti/Letta 六层记忆实战 (s01→s06)', path: 'courses/context-memory/labs/nano-memory/README.md', group: '四大新专题 0→1 递进实战', tags: 'nano-memory mem0 graphiti letta bitemporal lab' },

@@ -120,7 +120,7 @@
     $('md02-out').textContent =
 `并发 Batch=${bs} · 互联带宽=${bw} GB/s · 单步预取切片约 ${transferMB.toFixed(2)} MB
 • 异步 DMA 传输耗时：${transferMs.toFixed(3)} ms vs 前层计算掩盖窗口：${computeOverlapMs.toFixed(1)} ms
-• 结论：${hidden ? '✅ 传输延迟被前层计算 100% 掩盖！无需将 196B 静态知识表塞进昂贵 HBM，零吞吐损失。' : '⚠️ 传输耗时超出计算掩盖窗口，建议升级 PCIe Gen5 / NVLink-C2C 或限制单卡最大并发。'}`;
+• 结论：${hidden ? '[通过] 传输延迟被前层计算 100% 掩盖！无需将 196B 静态知识表塞进昂贵 HBM，零吞吐损失。' : '[注意] 传输耗时超出计算掩盖窗口，建议升级 PCIe Gen5 / NVLink-C2C 或限制单卡最大并发。'}`;
   }
   if ($('md02-bs')) { ['md02-bs', 'md02-pcie'].forEach(id => $(id).addEventListener('input', calc)); calc(); }
 })();

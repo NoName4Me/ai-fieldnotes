@@ -169,10 +169,10 @@ prompt: |
   const m = {
     ok: `[1. MCP 依赖预检] prometheus_mcp ✓ · developer ✓
 [2. 参数绑定] service_name="checkout-api", window_minutes=30 (default)
-[3. 启动 oi-kit 状态机] 渲染生成确定性任务指令并进入 ready_for_model ✅`,
+[3. 启动 oi-kit 状态机] 渲染生成确定性任务指令并进入 ready_for_model [通过]`,
     no_ext: `[Fail-Fast 启动前秒级拦截！]
 RuntimeError: Missing required MCP extensions: ['prometheus_mcp']
-→ 0 Token 浪费！避免模型跑到一半才发现没有监控查询工具可用 ✅`,
+→ 0 Token 浪费！避免模型跑到一半才发现没有监控查询工具可用 [通过]`,
     no_param: `[Fail-Fast 参数门禁拦截！]
 ValueError: Missing required recipe parameter: service_name`
   };

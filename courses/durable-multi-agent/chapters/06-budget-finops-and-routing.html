@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>06 · s06 · 生产级 FinOps 与成本熔断：模型分级路由、语义缓存与单任务预算闸门 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../builder.html" class="hide-mobile">生成器</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav" aria-label="章节目录"></aside>
+    <article class="lesson">
+      <div class="lesson-head">
+        <div class="lesson-kicker">LAYER S06 · FINOPS & COST CIRCUIT BREAKER</div>
+        <h1>s06 · 生产级 FinOps 与成本熔断：模型分级路由、语义缓存与单任务预算闸门</h1>
+        <p class="lead">很多 AI 产品 Demo 惊艳，上线两周后因为账单失控被迫下线。真正的生产级 FinOps 不是简单换便宜模型，而是把“单次成功任务成本（Cost per Resolved Task）”纳入实时网关控制环。</p>
+      </div>
+      <h2 id="sec-1">一、四级降本漏斗（实测可压降 65%–80% 账单）</h2>
+<table><thead><tr><th>优化层级</th><th>工程机制</th><th>典型降本幅度</th><th>注意红线</th></tr></thead><tbody>
+             <tr><td><strong>L1 · 语义缓存</strong></td><td>规范化/高阈值向量命中直接返回</td><td>15% – 30%</td><td>严格按租户隔离，带实时性的查询禁止缓存</td></tr>
+             <tr><td><strong>L2 · Prefix Cache 亲和</strong></td><td>稳定 System Prompt + 会话亲和路由</td><td>40% – 70% 输入费</td><td>禁止在头部插秒级时间戳或乱序工具表</td></tr>
+             <tr><td><strong>L3 · 复杂度分级路由</strong></td><td>分类/抽取/格式化走小模型，复杂推理走旗舰</td><td>50% – 75%</td><td>配置信度回退：小模型校验失败自动升级大模型</td></tr>
+             <tr><td><strong>L4 · 硬美元熔断器</strong></td><td>单任务/单租户实时计费账本，超限即停</td><td>兜底防破产</td><td>触发熔断时返回结构化降级报告而非直接 500</td></tr>
+             </tbody></table>
+<h2 id="sec-2">二、nano-durable s06 核心实现：FinOpsGateway</h2>
+<pre><code class="language-python">model = "frontier-pro" if complexity &gt;= 0.7 else "small-fast"
+est_cost = (tokens / 1000.0) * self.PRICES_PER_1K[model]
+if self.spent_usd + est_cost &gt; self.max_task_budget_usd:
+    return {"decision": "circuit_breaker_open", "rejected_cost_usd": round(est_cost, 6)}</code></pre>
+             <p>注意：预算熔断必须在<strong>发起本次 LLM 调用前做事前估算拦截</strong>，而不能等烧完再事后告警——否则一个 128k 上下文的失控循环在事后告警发出前就能打穿预算。</p>
+      <h2 id="checkpoint">自测检查点</h2>
+      <div class="checkpoint">
+        <p><strong>自测检查点：</strong>为什么衡量 Agent 经济性应该用“单次成功任务成本（Cost per Resolved Task）”而不是“单百万 Token 单价”？预算熔断器应该放在调用前还是调用后？</p>
+        <details>
+          <summary>点击核对参考答案与工程要点</summary>
+          <p>单价极低的弱模型如果因为频繁犯错、反复重试导致跑了 15 轮还没修好 Bug，总成本反而高于 2 轮一次搞定的强模型，因此必须用端到端解决成本衡量。预算熔断器必须在调用前基于预估 Token 做事前拦截，并在调用后用真实 usage 校准账本，防止单次大上下文调用直接击穿限额。</p>
+        </details>
+      </div>
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> Track 10 长周期多智能体与持久执行引擎</span>
+    <span><a href="../index.html">返回 Track 10 总览 ↑</a></span>
+  </footer>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../lesson.js"></script>
+</body>
+</html>

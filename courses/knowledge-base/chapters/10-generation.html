@@ -174,9 +174,9 @@
     const sc = parseInt($('kb10-score').value, 10), thr = parseInt($('kb10-thr').value, 10);
     $('kb10-out').textContent = sc < thr
       ? `[触发安全拒答 · Score ${sc} < Threshold ${thr}]
-系统拦截裸生成，明确回复：“现有知识库中未检索到足够高置信度的依据，建议补充关键词或联系对应文档负责人。”（杜绝瞎编幻觉）✅`
+系统拦截裸生成，明确回复：“现有知识库中未检索到足够高置信度的依据，建议补充关键词或联系对应文档负责人。”（杜绝瞎编幻觉）[通过]`
       : `[通过证据门禁 · Score ${sc} >= Threshold ${thr}]
-放行生成并强制逐句标注 [chunk_id] 原文出处链接，支持用户一键点击原文高亮核验 ✅`;
+放行生成并强制逐句标注 [chunk_id] 原文出处链接，支持用户一键点击原文高亮核验 [通过]`;
   }
   if ($('kb10-score')) { ['kb10-score', 'kb10-thr'].forEach(id => $(id).addEventListener('input', calc)); calc(); }
 })();

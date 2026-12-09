@@ -82,7 +82,7 @@
       <span><code>e4 (parent: e3)</code> 尝试加全局粗锁<br><code>e5 (parent: e4)</code> 压测吞吐暴跌 70%（放弃）</span>
     </div>
     <div class="arch-box">
-      <strong>原地分叉新主线 B（e6 → e7 ★ leaf）</strong>
+      <strong>原地分叉新主线 B（e6 → e7 leaf）</strong>
       <span>将游标切回 <code>e3</code> 继续提问：<br><code>e6 (parent: e3)</code> 改用条件原子更新<br><code>e7 (parent: e6)</code> 压测全绿通过！</span>
     </div>
   </div>
@@ -162,11 +162,11 @@
   const nodes = {
     e1: { id: 'e1', parent: null, text: 'User: 修复库存高并发扣减竞态' },
     e2: { id: 'e2', parent: 'e1', text: 'Tool(read): 读取 inventory_service.py 定位非原子先查后扣' },
-    e3: { id: 'e3', parent: 'e2', text: 'Assistant: 根因确认，准备选择并发方案（★ 分叉锚点）' },
+    e3: { id: 'e3', parent: 'e2', text: 'Assistant: 根因确认，准备选择并发方案（分叉锚点）' },
     e4: { id: 'e4', parent: 'e3', text: 'Assistant [Branch A]: 尝试包裹进程级粗粒度锁' },
-    e5: { id: 'e5', parent: 'e4', text: 'Tool(bash) [Branch A]: 多进程下失效且吞吐暴跌 ❌' },
+    e5: { id: 'e5', parent: 'e4', text: 'Tool(bash) [Branch A]: 多进程下失效且吞吐暴跌 [拦截]' },
     e6: { id: 'e6', parent: 'e3', text: 'Assistant [Branch B]: 改用 SQL 条件原子扣减' },
-    e7: { id: 'e7', parent: 'e6', text: 'Tool(bash) [Branch B]: 500 并发压测全绿通过 ✅' }
+    e7: { id: 'e7', parent: 'e6', text: 'Tool(bash) [Branch B]: 500 并发压测全绿通过 [通过]' }
   };
   function show(leaf) {
     document.querySelectorAll('#pi03-tabs .step-tab').forEach(b => b.classList.toggle('active', b.dataset.leaf === leaf));

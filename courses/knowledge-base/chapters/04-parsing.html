@@ -189,11 +189,11 @@
 (() => {
   const m = {
     md: `[最优管线：零 GPU 规则 AST 解析器]
-按 H1/H2/H3 标题树保留父级路径面包屑与代码块完整性，吞吐 > 2,000 页/秒，成本接近 0 ✅`,
+按 H1/H2/H3 标题树保留父级路径面包屑与代码块完整性，吞吐 > 2,000 页/秒，成本接近 0 [通过]`,
     fin: `[最优管线：版面检测 + 表格结构还原（MinerU / Docling / VLM 辅助）]
-先恢复双栏阅读顺序，再将跨页合并表转为带完整表头的 HTML/Markdown 表格，杜绝纯文本抽取把两列数字拼串 ✅`,
+先恢复双栏阅读顺序，再将跨页合并表转为带完整表头的 HTML/Markdown 表格，杜绝纯文本抽取把两列数字拼串 [通过]`,
     scan: `[最优管线：图像纠偏去噪 + 视觉大模型（VLM）直出结构化 Markdown]
-传统 OCR 极易把红色公章叠字识别成乱码；用多模态视觉模型直出语义段落并保留原页截图锚点供人工核验 ✅`
+传统 OCR 极易把红色公章叠字识别成乱码；用多模态视觉模型直出语义段落并保留原页截图锚点供人工核验 [通过]`
   };
   const sel = document.getElementById('kb04-doc'), out = document.getElementById('kb04-out');
   if (sel && out) { sel.addEventListener('change', () => out.textContent = m[sel.value]); out.textContent = m.md; }

@@ -86,6 +86,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const s=document.getElementById('mm00-s'),o=document.getElementById('mm00-out');function c(){const n=+s.value,raw=n*6000,dist=Math.min(2400,400+n*35);o.textContent=`历史累计 ${n} 场会话：\n• 暴力全量拼接原始聊天：${raw.toLocaleString()} Token / 次请求（充满过期冲突噪音 ❌）\n• 提炼结构化原子记忆 + Top-K 召回：约 ${dist.toLocaleString()} Token / 次请求（压缩 ${(raw/dist).toFixed(0)} 倍且事实最新 ✅）`;}s.oninput=c;c();})();</script>
+  <script>(()=>{const s=document.getElementById('mm00-s'),o=document.getElementById('mm00-out');function c(){const n=+s.value,raw=n*6000,dist=Math.min(2400,400+n*35);o.textContent=`历史累计 ${n} 场会话：\n• 暴力全量拼接原始聊天：${raw.toLocaleString()} Token / 次请求（充满过期冲突噪音 [拦截]）\n• 提炼结构化原子记忆 + Top-K 召回：约 ${dist.toLocaleString()} Token / 次请求（压缩 ${(raw/dist).toFixed(0)} 倍且事实最新 [通过]）`;}s.oninput=c;c();})();</script>
 </body>
 </html>

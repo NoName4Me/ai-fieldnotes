@@ -89,6 +89,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const $=id=>document.getElementById(id);function c(){const bw=+$('ve05-bw').value,p=+$('ve05-p').value;const gb=(p*0.56).toFixed(1),tps=((bw*0.72)/+gb).toFixed(1);const ok=+tps>=25?'⚡ 完美胜任实时语音与端侧流式交互 ✅':(+tps>=12?'✅ 文本可用，语音略紧':'⚠️ 带宽吃紧，建议换更小模型或稀疏 MoE！');$('ve05-out').textContent=`带宽 ${bw} GB/s · 活跃参数 ${p}B (4-bit ≈ ${gb} GB 权重)：\n• 预估端侧 Decode 速度：~${tps} tok/s\n• 实时语音适配结论：${ok}`;}$('ve05-bw').oninput=$('ve05-p').oninput=c;c();})();</script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const bw=+$('ve05-bw').value,p=+$('ve05-p').value;const gb=(p*0.56).toFixed(1),tps=((bw*0.72)/+gb).toFixed(1);const ok=+tps>=25?'完美胜任实时语音与端侧流式交互 [通过]':(+tps>=12?'[通过] 文本可用，语音略紧':'[注意] 带宽吃紧，建议换更小模型或稀疏 MoE！');$('ve05-out').textContent=`带宽 ${bw} GB/s · 活跃参数 ${p}B (4-bit ≈ ${gb} GB 权重)：\n• 预估端侧 Decode 速度：~${tps} tok/s\n• 实时语音适配结论：${ok}`;}$('ve05-bw').oninput=$('ve05-p').oninput=c;c();})();</script>
 </body>
 </html>

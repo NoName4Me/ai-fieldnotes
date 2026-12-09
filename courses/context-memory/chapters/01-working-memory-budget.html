@@ -92,6 +92,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const $=id=>document.getElementById(id);function c(){const b=+$('mm01-b').value*1000,r=+$('mm01-r').value/100;const sys=2000,mem=Math.round((b-sys)*r),hist=b-sys-mem;$('mm01-out').textContent=`总预算 ${b.toLocaleString()} tok 分配方案：\n• Slot 0 静态系统前缀：${sys.toLocaleString()} tok (稳吃 Prefix Cache)\n• Slot 1 活跃对话历史：${hist.toLocaleString()} tok\n• Slot 2 动态记忆召回上限：${mem.toLocaleString()} tok（约容纳 ${Math.floor(mem/65)} 条原子事实）✅`;}$('mm01-b').oninput=$('mm01-r').oninput=c;c();})();</script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const b=+$('mm01-b').value*1000,r=+$('mm01-r').value/100;const sys=2000,mem=Math.round((b-sys)*r),hist=b-sys-mem;$('mm01-out').textContent=`总预算 ${b.toLocaleString()} tok 分配方案：\n• Slot 0 静态系统前缀：${sys.toLocaleString()} tok (稳吃 Prefix Cache)\n• Slot 1 活跃对话历史：${hist.toLocaleString()} tok\n• Slot 2 动态记忆召回上限：${mem.toLocaleString()} tok（约容纳 ${Math.floor(mem/65)} 条原子事实）[通过]`;}$('mm01-b').oninput=$('mm01-r').oninput=c;c();})();</script>
 </body>
 </html>

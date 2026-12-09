@@ -156,13 +156,13 @@
   <script>
 (() => {
   const res = {
-    gnu_fail: `[git apply 执行结果] error: corrupt patch at line 14 ❌
+    gnu_fail: `[git apply 执行结果] error: corrupt patch at line 14 [拦截]
 仅仅因为模型数错了 hunk 行数，完全正确的代码修改被整片拒绝，白白浪费一轮重试！`,
     codex_ok: `[Codex apply_patch 执行结果]
   M src/retry.py · A tests/test_retry.py · D src/legacy_retry.py
-零行号算术负担，单次调用原子完成跨文件重构 ✅`,
+零行号算术负担，单次调用原子完成跨文件重构 [通过]`,
     codex_tx: `[Phase 1 内存预演拦截] 第 2 个文件 src/missing.py 锚点未找到！
-[事务中止] 放弃进入 Phase 2 落盘阶段 → 第 1 个文件 src/retry.py 保持原字节丝毫未动 ✅`
+[事务中止] 放弃进入 Phase 2 落盘阶段 → 第 1 个文件 src/retry.py 保持原字节丝毫未动 [通过]`
   };
   const sel = document.getElementById('cx02-case');
   const out = document.getElementById('cx02-out');

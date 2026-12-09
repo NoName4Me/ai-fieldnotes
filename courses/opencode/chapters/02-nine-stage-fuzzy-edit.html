@@ -155,12 +155,12 @@
   <script>
 (() => {
   const cases = {
-    exact: `[Stage 1 · SimpleReplacer] 命中唯一精确子串 ✅`,
+    exact: `[Stage 1 · SimpleReplacer] 命中唯一精确子串 [通过]`,
     indent: `[Stage 1] 0 处命中（缩进不同）
-[Stage 2 · IndentationFlexible] 唯一命中第 48~52 行 ✅
+[Stage 2 · IndentationFlexible] 唯一命中第 48~52 行 [通过]
 • 自动为 newString 补齐 +6 空格基准缩进后写回，省掉一次 6,000 Token 的失败重试！`,
-    anchor: `[Stage 3 · BlockAnchorReplacer] 首行与末行唯一锁死区间，块内相似度 0.92 > 阈值 ✅`,
-    dup: `[安全拒绝] 检测到 2 处相同代码块且 replaceAll=false，返回明确提示要求补充上下文行 ✅`
+    anchor: `[Stage 3 · BlockAnchorReplacer] 首行与末行唯一锁死区间，块内相似度 0.92 > 阈值 [通过]`,
+    dup: `[安全拒绝] 检测到 2 处相同代码块且 replaceAll=false，返回明确提示要求补充上下文行 [通过]`
   };
   const sel = document.getElementById('oc02-mode');
   const out = document.getElementById('oc02-out');

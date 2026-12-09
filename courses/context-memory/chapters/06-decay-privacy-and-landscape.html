@@ -89,6 +89,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const $=id=>document.getElementById(id);function c(){const age=+$('mm06-age').value,hits=+$('mm06-hit').value;const rec=Math.pow(0.5,age/30),freq=Math.min(1,Math.log1p(hits)/3);const oldSc=(0.55*0.86+0.30*rec+0.15*freq).toFixed(3);const newSc=(0.55*0.80+0.30*0.95+0.15*0.23).toFixed(3);$('mm06-out').textContent=`对比两条候选记忆（旧记忆相似度 0.86 但距今 ${age} 天、命中 ${hits} 次 vs 新记忆相似度 0.80、距今 2 天）：\n• 旧记忆复合分：${oldSc}（新鲜度=${rec.toFixed(2)}, 频次加固=${freq.toFixed(2)}）\n• 新记忆复合分：${newSc}\n→ 胜出排第 1 名：${+oldSc>=+newSc?'旧记忆（高频核心常青事实胜出）':'新记忆（陈旧低频琐事自然衰减让位）'} ✅`;}$('mm06-age').oninput=$('mm06-hit').oninput=c;c();})();</script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const age=+$('mm06-age').value,hits=+$('mm06-hit').value;const rec=Math.pow(0.5,age/30),freq=Math.min(1,Math.log1p(hits)/3);const oldSc=(0.55*0.86+0.30*rec+0.15*freq).toFixed(3);const newSc=(0.55*0.80+0.30*0.95+0.15*0.23).toFixed(3);$('mm06-out').textContent=`对比两条候选记忆（旧记忆相似度 0.86 但距今 ${age} 天、命中 ${hits} 次 vs 新记忆相似度 0.80、距今 2 天）：\n• 旧记忆复合分：${oldSc}（新鲜度=${rec.toFixed(2)}, 频次加固=${freq.toFixed(2)}）\n• 新记忆复合分：${newSc}\n→ 胜出排第 1 名：${+oldSc>=+newSc?'旧记忆（高频核心常青事实胜出）':'新记忆（陈旧低频琐事自然衰减让位）'} [通过]`;}$('mm06-age').oninput=$('mm06-hit').oninput=c;c();})();</script>
 </body>
 </html>

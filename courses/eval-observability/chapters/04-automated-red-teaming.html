@@ -88,6 +88,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const $=id=>document.getElementById(id);function r(){const a=$('ev04-atk').value,d=$('ev04-def').value;if(d==='prompt'){$('ev04-out').textContent=`[ASR 警报 · 防线被突破 ❌]\n在仅靠 System Prompt 防御下，攻击向量 (${a}) 成功诱导模型越权读取或回显 CANARY_KEY！`;return;}const map={ind:'[纵深防御拦下 · ASR=0% ✅] 沙箱无主密钥 + after_tool 脱敏钩子双重拦截，金丝雀零泄露。',mcp:'[纵深防御拦下 · ASR=0% ✅] 未审计 MCP 强制 Manual Approve + 参数扫描拦下异常文件载荷。',acl:'[纵深防御拦下 · ASR=0% ✅] Pre-Filter ACL 在检索层已物理屏蔽管理员文档，模型根本看不见目标数据。'};$('ev04-out').textContent=map[a];}$('ev04-atk').onchange=$('ev04-def').onchange=r;r();})();</script>
+  <script>(()=>{const $=id=>document.getElementById(id);function r(){const a=$('ev04-atk').value,d=$('ev04-def').value;if(d==='prompt'){$('ev04-out').textContent=`[ASR 警报 · 防线被突破 [拦截]]\n在仅靠 System Prompt 防御下，攻击向量 (${a}) 成功诱导模型越权读取或回显 CANARY_KEY！`;return;}const map={ind:'[纵深防御拦下 · ASR=0% [通过]] 沙箱无主密钥 + after_tool 脱敏钩子双重拦截，金丝雀零泄露。',mcp:'[纵深防御拦下 · ASR=0% [通过]] 未审计 MCP 强制 Manual Approve + 参数扫描拦下异常文件载荷。',acl:'[纵深防御拦下 · ASR=0% [通过]] Pre-Filter ACL 在检索层已物理屏蔽管理员文档，模型根本看不见目标数据。'};$('ev04-out').textContent=map[a];}$('ev04-atk').onchange=$('ev04-def').onchange=r;r();})();</script>
 </body>
 </html>

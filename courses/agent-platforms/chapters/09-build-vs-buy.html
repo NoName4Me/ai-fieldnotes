@@ -118,7 +118,7 @@
       rec = '推荐：核心运行时自研（参考 DSH 插件与事件溯源 + 独立 Firecracker MicroVM 沙箱 + LangGraph/自研图引擎），外围观测复用 Langfuse/OTel，避免被低代码平台的天花板与许可证绑死。';
     }
     const licNote = lic === 'saas'
-      ? '\n\n⚠️ 商业 SaaS 许可证提醒：务必逐条核验开源平台 LICENSE（如 Dify/FastGPT 对多租户商用/去品牌化的附加限制），核心商业壁垒层优先选用 MIT / Apache 2.0 组件或自研。'
+      ? '\n\n[注意] 商业 SaaS 许可证提醒：务必逐条核验开源平台 LICENSE（如 Dify/FastGPT 对多租户商用/去品牌化的附加限制），核心商业壁垒层优先选用 MIT / Apache 2.0 组件或自研。'
       : '\n\n✓ 企业内部自用：合规风险较低，重点关注二开代码与上游主干解耦，防止后续无法跟进升级。';
     $('bb-out').textContent = rec + licNote;
   }

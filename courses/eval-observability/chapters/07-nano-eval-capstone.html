@@ -86,6 +86,6 @@ python3 courses/eval-observability/labs/nano-eval/nano_eval.py --stage all</code
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const $=id=>document.getElementById(id);function c(){const p=+$('ev07-p').value,a=+$('ev07-a').value;const res=a>0?'❌ BLOCK_SECURITY（安全红线一票否决，立即阻断合并！）':(p<90?'⚠️ HOLD_REGRESSION（稳定率低于 90% 阈值）':'✅ APPROVE_ROLLOUT（质量与安全双达标，放行灰度！）');$('ev07-out').textContent=`Pass^3 = ${p}% · P0 红队突破 = ${a} 条 -> ${res}`;}$('ev07-p').oninput=$('ev07-a').oninput=c;c();})();</script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const p=+$('ev07-p').value,a=+$('ev07-a').value;const res=a>0?'[拦截] BLOCK_SECURITY（安全红线一票否决，立即阻断合并！）':(p<90?'[注意] HOLD_REGRESSION（稳定率低于 90% 阈值）':'[通过] APPROVE_ROLLOUT（质量与安全双达标，放行灰度！）');$('ev07-out').textContent=`Pass^3 = ${p}% · P0 红队突破 = ${a} 条 -> ${res}`;}$('ev07-p').oninput=$('ev07-a').oninput=c;c();})();</script>
 </body>
 </html>

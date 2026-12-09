@@ -131,8 +131,8 @@
 (() => {
   const views = [
     `[Step 1 ToolResult 自动附带] <new_problems_introduced> error TS2304: Cannot find name 'Decimal' </new_problems_introduced>
-[Step 2] 模型看到返回值当场补上 import，0 Error 收工 ✅`,
-    `[Step 1~5] 连续盲改 5 个文件 → [Step 6] npm run build 爆出 17 条级联报错，多烧 40,000 Token ❌`
+[Step 2] 模型看到返回值当场补上 import，0 Error 收工 [通过]`,
+    `[Step 1~5] 连续盲改 5 个文件 → [Step 6] npm run build 爆出 17 条级联报错，多烧 40,000 Token [拦截]`
   ];
   function pick(i) {
     document.querySelectorAll('#cl05-tabs .step-tab').forEach((b, idx) => b.classList.toggle('active', idx === i));

@@ -126,9 +126,9 @@
   <script>
 (() => {
   const m = {
-    wasm: `[浏览器 WASM 宿主] oi-kit 不直接调本地磁盘，宿主从 IndexedDB 读取 JSON 状态喂给状态机步进一轮，再写回 IndexedDB ✅`,
-    saas: `[K8s 无状态微服务] 第 1 步在 Pod-A 执行到“等待主管审批”序列化写入 Postgres；2 小时后主管点同意，Pod-B 从 Postgres 反序列化状态机无缝接着跑第 2 步 ✅`,
-    kt: `[Kotlin / Python 跨语言宿主] 直接调用 oi-kit 原生 FFI 绑定，无需在多语言栈里用 Python/Java 重复实现容易出 Bug 的流解析与压缩逻辑 ✅`
+    wasm: `[浏览器 WASM 宿主] oi-kit 不直接调本地磁盘，宿主从 IndexedDB 读取 JSON 状态喂给状态机步进一轮，再写回 IndexedDB [通过]`,
+    saas: `[K8s 无状态微服务] 第 1 步在 Pod-A 执行到“等待主管审批”序列化写入 Postgres；2 小时后主管点同意，Pod-B 从 Postgres 反序列化状态机无缝接着跑第 2 步 [通过]`,
+    kt: `[Kotlin / Python 跨语言宿主] 直接调用 oi-kit 原生 FFI 绑定，无需在多语言栈里用 Python/Java 重复实现容易出 Bug 的流解析与压缩逻辑 [通过]`
   };
   const sel = document.getElementById('gs00-host');
   const out = document.getElementById('gs00-out');

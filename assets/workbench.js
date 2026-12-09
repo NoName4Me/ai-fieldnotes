@@ -1,17 +1,22 @@
-// AI Fieldnotes Studio OS Shell (v3.0)
-// Features: 3 Curated Themes (Obsidian / Swiss Light / Warm Paper), Mega-Menu for all 9 domains,
-// Global SVG Mastery Ring, Pointer Spotlight Glow, Floating Reading Dock, Cmd+K with Quick Actions,
-// Notes/Bookmark Drawer, Zen Focus, H2 Anchor Copy, and Track Filters.
+// AI Fieldnotes — Kyoto Blueprint & Porcelain Shell (v5.0)
+// 3 Curated Themes (青瓷黛蓝 Porcelain / 深海蓝图 Midnight / 宣纸墨韵 Ink),
+// 10-Domain Mega-Menu, SVG Mastery Ring, Pointer Sheen, Floating Reading Dock,
+// Cmd+K with Quick Actions & 868 Deep Anchors, Notes Drawer, Focus Mode, Track Filters.
 (() => {
-  const THEME_KEY = 'ai_notebook_theme';
+  const THEME_KEY = 'ai_notebook_theme_v5';
+  const LEGACY_THEME_KEYS = ['ai_notebook_theme_v4', 'ai_notebook_theme'];
   const PROGRESS_KEY = 'ai_notebook_progress_v1';
   const NOTES_KEY = 'ai_notebook_notes_v1';
   const FONT_KEY = 'ai_notebook_font_size';
-  const THEMES = ['obsidian', 'light', 'paper'];
+  const THEMES = ['porcelain', 'midnight', 'ink'];
+  const ICON_SUN = '<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+  const ICON_MOON = '<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+  const ICON_BOOK = '<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>';
+  const ICON_CHEVRON = '<svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
   const THEME_META = {
-    obsidian: { label: '暗曜', icon: '☾', color: '#08090e' },
-    light: { label: '瑞士白', icon: '☀', color: '#f8fafc' },
-    paper: { label: '暖纸', icon: '▤', color: '#f7f4ee' }
+    porcelain: { label: '青瓷', icon: ICON_SUN, color: '#f5f7fa' },
+    midnight: { label: '蓝图', icon: ICON_MOON, color: '#0b111b' },
+    ink: { label: '墨韵', icon: ICON_BOOK, color: '#fafaf8' }
   };
 
   const currentScript = document.currentScript || document.querySelector('script[src*="workbench.js"]');
@@ -44,38 +49,48 @@
       .replace(/"/g, '&quot;');
   }
 
-  // 1. 3-Theme Management (Obsidian Default / Swiss Light / Warm Paper)
+  // 1. 3-Theme Management (Porcelain Default / Midnight Blueprint / Ink Paper)
+  function mapThemeName(name) {
+    if (THEMES.includes(name)) return name;
+    if (name === 'nocturne' || name === 'obsidian' || name === 'dark') return 'midnight';
+    if (name === 'swiss' || name === 'light') return 'porcelain';
+    if (name === 'atelier' || name === 'paper') return 'ink';
+    return 'porcelain';
+  }
+
   function getSavedTheme() {
     try {
       const saved = localStorage.getItem(THEME_KEY);
-      if (saved === 'dark') return 'obsidian';
-      if (THEMES.includes(saved)) return saved;
+      if (saved) return mapThemeName(saved);
     } catch {}
-    return 'obsidian';
+    return 'porcelain';
   }
 
   function applyTheme(theme) {
-    const t = THEMES.includes(theme) ? theme : 'obsidian';
+    const t = mapThemeName(theme);
     document.documentElement.setAttribute('data-theme', t);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', THEME_META[t].color);
-    try { localStorage.setItem(THEME_KEY, t); } catch {}
+    try {
+      localStorage.setItem(THEME_KEY, t);
+      LEGACY_THEME_KEYS.forEach(k => localStorage.removeItem(k));
+    } catch {}
     updateThemeBtn(t);
   }
 
   function cycleTheme() {
-    const cur = document.documentElement.getAttribute('data-theme') || 'obsidian';
+    const cur = document.documentElement.getAttribute('data-theme') || 'porcelain';
     const next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
     applyTheme(next);
-    showToast(`已切换主题：${THEME_META[next].label} (${THEME_META[next].icon})`);
+    showToast(`已切换主题：${THEME_META[next].label}`);
   }
 
   function updateThemeBtn(theme) {
     const btn = document.getElementById('wb-theme-toggle');
     if (!btn) return;
-    const m = THEME_META[theme] || THEME_META.obsidian;
-    btn.textContent = `${m.icon} ${m.label}`;
-    btn.title = '切换主题：暗曜 / 瑞士白 / 暖纸 (快捷键 T)';
+    const m = THEME_META[theme] || THEME_META.porcelain;
+    btn.innerHTML = `${m.icon}<span>${m.label}</span>`;
+    btn.title = '切换主题：青瓷黛蓝 / 深海蓝图 / 宣纸墨韵 (快捷键 T)';
     btn.setAttribute('aria-label', `当前主题：${m.label}，点击切换`);
   }
 
@@ -132,7 +147,7 @@
     return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
   }
 
-  // 3. Unified Glassmorphic Topbar + 9-Domain Mega-Menu + SVG Mastery Ring
+  // 3. Unified Architectural Topbar + 10-Domain Mega-Menu + SVG Mastery Ring
   function enhanceTopbar() {
     const topbar = document.querySelector('.topbar');
     if (!topbar) return;
@@ -167,16 +182,15 @@
       if (existingTools) nav.appendChild(existingTools);
     }
 
-    // Inject "全部专题 ▾" Mega-Menu Trigger on all pages
     if (nav && !document.getElementById('wb-mega-btn')) {
       const megaBtn = document.createElement('button');
       megaBtn.id = 'wb-mega-btn';
       megaBtn.type = 'button';
       megaBtn.className = 'mega-trigger';
-      megaBtn.innerHTML = '全部专题 ▾';
+      megaBtn.innerHTML = `<span>全部专题</span>${ICON_CHEVRON}`;
       megaBtn.setAttribute('aria-expanded', 'false');
-      const firstTools = nav.querySelector('.topbar-tools');
-      if (firstTools) nav.insertBefore(megaBtn, firstTools);
+      const insertRef = nav.querySelector('a[href*="playground.html"]') || nav.querySelector('a.github') || nav.querySelector('.topbar-tools');
+      if (insertRef) nav.insertBefore(megaBtn, insertRef);
       else nav.appendChild(megaBtn);
 
       const panel = document.createElement('div');
@@ -193,6 +207,7 @@
           <a class="wb-mega-item" href="${toSiteUrl('courses/post-training/index.html')}"><span>TRACK 07 · 8 章</span><strong>后训练与 Agent RL 数据飞轮</strong><small>RFT、QLoRA 显存、DPO/GRPO/RLVR 与 verl</small></a>
           <a class="wb-mega-item" href="${toSiteUrl('courses/computer-use/index.html')}"><span>TRACK 08 · 8 章</span><strong>多模态与 GUI Computer-Use</strong><small>AXTree+SoM、0–1000 坐标与防误点人工接管</small></a>
           <a class="wb-mega-item" href="${toSiteUrl('courses/voice-edge-ai/index.html')}"><span>TRACK 09 · 8 章</span><strong>实时语音与端侧多模态</strong><small>WebRTC、语义轮次、Barge-In 与 Apple MLX</small></a>
+          <a class="wb-mega-item" href="${toSiteUrl('courses/durable-multi-agent/index.html')}"><span>TRACK 10 · 8 章</span><strong>长周期多智能体与持久执行</strong><small>Temporal 重放、Checkpointer、A2A、Saga 与 FinOps</small></a>
           <a class="wb-mega-item" href="${toSiteUrl('foundations/index.html')}"><span>TRACK 00 · 5 篇底座</span><strong>AI Foundations 计算机底座</strong><small>GPU 硬件、系统软件、数学 ML、推理与存储检索</small></a>
         </div>
       `;
@@ -231,7 +246,7 @@
       pill.id = 'wb-ring-pill';
       pill.className = 'wb-ring-pill';
       pill.href = toSiteUrl('study.html');
-      pill.title = `全站掌握进度：${stats.done} / ${stats.total} 篇（点击前往 158 题自测台）`;
+      pill.title = `全站掌握进度：${stats.done} / ${stats.total} 篇（点击前往 174 题自测台）`;
       pill.innerHTML = `
         <svg class="wb-ring-svg" viewBox="0 0 20 20">
           <circle class="wb-ring-track" cx="10" cy="10" r="8"></circle>
@@ -259,7 +274,7 @@
       themeBtn.className = 'theme-toggle';
       themeBtn.addEventListener('click', cycleTheme);
       tools.appendChild(themeBtn);
-      updateThemeBtn(document.documentElement.getAttribute('data-theme') || 'obsidian');
+      updateThemeBtn(document.documentElement.getAttribute('data-theme') || 'porcelain');
     }
 
     if (!document.getElementById('wb-help-btn')) {
@@ -285,7 +300,7 @@
     pctEl.textContent = `${stats.pct}%`;
   }
 
-  // 4. Raycast-Style Command Palette (with Quick Actions + 815 Deep Anchors)
+  // 4. Command Palette (with Quick Actions + 868 Deep Anchors)
   let cmdDialog = null;
   let cmdActiveIndex = 0;
   let cmdFlatItems = [];
@@ -295,10 +310,10 @@
     if (!cat) return [];
     const prog = loadProgress();
     const entries = [
-      { kind: 'actions', group: '快捷命令 · QUICK ACTIONS', no: 'ACT', title: '切换界面主题（暗曜 / 瑞士白 / 暖纸）', meta: '快捷键 T', action: cycleTheme, search: 'theme 主题 暗色 亮色 暖纸 obsidian light paper' },
+      { kind: 'actions', group: '快捷命令 · QUICK ACTIONS', no: 'ACT', title: '切换界面主题（青瓷黛蓝 / 深海蓝图 / 宣纸墨韵）', meta: '快捷键 T', action: cycleTheme, search: 'theme 主题 青瓷 蓝图 墨韵 porcelain midnight ink' },
       { kind: 'actions', group: '快捷命令 · QUICK ACTIONS', no: 'ACT', title: '切换专注阅读模式（隐藏双侧边栏）', meta: '快捷键 Z', action: toggleFocusMode, search: 'focus 专注 阅读 zen mode' },
       { kind: 'harness', group: '交互演练工作台', no: 'LAB', title: 'Agent Harness 实时单步沙箱演练场 · 6 大架构与 A/B 对抗', meta: '演练场', url: toSiteUrl('playground.html'), search: 'playground 演练场 沙箱 单步调试 a/b 对抗 pi opencode cline codex goose openhands' },
-      { kind: 'chapters', group: '交互演练工作台', no: 'QUIZ', title: '工程自测刷题与笔记台 · 全站 16 门课 166 道检查点', meta: '自测台', url: toSiteUrl('study.html'), search: 'study quiz 自测 刷题 面试 检查点 笔记 收藏 复习 166' },
+      { kind: 'chapters', group: '交互演练工作台', no: 'QUIZ', title: '工程自测刷题与笔记台 · 全站 17 门课 174 道检查点', meta: '自测台', url: toSiteUrl('study.html'), search: 'study quiz 自测 刷题 面试 检查点 笔记 收藏 复习 174' },
       { kind: 'chapters', group: '交互演练工作台', no: 'MAP', title: '全栈 AI 系统知识图谱与按角色定制学习路线规划器', meta: '知识图谱', url: toSiteUrl('graph.html'), search: 'graph map 图谱 路线 规划 角色 kv cache 沙箱 aci mcp' },
       { kind: 'harness', group: '交互演练工作台', no: 'BUILD', title: '融合版 Harness 架构生成器 · 六层混搭与 Python 骨架导出', meta: '架构生成器', url: toSiteUrl('builder.html'), search: 'builder fusion 架构 生成器 adr starter 配方 混搭 python' },
       { kind: 'harness', group: '专题总览', no: '01', title: 'Agent Harness 工程体系大专题 · 7 门开源子课总览', meta: '大专题中枢', url: toSiteUrl('courses/harness/index.html'), search: 'agent harness 工程体系 dsh pi opencode cline codex goose openhands s01 s06 大专题' }
@@ -370,7 +385,7 @@
     cmdDialog.innerHTML = `
       <div class="cmd-header">
         ${SEARCH_SVG}
-        <input class="cmd-input" type="text" placeholder="搜索 15 门课程、815 个小节、源码或命令（如 GRPO、Graphiti、Kappa、SoM）…" autocomplete="off" />
+        <input class="cmd-input" type="text" placeholder="搜索 17 门课程、868 个小节、源码或命令（如 Temporal、Saga、GRPO、Graphiti）…" autocomplete="off" />
         <span class="cmd-esc">ESC</span>
       </div>
       <div class="cmd-filters" role="tablist">
@@ -430,7 +445,7 @@
       cmdActiveIndex = 0;
 
       if (!filtered.length) {
-        resultsEl.innerHTML = '<div class="cmd-empty">没有找到匹配内容，试试换个关键词（如 GRPO、Mem0、OTel、SoM）。</div>';
+        resultsEl.innerHTML = '<div class="cmd-empty">没有找到匹配内容，试试换个关键词（如 GRPO、Mem0、Barge-In、MLX）。</div>';
         return;
       }
 
@@ -530,7 +545,7 @@
     }
   });
 
-  // 5. Reading Page Enhancement + Floating Glassmorphic Reading Dock
+  // 5. Reading Page Enhancement + Floating Frosted Reading Dock
   function enhanceReadingPage() {
     const article = document.querySelector('article.lesson, article.foundation-article');
     if (!article) return;
@@ -555,7 +570,6 @@
     bar.className = 'read-progress';
     document.body.appendChild(bar);
 
-    // Floating Reading Dock
     const dock = document.createElement('div');
     dock.className = 'wb-reading-dock';
     dock.setAttribute('aria-label', '浮动阅读控制条');
@@ -653,7 +667,6 @@
       dock.querySelector('#wb-dock-master').style.display = 'none';
     }
 
-    // Right TOC
     const headings = Array.from(article.querySelectorAll('h2'));
     const container = article.parentElement;
     if (headings.length >= 2 && container && !container.querySelector('.lesson-toc')) {
@@ -680,7 +693,6 @@
       headings.forEach(h => observer.observe(h));
     }
 
-    // Dynamic Left Sidebar & Footer Sync
     const sidebar = document.querySelector('.lesson-nav');
     if (sidebar && match && match.track.id !== 'foundations') {
       const items = match.track.items || [];
@@ -800,7 +812,6 @@
     syncSidebarDoneBadges();
   }
 
-  // Pointer Spotlight Glow on Cards
   function bindCardSpotlights() {
     document.querySelectorAll('.wb-track-card, .wb-studio-card, .foundation-card').forEach(card => {
       card.addEventListener('pointermove', (e) => {
@@ -811,7 +822,6 @@
     });
   }
 
-  // Homepage Track Filter Pills
   function bindHomepageTrackFilters() {
     const bar = document.getElementById('wb-track-filters');
     if (!bar) return;
@@ -964,13 +974,13 @@
       helpDialog.setAttribute('aria-label', '快捷键与阅读偏好');
       helpDialog.innerHTML = `
         <div class="help-head">
-          <strong>Studio OS 快捷键与阅读偏好</strong>
+          <strong>AI Fieldnotes 快捷键与阅读偏好</strong>
           <button type="button" class="wb-mini-btn" id="wb-help-close">ESC 关闭</button>
         </div>
         <div class="help-body">
           <div class="help-grid">
-            <div class="help-row"><span>全局速查（含 815 小节）</span><span><kbd>⌘K</kbd> / <kbd>/</kbd></span></div>
-            <div class="help-row"><span>切换三套主题（暗曜/白/暖纸）</span><kbd>T</kbd></div>
+            <div class="help-row"><span>全局速查（含 868 小节）</span><span><kbd>⌘K</kbd> / <kbd>/</kbd></span></div>
+            <div class="help-row"><span>切换三套主题（青瓷/蓝图/墨韵）</span><kbd>T</kbd></div>
             <div class="help-row"><span>专注阅读模式（居中单栏）</span><kbd>Z</kbd></div>
             <div class="help-row"><span>打开本章个人笔记与收藏</span><kbd>N</kbd></div>
             <div class="help-row"><span>标记 / 取消本章已掌握</span><kbd>M</kbd></div>
@@ -1045,7 +1055,7 @@
         <textarea id="wb-nd-text" placeholder="记录你的源码洞察、团队落地思考或待验证问题（实时自动保存到本地浏览器）…"></textarea>
         <div class="notes-drawer-foot">
           <span id="wb-nd-status">实时自动保存</span>
-          <a href="${toSiteUrl('study.html')}" style="color:var(--accent-ink);text-decoration:none;font-weight:600;">查看全部笔记与 158 题刷题台 →</a>
+          <a href="${toSiteUrl('study.html')}" style="color:var(--accent-ink);text-decoration:none;font-weight:600;">查看全部笔记与 174 题刷题台 →</a>
         </div>
       `;
       document.body.appendChild(bd);

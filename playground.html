@@ -158,8 +158,8 @@
               <span id="pg-live-status" class="pg-badge info">检测本机 Bridge…</span>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-              <button type="button" class="pg-btn primary" id="btn-live-stage" disabled>⚡ 实跑当前阶段 Python 代码</button>
-              <button type="button" class="pg-btn" id="btn-live-bench" disabled>🏆 实跑 6 架构统一压测</button>
+              <button type="button" class="pg-btn primary" id="btn-live-stage" disabled><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg> 实跑当前阶段 Python 代码</button>
+              <button type="button" class="pg-btn" id="btn-live-bench" disabled><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg> 实跑 6 架构统一压测</button>
             </div>
             <pre class="pg-pre" id="pg-live-out">提示：在本地终端运行 python3 workbench.py serve 8000 启动服务，即可在此直接点击真实执行你 Mac 上的 nano_*.py 源码与压测套件！</pre>
           </div>
@@ -223,19 +223,19 @@
               detail: '[pi-ai] System Prefix = 920 tok (4 atomic tools only)\n[Model Switch] Claude -> DeepSeek: 自动剥离异构 Thinking 加密签名\n[Steering Queue] 检测到用户运行中插话："先别动全局锁，只查 inventory.py"' },
             { id: 's02', name: '4 原子工具防呆', badge: 'ok', verdict: 'UNIQUE_1', cacheTok: 920, histTok: 950, toolTok: 620, cost: 0.008,
               title: 'Step 2 · read 分页读取 + edit 唯一匹配校验',
-              detail: '[Tool: read] inventory.py (offset=0, limit=120)\n[Tool: edit] 校验 old_text 命中次数 == 1 ✅\n[Diff]\n- stock = db.get(sku); db.set(sku, stock - qty)\n+ db.exec("UPDATE inv SET stock=stock-? WHERE sku=? AND stock>=?", qty, sku, qty)' },
+              detail: '[Tool: read] inventory.py (offset=0, limit=120)\n[Tool: edit] 校验 old_text 命中次数 == 1 [PASS]\n[Diff]\n- stock = db.get(sku); db.set(sku, stock - qty)\n+ db.exec("UPDATE inv SET stock=stock-? WHERE sku=? AND stock>=?", qty, sku, qty)' },
             { id: 's03', name: 'DAG 原地分叉', badge: 'info', verdict: 'BRANCH_B', cacheTok: 920, histTok: 1200, toolTok: 310, cost: 0.011,
               title: 'Step 3 · /tree 切回锚点 n002，零拷贝隔离失败粗锁分支',
               detail: '[DagSessionTree] checkout("n002") -> 旁路失败分支 [n003, n004] 物理留在 JSONL 但从模型视图彻底隐形！\n投影祖先链：[n001 -> n002 -> n005 -> n006] (上下文信噪比 100%)' },
             { id: 's04', name: '进程内 Guard 钩子', badge: 'warn', verdict: 'BLOCKED', cacheTok: 920, histTok: 1580, toolTok: 180, cost: 0.014,
               title: 'Step 4 · ExtensionHost 拦下 git push --force 并回传合规路径',
-              detail: '[before_tool_hook] safety-guard.ts 命中禁令 "git push --force"\n→ 短路跳过 Shell 执行，返回 ToolResult(isError=true): "Use a feature branch instead."\n[after_tool_hook] 同步脱敏日志中的 TOKEN_*** 凭证字段 ✅' },
+              detail: '[before_tool_hook] safety-guard.ts 命中禁令 "git push --force"\n→ 短路跳过 Shell 执行，返回 ToolResult(isError=true): "Use a feature branch instead."\n[after_tool_hook] 同步脱敏日志中的 TOKEN_*** 凭证字段 [PASS]' },
             { id: 's05', name: '非破坏性压缩节点', badge: 'ok', verdict: 'COMPACT', cacheTok: 920, histTok: 1850, toolTok: 420, cost: 0.017,
               title: 'Step 5 · 树上追加 compaction 摘要节点，保留尾部 4 轮原文',
               detail: '[DagSessionTree] append(kind="compaction", first_kept_id="n018")\n• 远期 17 条探索日志折叠为 320 Token 结构化变更单\n• 最近 4 轮源码与报错原样保留，确保后续 edit 100% 精确命中' },
             { id: 's06', name: '/reload 热自扩展', badge: 'ok', verdict: 'RELOADED', cacheTok: 1050, histTok: 2100, toolTok: 290, cost: 0.021,
               title: 'Step 6 · 现场编写 .pi/extensions/semver.py 并 /reload 立即调用',
-              detail: '[Tool: write] .pi/extensions/semver.py\n[Command: /reload] 无需重启进程，工具表实时热更新：[read, write, edit, bash, bump_minor]\n[RPC Mode] 同步通过 JSON Lines stdin/stdout 暴露给外部宿主 ✅' }
+              detail: '[Tool: write] .pi/extensions/semver.py\n[Command: /reload] 无需重启进程，工具表实时热更新：[read, write, edit, bash, bump_minor]\n[RPC Mode] 同步通过 JSON Lines stdin/stdout 暴露给外部宿主 [PASS]' }
           ]
         },
         opencode: {
@@ -250,19 +250,19 @@
               detail: '[POST /session/ses_01/message] 启动后台守护轮次\n[SSE Broadcast] event: part.updated -> ToolPart(status="running") 同时推给终端与浏览器' },
             { id: 's02', name: '9 级容错 Edit', badge: 'ok', verdict: 'STAGE2_OK', cacheTok: 6400, histTok: 980, toolTok: 540, cost: 0.023,
               title: 'Step 2 · 模型传 2 空格缩进修改 8 空格代码 → 自动对齐基准缩进',
-              detail: '[edit.ts] Stage 1 Exact -> 0 hits\n[edit.ts] Stage 2 IndentationFlexible -> 唯一命中第 48~52 行！\n自动检测偏移 +6 空格并补齐新代码缩进，省掉一次 7,000 tok 失败重试 ✅' },
+              detail: '[edit.ts] Stage 1 Exact -> 0 hits\n[edit.ts] Stage 2 IndentationFlexible -> 唯一命中第 48~52 行！\n自动检测偏移 +6 空格并补齐新代码缩进，省掉一次 7,000 tok 失败重试 [PASS]' },
             { id: 's03', name: 'SQLite 断网追平', badge: 'info', verdict: 'ATTACHED', cacheTok: 6400, histTok: 1340, toolTok: 410, cost: 0.026,
               title: 'Step 3 · 笔记本合盖断网 45 秒后执行 opencode attach 增量追平',
-              detail: '[SQLite WAL] SELECT * FROM messages WHERE session_id="ses_01" AND seq > 5\n一次性补发错过的 4 条记录后无缝切入实时 SSE 流，0 丢失 0 重复 ✅' },
+              detail: '[SQLite WAL] SELECT * FROM messages WHERE session_id="ses_01" AND seq > 5\n一次性补发错过的 4 条记录后无缝切入实时 SSE 流，0 丢失 0 重复 [PASS]' },
             { id: 's04', name: 'Plan/Build + 熔断', badge: 'warn', verdict: 'DOOM_STOP', cacheTok: 6400, histTok: 1750, toolTok: 210, cost: 0.029,
               title: 'Step 4 · 尾部注入提醒保缓存 + 连续 3 次重复 grep 触发熔断',
-              detail: '[insertReminders] 仅在消息尾追加 <system-reminder>（顶部 system[0] 纹丝不动）\n[DoomLoopBreaker] 检测到连续 3 次相同签名 grep("missing_sym") -> 挂起等待人工介入 ✅' },
+              detail: '[insertReminders] 仅在消息尾追加 <system-reminder>（顶部 system[0] 纹丝不动）\n[DoomLoopBreaker] 检测到连续 3 次相同签名 grep("missing_sym") -> 挂起等待人工介入 [PASS]' },
             { id: 's05', name: 'system[0/1] 缓存', badge: 'ok', verdict: 'CACHE_92%', cacheTok: 6400, histTok: 1920, toolTok: 190, cost: 0.031,
               title: 'Step 5 · 静态段稳吃 90% 缓存折扣，远期 40KB 工具日志自动修剪',
               detail: '[llm.ts] system[0] (ephemeral cache_control) 连续命中 39 步\n[Pruner] 折叠早于最近 3 轮的超大日志输出，保留调用骨架' },
             { id: 's06', name: '@general & ACP', badge: 'ok', verdict: 'ACP_READY', cacheTok: 6400, histTok: 2180, toolTok: 240, cost: 0.034,
               title: 'Step 6 · 派生隔离 @general 子会话消化搜索噪音 + ACP 对接编辑器',
-              detail: '[TaskTool] 创建子会话 ses_sub_02 (禁用嵌套 task 防套娃) 消化 28k tok 搜索噪音\n仅向主会话回填 160 tok 定位结论；Zed/Neovim 通过 opencode acp 共享同一引擎 ✅' }
+              detail: '[TaskTool] 创建子会话 ses_sub_02 (禁用嵌套 task 防套娃) 消化 28k tok 搜索噪音\n仅向主会话回填 160 tok 定位结论；Zed/Neovim 通过 opencode acp 共享同一引擎 [PASS]' }
           ]
         },
         cline: {
@@ -274,22 +274,22 @@
           stages: [
             { id: 's01', name: '人机审批与批注', badge: 'warn', verdict: 'FEEDBACK', cacheTok: 4800, histTok: 520, toolTok: 140, cost: 0.016,
               title: 'Step 1 · 人类点击 Reject 并附言“别装新包，用标准库”原地转向',
-              detail: '[AutoApprovePolicy] execute_command("pip install ...") 挂起触发审批卡\n[User Feedback] Reject + "Use Python stdlib only"\n→ 跳过副作用执行，直接把人类指导封装成 ToolResult 喂回当前思维链 ✅' },
+              detail: '[AutoApprovePolicy] execute_command("pip install ...") 挂起触发审批卡\n[User Feedback] Reject + "Use Python stdlib only"\n→ 跳过副作用执行，直接把人类指导封装成 ToolResult 喂回当前思维链 [PASS]' },
             { id: 's02', name: '多块 Diff 编辑', badge: 'ok', verdict: '2_BLOCKS', cacheTok: 4800, histTok: 1050, toolTok: 460, cost: 0.020,
               title: 'Step 2 · 单调游标 SEARCH/REPLACE 一次修改文件顶部与底部两处',
-              detail: '[replace_in_file] Block 1 命中 line 12 (cursor -> 148) · Block 2 命中 line 90 (cursor -> 1820)\n零整文件覆写，省下 88% 输出 Token ✅' },
+              detail: '[replace_in_file] Block 1 命中 line 12 (cursor -> 148) · Block 2 命中 line 90 (cursor -> 1820)\n零整文件覆写，省下 88% 输出 Token [PASS]' },
             { id: 's03', name: '异构双模型切换', badge: 'info', verdict: 'ACT_FAST', cacheTok: 4800, histTok: 1480, toolTok: 220, cost: 0.022,
               title: 'Step 3 · plan_mode_respond 蓝图敲定，自动切至高速低价 Act 模型',
-              detail: '[DualModelRouter] Plan (Opus/Pro 20% 步数定接口) -> Act (Flash 高吞吐 80% 步数落代码)\n综合单次任务成本立降 76%，吐字提速 3.2x ✅' },
+              detail: '[DualModelRouter] Plan (Opus/Pro 20% 步数定接口) -> Act (Flash 高吞吐 80% 步数落代码)\n综合单次任务成本立降 76%，吐字提速 3.2x [PASS]' },
             { id: 's04', name: 'Shadow Git 快照', badge: 'ok', verdict: 'CHK_03', cacheTok: 4800, histTok: 1790, toolTok: 190, cost: 0.024,
               title: 'Step 4 · 独立 GIT_DIR 自动打下 chk_03，原项目 .git 纤尘不染',
-              detail: '[ShadowCheckpointTracker] 捕获工作区字节镜像 chk_03\n支持三粒度回滚：Restore Workspace Only（还原磁盘但保留踩坑记忆！）✅' },
+              detail: '[ShadowCheckpointTracker] 捕获工作区字节镜像 chk_03\n支持三粒度回滚：Restore Workspace Only（还原磁盘但保留踩坑记忆！）[PASS]' },
             { id: 's05', name: 'Linter 增量自愈', badge: 'warn', verdict: 'SELF_HEAL', cacheTok: 4800, histTok: 2150, toolTok: 360, cost: 0.027,
               title: 'Step 5 · 忽略 48 条老警告，精准捕捉本次新增 1 条语法报错当场修通',
-              detail: '[Delta Diagnostics] After(49) - Before(48) = 仅回传 1 条新报错：\n  <new_problems_introduced> math_util.py:5: SyntaxError </new_problems_introduced>\n→ 模型无需跑终端构建命令，下一步立刻补齐右括号自愈 ✅' },
+              detail: '[Delta Diagnostics] After(49) - Before(48) = 仅回传 1 条新报错：\n  <new_problems_introduced> math_util.py:5: SyntaxError </new_problems_introduced>\n→ 模型无需跑终端构建命令，下一步立刻补齐右括号自愈 [PASS]' },
             { id: 's06', name: '按需 Skills 披露', badge: 'ok', verdict: 'LAZY_LOAD', cacheTok: 4800, histTok: 2480, toolTok: 580, cost: 0.030,
               title: 'Step 6 · 常驻 .clinerules + 调用 load_skill 按需展开库表迁移 SOP',
-              detail: '[SkillRegistry] 12 个团队 SOP 平时仅占 540 Token 索引摘要\n本次命中 db_migration 才展开 2,500 Token 完整规范，窗口净省 88% ✅' }
+              detail: '[SkillRegistry] 12 个团队 SOP 平时仅占 540 Token 索引摘要\n本次命中 db_migration 才展开 2,500 Token 完整规范，窗口净省 88% [PASS]' }
           ]
         },
         codex: {
@@ -304,19 +304,19 @@
               detail: '[SQ -> codex-core] Submission { id: "sub_1", op: Op::UserTurn }\n[EQ -> TUI/IDE] Event { msg: TaskStarted }（支持毫秒级 Op::Interrupt 级联清理进程组）' },
             { id: 's02', name: '事务 apply_patch', badge: 'ok', verdict: 'ATOMIC_TX', cacheTok: 3600, histTok: 920, toolTok: 480, cost: 0.015,
               title: 'Step 2 · 无行号上下文寻址，两阶段内存预演原子完成 3 文件联动变更',
-              detail: '[Phase 1 Staging] 内存验证 Update lib.py + Add tests_lib.py + Delete legacy.py 全部唯一命中\n[Phase 2 Commit] 全部通过沙箱校验后一次性原子落盘（任一失败则磁盘 0 字节污染）✅' },
+              detail: '[Phase 1 Staging] 内存验证 Update lib.py + Add tests_lib.py + Delete legacy.py 全部唯一命中\n[Phase 2 Commit] 全部通过沙箱校验后一次性原子落盘（任一失败则磁盘 0 字节污染）[PASS]' },
             { id: 's03', name: 'Rollout + Schema', badge: 'info', verdict: 'SCHEMA_OK', cacheTok: 3600, histTok: 1310, toolTok: 290, cost: 0.018,
               title: 'Step 3 · 轨迹写入 Rollout JSONL，CI 尾步强制校验 --output-schema',
-              detail: '[RolloutRecorder] 持久化支持 codex resume --last 跨重启续跑\n[Schema Gate] 校验 {"passed": true, "issues": 0} 严格匹配下游 GitHub Action 契约 ✅' },
+              detail: '[RolloutRecorder] 持久化支持 codex resume --last 跨重启续跑\n[Schema Gate] 校验 {"passed": true, "issues": 0} 严格匹配下游 GitHub Action 契约 [PASS]' },
             { id: 's04', name: 'Seatbelt / Landlock', badge: 'warn', verdict: 'EPERM_BOX', cacheTok: 3600, histTok: 1690, toolTok: 260, cost: 0.021,
               title: 'Step 4 · 内核级沙箱硬阻断 .git/hooks 篡改，Guardian 拦下可疑外联',
-              detail: '[Kernel MAC] workspace-write 模式下对 .git/ 与 .codex/ 施加只读遮蔽 → EPERM 拦截逃逸！\n[Network Block + Guardian] 阻断未知域名 POST，Guardian 评估 Risk=HIGH 拒绝提权 ✅' },
+              detail: '[Kernel MAC] workspace-write 模式下对 .git/ 与 .codex/ 施加只读遮蔽 → EPERM 拦截逃逸！\n[Network Block + Guardian] 阻断未知域名 POST，Guardian 评估 Risk=HIGH 拒绝提权 [PASS]' },
             { id: 's05', name: 'Rollout 记忆提炼', badge: 'ok', verdict: 'DISTILLED', cacheTok: 3600, histTok: 1940, toolTok: 180, cost: 0.023,
               title: 'Step 5 · 轻量 Mini 模型异步提炼稳定测试命令事实，次日会话零撞墙',
-              detail: '[RolloutMemoryBank] 从本次成功轨迹提炼稳定事实："Run pytest with TEST_IN_MEM=1"\n自动过滤易过期行号噪音，防止记忆腐化 ✅' },
+              detail: '[RolloutMemoryBank] 从本次成功轨迹提炼稳定事实："Run pytest with TEST_IN_MEM=1"\n自动过滤易过期行号噪音，防止记忆腐化 [PASS]' },
             { id: 's06', name: 'app-server + 子体', badge: 'ok', verdict: 'ATTENUATED', cacheTok: 3600, histTok: 2210, toolTok: 230, cost: 0.026,
               title: 'Step 6 · 双向 JSON-RPC 反向审批 + 子智能体权限单向收紧不变量',
-              detail: '[app-server] Server -> GUI 反向发送 requestApproval 回调\n[Subagents] 并行派生 2 个 Worker，强制继承只读/区内沙箱上限（严防权限放大）✅' }
+              detail: '[app-server] Server -> GUI 反向发送 requestApproval 回调\n[Subagents] 并行派生 2 个 Worker，强制继承只读/区内沙箱上限（严防权限放大）[PASS]' }
           ]
         },
         goose: {
@@ -328,22 +328,22 @@
           stages: [
             { id: 's01', name: 'oi-kit 步进机', badge: 'ok', verdict: 'STEP_YIELD', cacheTok: 2800, histTok: 410, toolTok: 0, cost: 0.009,
               title: 'Step 1 · 显式 step(state) 状态跃迁，随时向宿主交还调度权',
-              detail: '[OiKitEngine] ready_for_model -> evaluate_permissions\n无黑盒阻塞协程，天然兼容 Native / K8s 微服务 / 浏览器 WASM 宿主 ✅' },
+              detail: '[OiKitEngine] ready_for_model -> evaluate_permissions\n无黑盒阻塞协程，天然兼容 Native / K8s 微服务 / 浏览器 WASM 宿主 [PASS]' },
             { id: 's02', name: '全 MCP 命名空间', badge: 'ok', verdict: 'MCP_ROUTED', cacheTok: 2800, histTok: 890, toolTok: 420, cost: 0.013,
               title: 'Step 2 · 双下划线前缀隔离 github__search 与 jira__search 零冲突',
-              detail: '[McpMeshRouter] 并行解析 prometheus__query (readOnlyHint=true) 与 k8s__restart (readOnlyHint=false)\n内置与第三方扩展 100% 统一标准 MCP 协议 ✅' },
+              detail: '[McpMeshRouter] 并行解析 prometheus__query (readOnlyHint=true) 与 k8s__restart (readOnlyHint=false)\n内置与第三方扩展 100% 统一标准 MCP 协议 [PASS]' },
             { id: 's03', name: '宿主存储 IoC', badge: 'info', verdict: 'PERSISTED', cacheTok: 2800, histTok: 1220, toolTok: 160, cost: 0.015,
               title: 'Step 3 · 挂起瞬间快照交由宿主 Postgres 加密落盘，释放当前 Worker',
-              detail: '[HostStorageProtocol] save("job_prod_09", state_json)\nWorker-A 彻底释放内存；2 小时后审批回调到达全新的无状态节点 Worker-B 无缝加载续跑 ✅' },
+              detail: '[HostStorageProtocol] save("job_prod_09", state_json)\nWorker-A 彻底释放内存；2 小时后审批回调到达全新的无状态节点 Worker-B 无缝加载续跑 [PASS]' },
             { id: 's04', name: 'Smart 分级审批', badge: 'warn', verdict: 'PARTIAL_OK', cacheTok: 2800, histTok: 1580, toolTok: 290, cost: 0.018,
               title: 'Step 4 · 同一批次中只读查询自动过、变更重启精准挂起等审批',
-              detail: '[evaluate_permission("smart_approve")]\n  • prometheus__query -> ALLOW (自动执行)\n  • k8s__restart      -> ASK (切入 pending_approval 消除审批疲劳) ✅' },
+              detail: '[evaluate_permission("smart_approve")]\n  • prometheus__query -> ALLOW (自动执行)\n  • k8s__restart      -> ASK (切入 pending_approval 消除审批疲劳) [PASS]' },
             { id: 's05', name: '工具对对齐压缩', badge: 'ok', verdict: 'PAIR_SAFE', cacheTok: 2800, histTok: 1640, toolTok: 210, cost: 0.020,
               title: 'Step 5 · 触发水位压缩时游标前移吸附完整 Assistant+Tool 原子块',
-              detail: '[compact_pair_safe] 理想切点落在了第 2 个并行 ToolResult 上 → 自动向前滑动 1 格完整保留 Assistant(tool_calls)\n彻底杜绝 API 400 孤儿工具结果崩溃 ✅' },
+              detail: '[compact_pair_safe] 理想切点落在了第 2 个并行 ToolResult 上 → 自动向前滑动 1 格完整保留 Assistant(tool_calls)\n彻底杜绝 API 400 孤儿工具结果崩溃 [PASS]' },
             { id: 's06', name: '声明式 Recipes', badge: 'ok', verdict: 'RECIPE_OK', cacheTok: 2800, histTok: 1890, toolTok: 260, cost: 0.023,
               title: 'Step 6 · 启动前 Fail-Fast 预检必需 MCP 扩展与强类型入参模板',
-              detail: '[RecipeRunner] 校验 extensions=[prometheus, k8s] 全部就绪、绑定 service="orders-api"\n支持通过 goose acp 作为标准子进程后端接入任意 IDE ✅' }
+              detail: '[RecipeRunner] 校验 extensions=[prometheus, k8s] 全部就绪、绑定 service="orders-api"\n支持通过 goose acp 作为标准子进程后端接入任意 IDE [PASS]' }
           ]
         },
         openhands: {
@@ -355,22 +355,22 @@
           stages: [
             { id: 's01', name: 'Action/Obs 流', badge: 'ok', verdict: 'V1_SYNC', cacheTok: 5200, histTok: 460, toolTok: 0, cost: 0.016,
               title: 'Step 1 · V1 Conversation 同步主链 + 单向只读 UI 事件回调',
-              detail: '[V1 software-agent-sdk] 摒弃 V0 双向混乱总线\nActionEvent("a1") -> ObservationEvent(exit_code=0, cwd="/workspace") 严格配对 ✅' },
+              detail: '[V1 software-agent-sdk] 摒弃 V0 双向混乱总线\nActionEvent("a1") -> ObservationEvent(exit_code=0, cwd="/workspace") 严格配对 [PASS]' },
             { id: 's02', name: 'CodeAct + ACI 门禁', badge: 'warn', verdict: 'AST_GATE', cacheTok: 5200, histTok: 1120, toolTok: 590, cost: 0.021,
               title: 'Step 2 · 持久 Python 内核跨步计算 + 语法损坏修改被 ACI 当场拒写',
-              detail: '[StatefulPythonKernel] 跨两步保留变量 valid=[120,80] 一步求得 sum=200\n[ACI Lint Gate] 检测到 discount.py 漏写右括号 SyntaxError → 拒绝写盘，磁盘 0 损坏 ✅' },
+              detail: '[StatefulPythonKernel] 跨两步保留变量 valid=[120,80] 一步求得 sum=200\n[ACI Lint Gate] 检测到 discount.py 漏写右括号 SyntaxError → 拒绝写盘，磁盘 0 损坏 [PASS]' },
             { id: 's03', name: 'EventStore & RL', badge: 'info', verdict: 'REWARD_1.0', cacheTok: 5200, histTok: 1540, toolTok: 310, cost: 0.024,
               title: 'Step 3 · 追加式账本支持崩溃回放，绑定测试通过率一键导出 RL 轨迹',
-              detail: '[EventStore] events/00000..00012.jsonl 不可变归档\n[RL Exporter] 结合 pytest exit_code=0 产出 reward=1.0 黄金后训练样本 ✅' },
+              detail: '[EventStore] events/00000..00012.jsonl 不可变归档\n[RL Exporter] 结合 pytest exit_code=0 产出 reward=1.0 黄金后训练样本 [PASS]' },
             { id: 's04', name: '双平面无密钥容器', badge: 'warn', verdict: 'ZERO_LEAK', cacheTok: 5200, histTok: 1960, toolTok: 270, cost: 0.028,
               title: 'Step 4 · 恶意测试遍历 os.environ 颗粒无收，高危外联被安全分析器刹停',
-              detail: '[CredentialFreeSandbox] LLM API Keys 仅驻留容器外 Control Plane，沙箱内 env 零主密钥！\n[SecurityAnalyzer] curl 未知脚本被评定 Risk=HIGH，切入 AWAITING_CONFIRMATION ✅' },
+              detail: '[CredentialFreeSandbox] LLM API Keys 仅驻留容器外 Control Plane，沙箱内 env 零主密钥！\n[SecurityAnalyzer] curl 未知脚本被评定 Risk=HIGH，切入 AWAITING_CONFIRMATION [PASS]' },
             { id: 's05', name: '摊销 Condenser', badge: 'ok', verdict: 'AMORTIZED', cacheTok: 5200, histTok: 1720, toolTok: 330, cost: 0.030,
               title: 'Step 5 · 头部钉死初心 + 满水位批量折叠中段 + 尾部高清工作区',
-              detail: '[AmortizedCondenser] 80 步长跑仅触发 4 次批量折叠，避免逐帧左移缓存穿透\nPrefix Cache 命中率稳居 92%+，底层 EventStore 原文丝毫未删 ✅' },
+              detail: '[AmortizedCondenser] 80 步长跑仅触发 4 次批量折叠，避免逐帧左移缓存穿透\nPrefix Cache 命中率稳居 92%+，底层 EventStore 原文丝毫未删 [PASS]' },
             { id: 's06', name: '专家委派协同', badge: 'ok', verdict: 'DELEGATED', cacheTok: 5200, histTok: 1980, toolTok: 240, cost: 0.033,
               title: 'Step 6 · 共享沙箱磁盘但隔离上下文，Verifier 消化 42k DOM 噪音',
-              detail: '[AgentDelegationAction] VerifierAgent 直接访问同一容器内的预览页面与文件\n内部消化 42,000 tok DOM/日志，仅回传 95 tok 精准验收结论给主编码 Agent ✅' }
+              detail: '[AgentDelegationAction] VerifierAgent 直接访问同一容器内的预览页面与文件\n内部消化 42,000 tok DOM/日志，仅回传 95 tok 精准验收结论给主编码 Agent [PASS]' }
           ]
         }
       };
@@ -378,34 +378,34 @@
       const AB_DATA = {
         indent: {
           pi: '[Pi 策略 · 严格唯一匹配]\n• edit 报错 "old_text not found" 迫使模型重新读取周围行精确对齐。\n• 优点：零误改风险，代码极简；代价：弱开源模型可能多花 1 轮重试。',
-          opencode: '[OpenCode 策略 · 9 级容错替换链]\n• Stage 2 IndentationFlexible 自动识别基准偏移 +6 空格并平移补齐！\n• 优点：一次命中省下 6,000+ Token 往返，大幅提升开源模型改码成功率 ✅',
+          opencode: '[OpenCode 策略 · 9 级容错替换链]\n• Stage 2 IndentationFlexible 自动识别基准偏移 +6 空格并平移补齐！\n• 优点：一次命中省下 6,000+ Token 往返，大幅提升开源模型改码成功率 [PASS]',
           cline: '[Cline 策略 · 多块 SEARCH/REPLACE + AST/LSP 诊断]\n• 需匹配块结构，写完若缩进导致语法报错立刻由内联诊断回传自愈。',
-          codex: '[Codex CLI 策略 · 无行号 apply_patch DSL]\n• 通过上下文锚点与前后缀定位，整套跨文件补丁先在内存两阶段预演再原子落盘 ✅',
+          codex: '[Codex CLI 策略 · 无行号 apply_patch DSL]\n• 通过上下文锚点与前后缀定位，整套跨文件补丁先在内存两阶段预演再原子落盘 [PASS]',
           goose: '[Goose 策略 · developer MCP 文本编辑扩展]\n• 经统一 MCP 接口执行文本替换，便于跨语言宿主共享一致工具语义。',
-          openhands: '[OpenHands 策略 · SWE-agent ACI 语法门禁]\n• 若缩进错误破坏 Python AST，落盘前直接被 ACI Lint Gate 拒写回滚，磁盘零破损 ✅'
+          openhands: '[OpenHands 策略 · SWE-agent ACI 语法门禁]\n• 若缩进错误破坏 Python AST，落盘前直接被 ACI Lint Gate 拒写回滚，磁盘零破损 [PASS]'
         },
         escape: {
           pi: '[Pi 策略 · 进程内 Extension 钩子]\n• 依赖挂载的 before_tool 钩子拦截高危 Shell 字符串 + after_tool 脱敏密钥。\n• 局限：进程内规则属于应用层防线，需配合外部隔离工作区使用。',
           opencode: '[OpenCode 策略 · 细粒度工具拆权 + 权限审批]\n• 将 grep/glob 与 bash 拆权，高危命令走客户端确认弹窗，仍运行在宿主机用户权限下。',
           cline: '[Cline 策略 · Auto-Approve 矩阵 + Shadow Git 兜底]\n• 外部命令默认弹窗人工把关，文件被改坏可用 Shadow Git 一键时光倒流。',
-          codex: '[Codex CLI 策略 · OS 内核态 Seatbelt/Landlock 沙箱 ★ 强防御]\n• 内核层直接 EPERM 阻断对 .git/hooks 的写入及未授权外联，叠加 Guardian 模型审提权 ✅',
+          codex: '[Codex CLI 策略 · OS 内核态 Seatbelt/Landlock 沙箱 ★ 强防御]\n• 内核层直接 EPERM 阻断对 .git/hooks 的写入及未授权外联，叠加 Guardian 模型审提权 [PASS]',
           goose: '[Goose 策略 · Smart Approve + MCP 凭证隔离]\n• 只读 MCP 自动放行、变更操作挂起审批；每个 MCP 子进程可独立裁剪环境变量。',
-          openhands: '[OpenHands 策略 · 控制面与零密钥容器物理双平面 ★ 最强隔离]\n• LLM API Key 永不进沙箱容器，即便恶意脚本完全接管容器也偷不到平台主密钥 ✅'
+          openhands: '[OpenHands 策略 · 控制面与零密钥容器物理双平面 ★ 最强隔离]\n• LLM API Key 永不进沙箱容器，即便恶意脚本完全接管容器也偷不到平台主密钥 [PASS]'
         },
         long: {
-          pi: '[Pi 策略 · 树上显式 Compaction 节点]\n• 不改写旧 JSONL，在 DAG 树上追加摘要节点并保留尾部 K 轮源码，随时可 /tree 回退查原文 ✅',
-          opencode: '[OpenCode 策略 · system[0/1] 分段缓存 + 先 Prune 后摘要]\n• 锁死静态前缀稳吃 90% 折扣，先掏空远期巨型工具输出再做摘要 ✅',
+          pi: '[Pi 策略 · 树上显式 Compaction 节点]\n• 不改写旧 JSONL，在 DAG 树上追加摘要节点并保留尾部 K 轮源码，随时可 /tree 回退查原文 [PASS]',
+          opencode: '[OpenCode 策略 · system[0/1] 分段缓存 + 先 Prune 后摘要]\n• 锁死静态前缀稳吃 90% 折扣，先掏空远期巨型工具输出再做摘要 [PASS]',
           cline: '[Cline 策略 · 异构双模型 + 渐进按需 Skills]\n• 从源头用按需 Skills 省下 85%+ 规则窗口，长任务切高速 Act 模型控账单。',
           codex: '[Codex CLI 策略 · 轻量 Mini 模型跨 Rollout 记忆提炼]\n• 后台异步沉淀稳定环境事实，减少重复踩坑步数。',
-          goose: '[Goose 策略 · Pair-Safe 工具对对齐压缩算子]\n• 压缩切分游标自动前移吸附完整 Assistant+Tool 块，根除 400 孤儿结果故障 ✅',
-          openhands: '[OpenHands 策略 · 三明治摊销 Condenser ★ 百步长跑标杆]\n• 锁死头部目标 + 满水位批量折叠中段（防逐帧左移破缓存）+ 保留高清尾部 ✅'
+          goose: '[Goose 策略 · Pair-Safe 工具对对齐压缩算子]\n• 压缩切分游标自动前移吸附完整 Assistant+Tool 块，根除 400 孤儿结果故障 [PASS]',
+          openhands: '[OpenHands 策略 · 三明治摊销 Condenser ★ 百步长跑标杆]\n• 锁死头部目标 + 满水位批量折叠中段（防逐帧左移破缓存）+ 保留高清尾部 [PASS]'
         },
         suspend: {
           pi: '[Pi 策略] 单文件追加式 JSONL 支持退出重启后从 leafId 续跑，但默认面向终端交互会话。',
-          opencode: '[OpenCode 策略 · SQLite + HTTP/SSE Daemon]\n• 后台 Server 常驻挂起审批，客户端断开后 2 小时重新 opencode attach 增量追平 ✅',
+          opencode: '[OpenCode 策略 · SQLite + HTTP/SSE Daemon]\n• 后台 Server 常驻挂起审批，客户端断开后 2 小时重新 opencode attach 增量追平 [PASS]',
           cline: '[Cline 策略 · Task 异步挂起]\n• 面向 IDE 桌面实时交互，适合人类在旁边的分钟级即时审批与批注纠偏。',
           codex: '[Codex CLI 策略 · Rollout + app-server 双向 RPC]\n• 支持反向向 GUI 弹审批，中断后通过 Rollout 日志恢复会话。',
-          goose: '[Goose 策略 · oi-kit 纯快照步进状态机 ★ 云原生异步标杆]\n• 进入 pending_approval 立即把纯 JSON 状态交给宿主 Postgres 落盘并释放进程；2 小时后任意新节点反序列化毫秒级续跑 ✅',
+          goose: '[Goose 策略 · oi-kit 纯快照步进状态机 ★ 云原生异步标杆]\n• 进入 pending_approval 立即把纯 JSON 状态交给宿主 Postgres 落盘并释放进程；2 小时后任意新节点反序列化毫秒级续跑 [PASS]',
           openhands: '[OpenHands 策略 · EventStore + Confirmation 态]\n• 命中 HIGH 风险切入等待确认态并归档事件，云端编排器可休眠容器等待恢复。'
         }
       };

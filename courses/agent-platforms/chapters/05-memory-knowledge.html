@@ -110,11 +110,11 @@ CREATE INDEX idx_mem_scope ON user_memories (tenant_id, user_id) WHERE supersede
     t1: `[归属：L1 瞬态工作记忆（Working Context）]
 生命周期：仅保留在当前数轮窗口内，超过保留窗口立即 Prune 修剪，严禁写进长期记忆库！`,
     t2: `[归属：L3 长期用户偏好记忆（User Profile Memory）]
-生命周期：持久化至跨会话记忆库并附带更新时间，遇到新表态时支持覆写更新 ✅`,
+生命周期：持久化至跨会话记忆库并附带更新时间，遇到新表态时支持覆写更新 [通过]`,
     t3: `[归属：L4 企业受控知识库（RAG / Knowledge Base）]
-生命周期：走正式文档版本化接入与部门 ACL 权限索引，绝不能混进个人私人聊天记忆 ✅`,
+生命周期：走正式文档版本化接入与部门 ACL 权限索引，绝不能混进个人私人聊天记忆 [通过]`,
     t4: `[归属：L2 会话检查点摘要（Session Compaction / Rollout State）]
-生命周期：绑定当前任务线程（Thread），任务完结归档，不污染用户的其他无关项目会话 ✅`
+生命周期：绑定当前任务线程（Thread），任务完结归档，不污染用户的其他无关项目会话 [通过]`
   };
   const sel = document.getElementById('ap05-item'), out = document.getElementById('ap05-out');
   if (sel && out) { sel.addEventListener('change', () => out.textContent = m[sel.value]); out.textContent = m.t1; }

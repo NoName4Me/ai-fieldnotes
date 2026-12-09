@@ -91,6 +91,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const $=id=>document.getElementById(id);function c(){const ag=+$('ev03-ag').value,po=ag/50,pe=0.5,k=((po-pe)/(1-pe)).toFixed(2);const sw=$('ev03-sw').value;const gate=+k>=0.75?'✅ 达到上岗阈值 (Kappa >= 0.75)':'⚠️ 一致性偏低，请细化 Rubric 拆解为明确二元子项';$('ev03-out').textContent=`估算 Cohen's Kappa ≈ ${k} -> ${gate}\n位置互换检验：${sw==='cons'?'两次顺序结论一致，确认 A 真实胜出 ✅':'检测到明显位置偏见，自动归为 Tie（平局）防止误判 ⚠️'}`;}$('ev03-ag').oninput=$('ev03-sw').onchange=c;c();})();</script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const ag=+$('ev03-ag').value,po=ag/50,pe=0.5,k=((po-pe)/(1-pe)).toFixed(2);const sw=$('ev03-sw').value;const gate=+k>=0.75?'[通过] 达到上岗阈值 (Kappa >= 0.75)':'[注意] 一致性偏低，请细化 Rubric 拆解为明确二元子项';$('ev03-out').textContent=`估算 Cohen's Kappa ≈ ${k} -> ${gate}\n位置互换检验：${sw==='cons'?'两次顺序结论一致，确认 A 真实胜出 [通过]':'检测到明显位置偏见，自动归为 Tie（平局）防止误判 [注意]'}`;}$('ev03-ag').oninput=$('ev03-sw').onchange=c;c();})();</script>
 </body>
 </html>

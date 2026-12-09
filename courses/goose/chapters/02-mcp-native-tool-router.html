@@ -151,11 +151,11 @@
 (() => {
   const map = {
     dev: `[Router 解析前缀] server="developer" (In-Process Builtin MCP) · tool="text_editor"
-→ 零跨进程开销直接读取工作区 src/main.rs ✅`,
+→ 零跨进程开销直接读取工作区 src/main.rs [通过]`,
     gh: `[Router 解析前缀] server="github" (Remote Streamable HTTP MCP) · tool="search"
-→ 与 internal_wiki 的同名 search 工具完全隔离，精准路由至 GitHub API ✅`,
+→ 与 internal_wiki 的同名 search 工具完全隔离，精准路由至 GitHub API [通过]`,
     docs: `[Router 解析前缀] server="internal_wiki" (Local Stdio Subprocess MCP) · tool="search"
-→ 通过 JSON-RPC stdio 拉取内部发布检查单 ✅`
+→ 通过 JSON-RPC stdio 拉取内部发布检查单 [通过]`
   };
   const sel = document.getElementById('gs02-call');
   const out = document.getElementById('gs02-out');

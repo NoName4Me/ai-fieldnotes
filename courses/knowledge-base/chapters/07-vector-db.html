@@ -165,7 +165,7 @@
     const hnswGb = rawGb * 1.45; // Graph edges overhead
     $('kb07-out').textContent = `切片规模：${(n/10000).toLocaleString()} 万条 × 1536 维 (${prec.toUpperCase()})
 • 原始向量体积：${rawGb.toFixed(2)} GB
-• 含 HNSW 图邻接表常驻内存估算：约 ${hnswGb.toFixed(2)} GB RAM ✅`;
+• 含 HNSW 图邻接表常驻内存估算：约 ${hnswGb.toFixed(2)} GB RAM [通过]`;
   }
   if ($('kb07-cnt')) { ['kb07-cnt', 'kb07-prec'].forEach(id => $(id).addEventListener('input', calc)); calc(); }
 })();

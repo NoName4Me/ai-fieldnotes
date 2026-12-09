@@ -150,9 +150,9 @@
     schema: `{"type":"thread.started","thread_id":"thr_91a"}
 {"type":"item.completed","item":{"type":"command_execution","command":"cargo test","exit_code":0}}
 {"type":"turn.completed","structured_output":{"approved":false,"blocking_issues":[{"file":"src/db.rs","line":44,"reason":"Unbounded query"}]}}
-→ 下游 GitHub Action 直接 jq '.structured_output.approved' 精准阻断问题 PR ✅`,
+→ 下游 GitHub Action 直接 jq '.structured_output.approved' 精准阻断问题 PR [通过]`,
     raw: `"我觉得这段代码整体不错，不过第 44 行可能有点风险..."
-→ 下游脚本无法可靠判断究竟应该放行还是拦截 PR ⚠️`
+→ 下游脚本无法可靠判断究竟应该放行还是拦截 PR [注意]`
   };
   sel.addEventListener('change', () => { out.textContent = m[sel.value]; });
   out.textContent = m.schema;

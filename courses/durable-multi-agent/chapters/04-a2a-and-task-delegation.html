@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>04 · s04 · 跨系统 Agent 协作协议：A2A AgentCard、权限衰减与上下文摘要回传 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../builder.html" class="hide-mobile">生成器</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav" aria-label="章节目录"></aside>
+    <article class="lesson">
+      <div class="lesson-head">
+        <div class="lesson-kicker">LAYER S04 · A2A & PERMISSION ATTENUATION</div>
+        <h1>s04 · 跨系统 Agent 协作协议：A2A AgentCard、权限衰减与上下文摘要回传</h1>
+        <p class="lead">MCP 解决了“Agent 如何连工具”，而 A2A（Agent-to-Agent）解决的是“跨团队、跨进程、甚至跨公司的异构 Agent 如何在不暴露内部源码与完整记忆的前提下协作完成长任务”。</p>
+      </div>
+      <h2 id="sec-1">一、MCP 与 A2A 的正交边界</h2>
+<div class="arch-blueprint"><div class="bp-title">ORTHOGONAL PROTOCOLS: MCP (VERTICAL) VS A2A (HORIZONTAL)</div>
+             <div class="bp-row"><div class="bp-box"><strong>MCP（纵向工具与资源）</strong><br>连接数据库、Git、文件系统、确定性 API；无状态或短生命周期调用</div>
+             <div class="bp-arrow">+</div>
+             <div class="bp-box accent"><strong>A2A（横向智能体协作）</strong><br>通过 AgentCard 发现能力，以异步 Task 生命周期交换 Artifacts 与进度流</div></div></div>
+<h2 id="sec-2">二、安全底线：权限只减不增（Permission Attenuation）</h2>
+<p>当父 Agent 拥有 <code>{repo:read, repo:write}</code>，向远端安全审计 Agent 委托任务时，即便提示词注入诱导其索要 <code>prod:deploy</code>，网关层也必须按三方交集硬裁剪：<code>effective = parent_scopes ∩ requested_scopes ∩ remote_card.max_scopes</code>。</p>
+             <pre><code class="language-python">def delegate_a2a_task(parent_scopes, requested_scopes, remote_card, raw_trace_tokens, summary):
+    effective_scopes = sorted(parent_scopes &amp; requested_scopes &amp; remote_card.max_scopes)
+    denied_scopes = sorted(requested_scopes - set(effective_scopes))
+    # 仅回传结构化 Artifact 摘要，避免将 24k Token 中间搜索日志倒灌进主 Agent 上下文</code></pre>
+<h2 id="sec-3">三、上下文摘要契约（Artifact-Only Return）</h2>
+<p>跨 Agent 委托最忌讳把子 Agent 的全部思考链与原始工具输出原样贴回父 Agent：这会瞬间污染父上下文、破坏 Prefix Cache 并触发注意力稀释。A2A Task 结束时应只回传<strong>结构化 Artifact（如扫描结论 JSON + 关键行号）</strong>，原始完整 Trace 仅以 URI 归档供按需审计。</p>
+      <h2 id="checkpoint">自测检查点</h2>
+      <div class="checkpoint">
+        <p><strong>自测检查点：</strong>在多 Agent 跨系统委托（A2A）中，什么是权限衰减（Permission Attenuation）？为什么子任务结束时不能把全部原始执行日志直接回传给父 Agent？</p>
+        <details>
+          <summary>点击核对参考答案与工程要点</summary>
+          <p>权限衰减指子 Agent 获得的实际权限绝不能超过父 Agent 自身权限、本次任务最小请求权限以及远端 AgentCard 声明上限三者的交集，防止通过委托链发生横向越权。子任务只应回传精炼的结构化摘要/Artifact，否则海量中间日志会撑爆父 Agent 上下文窗口、拉高费用并稀释关键指令注意力。</p>
+        </details>
+      </div>
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> Track 10 长周期多智能体与持久执行引擎</span>
+    <span><a href="../index.html">返回 Track 10 总览 ↑</a></span>
+  </footer>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../lesson.js"></script>
+</body>
+</html>

@@ -143,7 +143,7 @@
     $('cl03-out').textContent =
 `前 ${planSteps} 步旗舰模型定蓝图 + 后 ${actSteps} 步高速模型落地：
 • 全程单一旗舰模型：$${monoCost.toFixed(2)}
-• Cline 双模型协同：$${dualCost.toFixed(2)}（立省 ${(((monoCost - dualCost) / monoCost) * 100).toFixed(0)}%）✅`;
+• Cline 双模型协同：$${dualCost.toFixed(2)}（立省 ${(((monoCost - dualCost) / monoCost) * 100).toFixed(0)}%）[通过]`;
   }
   ['cl03-steps', 'cl03-act'].forEach(id => $(id).addEventListener('input', calc));
   calc();

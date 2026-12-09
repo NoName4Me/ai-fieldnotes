@@ -88,6 +88,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const s=document.getElementById('mm04-m'),o=document.getElementById('mm04-out');function c(){const m=+s.value;const db=m<6?'MySQL 8.0 (Edge #1: 2026-01..2026-06)':'PostgreSQL 16 (Edge #2: 2026-06..NULL)';const cache=m>=10?' + Redis 7 缓存层 (Edge #3)':'（尚未引入独立缓存）';o.textContent=`[Time-Travel Query: as_of = 2026-${String(m).padStart(2,'0')}]\n• 主数据库：${db}\n• 缓存组件：${cache}\n→ 历史演进与当前活跃态完美共存、零冲突！✅`;}s.oninput=c;c();})();</script>
+  <script>(()=>{const s=document.getElementById('mm04-m'),o=document.getElementById('mm04-out');function c(){const m=+s.value;const db=m<6?'MySQL 8.0 (Edge #1: 2026-01..2026-06)':'PostgreSQL 16 (Edge #2: 2026-06..NULL)';const cache=m>=10?' + Redis 7 缓存层 (Edge #3)':'（尚未引入独立缓存）';o.textContent=`[Time-Travel Query: as_of = 2026-${String(m).padStart(2,'0')}]\n• 主数据库：${db}\n• 缓存组件：${cache}\n→ 历史演进与当前活跃态完美共存、零冲突！[通过]`;}s.oninput=c;c();})();</script>
 </body>
 </html>

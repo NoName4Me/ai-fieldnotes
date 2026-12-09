@@ -90,6 +90,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const m={tool:'[Trace #1042 · 总计 6,420ms · $0.018]\n├─ Span 1: llm.plan (520ms, cache=88%)\n├─ Span 2: mcp.sql_query (5,340ms ⚠️ 占 83%！重试 2 次因缺少索引)\n└─ Span 3: llm.answer (560ms) → 根因定位：优化 SQL 索引而非换模型 ✅',prefill:'[Trace #1089 · 总计 5,110ms · $0.094 ⚠️]\n├─ Span 1: llm.step1 (1,680ms, cache_hit=0%)\n├─ Span 2: llm.step2 (1,710ms, cache_hit=0%)\n└─ Span 3: llm.step3 (1,720ms, cache_hit=0%) → 根因定位：System Prompt 头部存在动态字符！'};const s=document.getElementById('ev01-t'),o=document.getElementById('ev01-out');s.onchange=()=>o.textContent=m[s.value];o.textContent=m.tool;})();</script>
+  <script>(()=>{const m={tool:'[Trace #1042 · 总计 6,420ms · $0.018]\n├─ Span 1: llm.plan (520ms, cache=88%)\n├─ Span 2: mcp.sql_query (5,340ms [注意] 占 83%！重试 2 次因缺少索引)\n└─ Span 3: llm.answer (560ms) → 根因定位：优化 SQL 索引而非换模型 [通过]',prefill:'[Trace #1089 · 总计 5,110ms · $0.094 [注意]]\n├─ Span 1: llm.step1 (1,680ms, cache_hit=0%)\n├─ Span 2: llm.step2 (1,710ms, cache_hit=0%)\n└─ Span 3: llm.step3 (1,720ms, cache_hit=0%) → 根因定位：System Prompt 头部存在动态字符！'};const s=document.getElementById('ev01-t'),o=document.getElementById('ev01-out');s.onchange=()=>o.textContent=m[s.value];o.textContent=m.tool;})();</script>
 </body>
 </html>

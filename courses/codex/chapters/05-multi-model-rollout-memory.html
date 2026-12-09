@@ -146,8 +146,8 @@
   const txt = [
     `[Day 1 Rollout 完结后台任务] Mini 模型从 4 次失败重试中提炼出稳定事实：
   Fact: "本仓库跑集成测试必须携带 TEST_DB_IN_MEMORY=1，否则会连接超时"
-[Day 2 新会话启动] 自动装载该条 22-Token 经验 → 首次执行测试直接 1 次全绿通过（省掉 4 轮试错与 35 秒等待）✅`,
-    `[Day 2 新会话启动 · 无记忆库] 模型照常先裸跑 cargo test → 超时失败 → 翻查 Makefile → 再查配置，每天重复交一遍相同的试错税 ❌`
+[Day 2 新会话启动] 自动装载该条 22-Token 经验 → 首次执行测试直接 1 次全绿通过（省掉 4 轮试错与 35 秒等待）[通过]`,
+    `[Day 2 新会话启动 · 无记忆库] 模型照常先裸跑 cargo test → 超时失败 → 翻查 Makefile → 再查配置，每天重复交一遍相同的试错税 [拦截]`
   ];
   document.querySelectorAll('#cx05-tabs .step-tab').forEach((b, i) => {
     b.addEventListener('click', () => {

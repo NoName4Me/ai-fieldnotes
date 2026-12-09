@@ -91,6 +91,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const $=id=>document.getElementById(id);function c(){const g=+$('pt06-g').value,t=$('pt06-t').value;let r='';if(g===1)r='推荐：Unsloth（单卡 QLoRA/GRPO 显存最省、速度 2x）或 TRL ✅';else if(g===8&&t==='sft')r='推荐：HuggingFace TRL + FSDP/Accelerate（生态最稳、调试最快）✅';else if(g===8&&t==='rlvr')r='推荐：verl 单机 8 卡 Colocated 模式（vLLM Rollout + FSDP Trainer）或 OpenRLHF ✅';else r='推荐：verl (HybridFlow) 多机分布式 RLVR（支持 Megatron/FSDP + SGLang/vLLM 异步多轮沙箱）✅';$('pt06-out').textContent=r;}$('pt06-g').onchange=$('pt06-t').onchange=c;c();})();</script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const g=+$('pt06-g').value,t=$('pt06-t').value;let r='';if(g===1)r='推荐：Unsloth（单卡 QLoRA/GRPO 显存最省、速度 2x）或 TRL [通过]';else if(g===8&&t==='sft')r='推荐：HuggingFace TRL + FSDP/Accelerate（生态最稳、调试最快）[通过]';else if(g===8&&t==='rlvr')r='推荐：verl 单机 8 卡 Colocated 模式（vLLM Rollout + FSDP Trainer）或 OpenRLHF [通过]';else r='推荐：verl (HybridFlow) 多机分布式 RLVR（支持 Megatron/FSDP + SGLang/vLLM 异步多轮沙箱）[通过]';$('pt06-out').textContent=r;}$('pt06-g').onchange=$('pt06-t').onchange=c;c();})();</script>
 </body>
 </html>

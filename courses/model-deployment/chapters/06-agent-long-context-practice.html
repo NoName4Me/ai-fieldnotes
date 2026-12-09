@@ -26,7 +26,7 @@
 <div class="arch-blueprint">
   <div class="arch-title"><span>1M CONTEXT PROMPT LAYOUT · CACHE HIT vs CACHE THRASHING</span><span>从左到右按“变更频率由静到动”严格分层</span></div>
   <div class="arch-zone warn">
-    <div class="arch-zone-label"><span>❌ 反模式（缓存命中率 ≈ 0%）：把动态信息放在头部</span><small>每次请求第 1 个 Block 哈希就变了！</small></div>
+    <div class="arch-zone-label"><span>[拦截] 反模式（缓存命中率 ≈ 0%）：把动态信息放在头部</span><small>每次请求第 1 个 Block 哈希就变了！</small></div>
     <div class="pipeline">
       <div><b>System 头含当前秒级时间</b><small><code>Now: 14:02:31</code>（每轮都变！）</small></div>
       <i>→</i>
@@ -166,11 +166,11 @@ def analyze_incident(session_id: str, dashboard_png: str, runbook_text: str, que
 (() => {
   const m = {
     preempt: `[根因：并发 KV 峰值击穿 HBM 水位]
-止血方案：1) 开启 FP8/FP4 KV Cache 量化（CSA2 压至 ~890 B/tok）；2) 下调 max-num-seqs 限制并发并启用 HiCache CPU 卸载；3) 生产集群切换 PD 分离架构 ✅`,
+止血方案：1) 开启 FP8/FP4 KV Cache 量化（CSA2 压至 ~890 B/tok）；2) 下调 max-num-seqs 限制并发并启用 HiCache CPU 卸载；3) 生产集群切换 PD 分离架构 [通过]`,
     vision: `[根因：未压缩原始 4K PNG 图像分块产生数万 Vision Tokens]
-止血方案：在客户端/网关层对超过 1568px 的截图做等比缩放与低频历史图片裁剪（仅保留最近 2 轮截图原图，旧截图替换为文本摘要）✅`,
+止血方案：在客户端/网关层对超过 1568px 的截图做等比缩放与低频历史图片裁剪（仅保留最近 2 轮截图原图，旧截图替换为文本摘要）[通过]`,
     cliff: `[根因：前缀被动态字符或非确定性工具排序破坏]
-止血方案：检查每次请求的 System Prompt 与 tools[] 数组顺序是否按名称稳定排序，严禁在顶部插入秒级时间戳或随机 RequestID ✅`
+止血方案：检查每次请求的 System Prompt 与 tools[] 数组顺序是否按名称稳定排序，严禁在顶部插入秒级时间戳或随机 RequestID [通过]`
   };
   const sel = document.getElementById('md06-inc'), out = document.getElementById('md06-out');
   if (sel && out) { sel.addEventListener('change', () => out.textContent = m[sel.value]); out.textContent = m.preempt; }

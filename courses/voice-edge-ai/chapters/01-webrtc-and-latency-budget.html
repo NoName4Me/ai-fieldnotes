@@ -88,6 +88,6 @@
   <script src="../lesson.js"></script>
   <script src="../../../assets/catalog.js"></script>
   <script src="../../../assets/workbench.js"></script>
-  <script>(()=>{const $=id=>document.getElementById(id);function c(){const v=+$('ve01-v').value,l=+$('ve01-l').value,stt=110,tts=100,net=40;const tot=v+l+stt+tts+net;const g=tot<=650?'⚡ 极速类人对话体验（<=650ms）✅':(tot<=1000?'✅ 流畅可用（<=1000ms）':'⚠️ 明显卡顿冷场（>1s），需压低 VAD 阈值或换低 TTFT 模型！');$('ve01-out').textContent=`端到端首音延迟：${tot} ms (VAD ${v} + STT ${stt} + LLM ${l} + TTS ${tts} + Net ${net})\n体感评级：${g}`;}$('ve01-v').oninput=$('ve01-l').oninput=c;c();})();</script>
+  <script>(()=>{const $=id=>document.getElementById(id);function c(){const v=+$('ve01-v').value,l=+$('ve01-l').value,stt=110,tts=100,net=40;const tot=v+l+stt+tts+net;const g=tot<=650?'极速类人对话体验（<=650ms）[通过]':(tot<=1000?'[通过] 流畅可用（<=1000ms）':'[注意] 明显卡顿冷场（>1s），需压低 VAD 阈值或换低 TTFT 模型！');$('ve01-out').textContent=`端到端首音延迟：${tot} ms (VAD ${v} + STT ${stt} + LLM ${l} + TTS ${tts} + Net ${net})\n体感评级：${g}`;}$('ve01-v').oninput=$('ve01-l').oninput=c;c();})();</script>
 </body>
 </html>

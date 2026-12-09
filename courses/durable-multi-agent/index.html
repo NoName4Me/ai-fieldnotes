@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="深入拆解长周期多智能体与持久执行引擎：事件溯源与确定性重放（Temporal / Restate）、状态图 Checkpointer 与跨天人工审批挂起、多智能体拓扑与死循环检测、A2A 协议权限衰减、幂等键与 LIFO Saga 补偿，以及 FinOps 分级路由与预算熔断，配套 nano-durable 实战。">
+  <title>10 · 长周期多智能体与持久执行引擎 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../assets/style.css">
+  <link rel="stylesheet" href="course.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../index.html">工作台</a>
+      <a href="../../playground.html">演练场</a>
+      <a href="../../study.html">自测台</a>
+      <a href="../../builder.html" class="hide-mobile">生成器</a>
+      <a href="../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main>
+    <section class="course-hero">
+      <div class="eyebrow"><i></i> TRACK 10 / DURABLE EXECUTION &amp; MULTI-AGENT WORKFLOWS <span><a href="../../index.html">↖ 返回 AI Fieldnotes 工作台</a></span></div>
+      <div class="course-hero-grid">
+        <div>
+          <div class="course-label">DURABLE EXECUTION &amp; MULTI-AGENT ORCHESTRATION</div>
+          <h1>长周期多智能体与<br><em>持久执行引擎</em>。</h1>
+          <p>当 Agent 任务从 10 秒对话演进为跨小时、跨天的自动化审批、代码迁移与分布式协同，内存里的 <code>while True</code> 会在一次发版重启中彻底崩塌。本专题深度拆解 <strong>Temporal / Restate / LangGraph / A2A / FinOps Gateway</strong>，攻克崩溃重放、跨天挂起、Saga 补偿与预算熔断，配套零依赖 <code>nano-durable</code>。</p>
+          <div class="course-facts">
+            <span><b>8</b> 章体系深潜</span>
+            <span><b>s01→s06</b> 渐进式工程层</span>
+            <span><b>nano-durable</b> 可运行实战套件</span>
+          </div>
+          <div class="course-hero-actions">
+            <a class="primary" href="chapters/00-why-durable-execution.html">从第 00 章全景开始 →</a>
+            <a class="btn-secondary" href="../../reader.html?doc=courses/durable-multi-agent/labs/nano-durable/nano_durable.py">站内阅读 nano_durable.py 源码</a>
+          </div>
+        </div>
+        <div class="course-stamp">
+          <div class="stamp-ring">TRACK 10 <small>TEMPORAL · CHECKPOINTER · SAGA · FINOPS</small></div>
+          <div class="stamp-copy">Replay Deterministically.<br>Pause Without Threads.<br>Compensate Side Effects.<span>— Temporal / Restate / LangGraph / A2A</span></div>
+          <div class="wb-progress-wrap" data-track-progress="durable-multi-agent">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="course-disclaimer">本专题围绕生产级持久执行与多智能体编排标杆（Temporal、Restate、LangGraph Checkpointer、A2A 协议及模型 FinOps 网关）的核心不变量整理，配套零依赖 Python 3 实战套件 <code>courses/durable-multi-agent/labs/nano-durable/</code>。</div>
+    </section>
+
+    <section id="architecture" class="section course-map">
+      <div class="section-head">
+        <div><div class="kicker">SYSTEM ANATOMY / 核心架构总图</div><h2>一句话看穿 Durable Multi-Agent 的工程主干</h2></div>
+        <a class="text-link" href="chapters/01-event-sourcing-and-replay.html">直接进入 s01 第一层 →</a>
+      </div>
+      <div class="map-grid">
+        <div class="map-sidebar">
+          <span>REPLAY</span><b>Event History &amp; Replay</b><small>将编排逻辑与外部副作用严格隔离，崩溃重启跳过已完成步骤</small>
+          <span>SUSPEND</span><b>Checkpointer &amp; HITL</b><small>跨天等待人工审批时不占内存进程，收到外部 Signal 精确续跑</small>
+          <span>TOPOLOGY</span><b>Multi-Agent &amp; A2A</b><small>检测乒乓死循环，委托远端 Agent 时严格执行权限衰减与摘要压缩</small>
+          <span>FINOPS</span><b>Saga &amp; Cost Breaker</b><small>幂等键防重复扣款，失败按 LIFO 逆序补偿，预算超标即刻熔断</small>
+        </div>
+        <div class="map-diagram">
+          <div class="map-label">DURABLE MULTI-AGENT EXECUTION LIFECYCLE</div>
+          <div class="pipeline-visual">
+            <div class="pipe-node">Workflow Orchestrator (Deterministic Replay + Event History)<small>只做状态推进与决策路由，禁止直接读写时钟、随机数或外部网络</small></div>
+            <i>↓</i>
+            <div class="pipe-node">Checkpointer + Human-in-the-Loop Interrupt / Signal<small>命中高危审批自动持久化挂起，跨天收到审批信号后由任意 Worker 唤醒</small></div>
+            <i>↓</i>
+            <div class="pipe-node">Multi-Agent Router (Cycle Breaker) + A2A Permission Attenuation<small>三方权限交集防越权，子任务只回传压缩摘要保护主上下文</small></div>
+            <i>↓</i>
+            <div class="pipe-node pipe-final">Idempotent Activity + LIFO Saga Compensation + FinOps Gateway<small>所有副作用携带稳定幂等键，失败自动逆序补偿，超预算瞬间熔断</small></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div><div class="kicker">DURABILITY &amp; STATE / 持久执行与跨天挂起</div><h2>崩溃恢复哲学、事件溯源重放与状态图 Checkpointer</h2></div>
+        <span class="section-index">00 — 02</span>
+      </div>
+      <div class="chapter-list">
+        <a class="chapter" href="chapters/00-why-durable-execution.html"><span class="chapter-no">00</span><div><small>OVERVIEW · WHY DURABLE EXECUTION</small><b>为什么普通异步循环扛不住长周期 Agent？崩溃恢复与副作用不变量</b><p>剖析内存态 Agent 在 K8s 缩容、发版重启、网络超时与跨天人工审批下的四大结构性失效模式。</p></div><span class="chapter-meta">约 25 分钟 ↗</span></a>
+        <a class="chapter" href="chapters/01-event-sourcing-and-replay.html"><span class="chapter-no">01</span><div><small>LAYER S01 · EVENT SOURCING &amp; REPLAY</small><b>s01 · 事件溯源与确定性重放：Temporal / Restate 的 Workflow 与 Activity 边界</b><p>彻底搞懂为什么 LLM 调用必须封装在 Activity 中，以及 Append-Only Event History 如何保证崩溃零重复执行。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a>
+        <a class="chapter" href="chapters/02-state-graph-and-checkpointer.html"><span class="chapter-no">02</span><div><small>LAYER S02 · CHECKPOINTER &amp; HITL</small><b>s02 · 状态图 Checkpointer 与跨天人工审批挂起（Interrupt / Resume / Time-Travel）</b><p>掌握线程级状态快照、零进程占用的跨天审批挂起，以及基于历史检查点的时间旅行分叉调试。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div><div class="kicker">MULTI-AGENT &amp; SIDE EFFECTS / 多智能体拓扑、A2A 与 Saga 补偿</div><h2>多智能体防失控、跨系统 A2A 委托与分布式副作用治理</h2></div>
+        <span class="section-index">03 — 05</span>
+      </div>
+      <div class="chapter-list">
+        <a class="chapter" href="chapters/03-multi-agent-topologies.html"><span class="chapter-no">03</span><div><small>LAYER S03 · MULTI-AGENT TOPOLOGIES</small><b>s03 · 多智能体拓扑架构与防失控：Supervisor / Swarm / Handoff 与乒乓死循环检测</b><p>对比主流多 Agent 拓扑的适用边界与上下文成本，实现滑动窗口乒乓死循环检测与最大跳数熔断。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a>
+        <a class="chapter" href="chapters/04-a2a-and-task-delegation.html"><span class="chapter-no">04</span><div><small>LAYER S04 · A2A &amp; PERMISSION ATTENUATION</small><b>s04 · 跨系统 Agent 协作协议：A2A AgentCard、权限衰减与上下文摘要回传</b><p>厘清 MCP 与 A2A 的职责边界，落实“绝不越权委托”的三方交集法则与子任务噪音隔离机制。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a>
+        <a class="chapter" href="chapters/05-idempotency-locks-and-sagas.html"><span class="chapter-no">05</span><div><small>LAYER S05 · IDEMPOTENCY &amp; SAGA COMPENSATION</small><b>s05 · 分布式副作用治理：幂等键、租约锁、Outbox 与 LIFO Saga 补偿事务</b><p>解决“扣款成功但发货失败”的分布式半成品灾难，实现端到端幂等键校验与 LIFO 逆序自动回滚。</p></div><span class="chapter-meta">约 40 分钟 ↗</span></a>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div><div class="kicker">FINOPS &amp; CAPSTONE / 成本熔断与全栈闭环</div><h2>FinOps 分级路由与 nano-durable 六层实战复盘</h2></div>
+        <span class="section-index">06 — 07</span>
+      </div>
+      <div class="chapter-list">
+        <a class="chapter" href="chapters/06-budget-finops-and-routing.html"><span class="chapter-no">06</span><div><small>LAYER S06 · FINOPS &amp; COST CIRCUIT BREAKER</small><b>s06 · 生产级 FinOps 与成本熔断：模型分级路由、语义缓存与单任务预算闸门</b><p>以“单次成功任务成本”为核心指标，构建复杂度分层路由、语义缓存与防异常风暴的硬美元熔断器。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a>
+        <a class="chapter" href="chapters/07-nano-durable-capstone.html"><span class="chapter-no">07</span><div><small>CAPSTONE · NANO-DURABLE INTEGRATED</small><b>从 0 到 1 复刻 nano-durable：六层闭环与 Temporal / Restate / LangGraph 选型决策树</b><p>一键跑通 nano-durable 全六层不变量与跨专题端到端参考架构，掌握企业级编排框架选型红线。</p></div><span class="chapter-meta">约 40 分钟 ↗</span></a>
+      </div>
+    </section>
+
+    <section class="course-bottom">
+      <div><div class="kicker">BUILD TO UNDERSTAND</div><h2>理论透彻，更要<em>亲手跑通 nano-durable 实战闭环。</em></h2></div>
+      <div><p>每一章对应 <code>courses/durable-multi-agent/labs/nano-durable/nano_durable.py</code> 中的一层独立可测机制（支持 <code>--stage s01..s06</code> 分阶段运行），并可进一步运行 <code>labs/end-to-end-agent-stack/</code> 体验跨专题全栈联动。</p><a href="chapters/07-nano-durable-capstone.html">直达第 07 章全栈合体复盘 →</a></div>
+    </section>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> Track 10 长周期多智能体与持久执行引擎</span>
+    <span><a href="../../graph.html">查看全栈知识图谱 →</a> · <a href="../../index.html">工作台首页 ↑</a></span>
+  </footer>
+  <script src="../../assets/catalog.js"></script>
+  <script src="../../assets/workbench.js"></script>
+</body>
+</html>

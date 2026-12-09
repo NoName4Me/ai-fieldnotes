@@ -134,7 +134,7 @@
   → VerifierAgent 接入同一沙箱容器，连续抓取 8 次 DOM 快照与接口报文（产生 42,000 tok 原始观测，全部隔离在子会话内）`,
     `[VerifierAgent 完结返回] 向主会话仅回填 95 Token 结构化结论：
   Observation: {"passed": false, "issue": "满减券金额大于商品总额时应付金额出现负数 -5.00"}
-[CodeActAgent · 主上下文仅 6.3k tok！] 立即补上 max(0, total - coupon) 全绿收工 ✅`
+[CodeActAgent · 主上下文仅 6.3k tok！] 立即补上 max(0, total - coupon) 全绿收工 [通过]`
   ];
   document.querySelectorAll('#oh06-tabs .step-tab').forEach((b, i) => {
     b.addEventListener('click', () => {

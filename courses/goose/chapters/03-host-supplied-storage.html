@@ -134,8 +134,8 @@ def run_until_yield(engine: OiKitStateMachine, storage: HostStorageProtocol, ses
   <script>
 (() => {
   const m = {
-    mem: `[InMemoryDictStore] 零磁盘垃圾文件，单测直接检查 snapshot["phase"] 与消息列表，10ms 跑完百组边界用例 ✅`,
-    pg: `[EncryptedPostgresStore] Worker-1 执行前 2 步后挂起释放内存；审批回调到达网关路由至全新的 Worker-7 → load(session_id) 完整还原上下文接着执行第 3 步 ✅`
+    mem: `[InMemoryDictStore] 零磁盘垃圾文件，单测直接检查 snapshot["phase"] 与消息列表，10ms 跑完百组边界用例 [通过]`,
+    pg: `[EncryptedPostgresStore] Worker-1 执行前 2 步后挂起释放内存；审批回调到达网关路由至全新的 Worker-7 → load(session_id) 完整还原上下文接着执行第 3 步 [通过]`
   };
   const sel = document.getElementById('gs03-store');
   const out = document.getElementById('gs03-out');

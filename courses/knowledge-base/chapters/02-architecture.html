@@ -152,8 +152,8 @@
 <script src="../lesson.js"></script><script src="../../../assets/catalog.js"></script><script src="../../../assets/workbench.js"></script><script>
 (() => {
   const m = {
-    ingest: `[三面隔离生效] 异步摄取 Worker 队列自动削峰限流，在线查询面独立部署无资源争抢 → 全公司员工实时问答 P99 延迟保持 < 800ms 零抖动 ✅`,
-    acl: `[控制面秒级同步] 权限策略版本号递增并实时下发查询面 ACL 过滤层 → 该用户下一次检索请求即刻零召回涉密财务文档 ✅`
+    ingest: `[三面隔离生效] 异步摄取 Worker 队列自动削峰限流，在线查询面独立部署无资源争抢 → 全公司员工实时问答 P99 延迟保持 < 800ms 零抖动 [通过]`,
+    acl: `[控制面秒级同步] 权限策略版本号递增并实时下发查询面 ACL 过滤层 → 该用户下一次检索请求即刻零召回涉密财务文档 [通过]`
   };
   const sel = document.getElementById('kb02-scn'), out = document.getElementById('kb02-out');
   if (sel && out) { sel.addEventListener('change', () => out.textContent = m[sel.value]); out.textContent = m.ingest; }

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>07 · 从 0 到 1 复刻 nano-durable：六层闭环与 Temporal / Restate / LangGraph 选型决策树 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../../index.html">工作台</a>
+      <a href="../../../playground.html">演练场</a>
+      <a href="../../../study.html">自测台</a>
+      <a href="../../../builder.html" class="hide-mobile">生成器</a>
+      <a href="../../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav" aria-label="章节目录"></aside>
+    <article class="lesson">
+      <div class="lesson-head">
+        <div class="lesson-kicker">CAPSTONE · NANO-DURABLE INTEGRATED</div>
+        <h1>从 0 到 1 复刻 nano-durable：六层闭环与 Temporal / Restate / LangGraph 选型决策树</h1>
+        <p class="lead">把前六章的全部工程不变量汇聚到一份 260 行零依赖 Python 代码中一键实跑，并给出生产级编排框架的客观选型决策矩阵。</p>
+      </div>
+      <h2 id="sec-1">一、主流持久执行与多智能体框架选型矩阵</h2>
+<table><thead><tr><th>框架 / 引擎</th><th>核心持久化模型</th><th>最擅长场景</th><th>主要工程代价</th></tr></thead><tbody>
+             <tr><td><strong>Temporal</strong></td><td>Event Sourcing + 确定性重放</td><td>跨天/跨周核心业务、金融/运维级高可靠长流程</td><td>需独立部署 Cluster，Workflow 确定性约束严格</td></tr>
+             <tr><td><strong>Restate</strong></td><td>轻量级 Durable Execution + 虚拟对象</td><td>边缘/微服务低延迟长流程、状态对象并发锁</td><td>生态相对 Temporal 更年轻</td></tr>
+             <tr><td><strong>LangGraph</strong></td><td>Graph Superstep Checkpointer</td><td>以 LLM 状态图与人工审批为核心的 AI 应用</td><td>跨异构微服务与分布式 Saga 能力弱于 Temporal</td></tr>
+             <tr><td><strong>自研轻量 Journal</strong></td><td>PostgreSQL / SQLite 幂等日志表</td><td>中小型团队、步骤数 &lt; 10 的固定流水线</td><td>需自行维护租约锁、重试队列与监控面板</td></tr>
+             </tbody></table>
+<h2 id="sec-2">二、一键运行 nano-durable 与跨专题端到端参考架构</h2>
+<pre><code class="language-bash"># 1. 运行 Track 10 全部 6 个演进阶段（s01 -&gt; s06）
+python3 courses/durable-multi-agent/labs/nano-durable/nano_durable.py --stage all
+
+# 2. 验证 6 条核心不变量单元测试
+python3 -m unittest discover -s courses/durable-multi-agent/labs/nano-durable -v
+
+# 3. 进阶：运行跨专题端到端参考架构（融合 Track 01 + 05 + 06 + 10）
+python3 labs/end-to-end-agent-stack/e2e_agent_stack.py
+python3 -m unittest discover -s labs/end-to-end-agent-stack -v</code></pre>
+             <p>推荐延伸阅读：<a href="../../../reader.html?doc=docs/system-design-drills.md">高阶 AI 系统设计架构评审 8 道实战剧本 →</a></p>
+      <h2 id="checkpoint">自测检查点</h2>
+      <div class="checkpoint">
+        <p><strong>自测检查点：</strong>如果你的团队正在构建一个既包含 5 步 LLM 对话状态流转、又涉及跨天人工审批和外部支付系统扣款的生产级 Agent，你会如何组合选型架构？</p>
+        <details>
+          <summary>点击核对参考答案与工程要点</summary>
+          <p>推荐分层组合：外层长周期生命周期、定时器、跨天 Signal 与 Saga 补偿交由 Temporal/Restate（或持久化任务队列 + 幂等表）保障零丢失与零重复副作用；内层每一步 LLM 推理与工具调用封装为独立 Activity，并通过 FinOps 网关执行复杂度分级路由、Prefix Cache 亲和与单任务硬美元预算熔断。</p>
+        </details>
+      </div>
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> Track 10 长周期多智能体与持久执行引擎</span>
+    <span><a href="../index.html">返回 Track 10 总览 ↑</a></span>
+  </footer>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../lesson.js"></script>
+</body>
+</html>
