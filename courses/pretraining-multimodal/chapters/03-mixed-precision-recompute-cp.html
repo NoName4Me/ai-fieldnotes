@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>03 · s03 · 混合精度、激活重计算与 Ring Attention · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 12 · CHAPTER 03 · LAYER S03</div>
+        <h1>s03 · 混合精度、激活重计算与长序列 Context Parallel（Ring Attention）</h1>
+        <p class="lesson-lead">就算用 ZeRO-3 把静态权重压进了显存，一旦把上下文拉到 128K，反向传播所需的中间激活值会瞬间撑爆 HBM。这就需要 Selective Recompute 与 Context Parallel 联手兜底。</p>
+      </div>
+
+      <h2>1. 激活显存去哪了：选择性重计算（Selective Recompute）</h2>
+      <p>如果对每一层做全量激活重计算（Full Activation Checkpointing），反向时要把整层前向重新算一遍，会白白损失约 <strong>33%</strong> 的算力吞吐；但如果不重计算，注意力分数矩阵和 Softmax 输出占用极高。</p>
+      <ul>
+        <li><strong>Selective Activation Checkpointing</strong>：只丢弃“显存极大、计算极便宜”的部分（如 Attention Softmax/Dropout 中间张量、LayerNorm、SwiGLU 门控激活），而把昂贵的线性投影矩阵输出保留下来。</li>
+        <li>实测结果（可用 <code>nano_pretrain.py --stage s03</code> 验证）：仅付出约 **8%** 的重算 FLOPs 代价，就能砍掉 **70%** 以上的激活显存。</li>
+      </ul>
+
+      <h2>2. FP8 混合精度与 Delayed Scaling</h2>
+      <p>在 H100/B200 上开启 FP8（E4M3 前向、E5M2 反向）可将 Tensor Core 峰值翻倍，但 FP8 动态范围极窄，容易溢出变 NaN。NVIDIA TransformerEngine 采用 <strong>Delayed Scaling</strong>：记录过去 $K$ 步张量的最大绝对值（amax）历史，提前计算下一轮的缩放因子，避免每步同步统计 amax 拖慢 Kernel。</p>
+
+      <h2>3. Context Parallel（Ring Attention）</h2>
+      <p>当单条序列长到 128K–1M 时，单张卡甚至装不下切分后的激活值。<strong>Context Parallelism (CP)</strong> 把序列维度沿 $CP$ 张卡切分（每卡只存 $S / CP$ 个 Token），并通过环形点对点传递（Ring Attention）一边计算本卡 Q 与当前 K/V 块的 FlashAttention，一边异步把下一块 K/V 传给下一张卡，实现计算与通信完全 Overlap。</p>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">在 128K 长上下文预训练中，为什么推荐优先使用 Selective Activation Checkpointing 而不是 Full Activation Checkpointing？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>Full Recompute 会在反向传播时重算整层所有 GEMM，带来约 33% 的额外算力开销；而 Selective Recompute 只针对“显存占用大但重算代价小”的逐元素/Softmax/Attention 激活进行重算，以约 8% 的算力代价即可削减超过 70% 的激活显存，显著提升有效 MFU。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

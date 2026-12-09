@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f5f7fa">
-  <meta name="description" content="AI Fieldnotes 全栈 AI 系统知识图谱与学习路线规划器：覆盖全部 12 大工程域、18 门独立课程与 AI 全栈通才 4 阶段成长路线，实时联动本地掌握进度。">
+  <meta name="description" content="AI Fieldnotes 全栈 AI 系统知识图谱与学习路线规划器：覆盖全部 13 大工程域、19 门独立课程与 AI 全栈通才 4 阶段成长路线，实时联动本地掌握进度。">
   <title>知识图谱与学习路线 · AI Fieldnotes</title>
   <link rel="stylesheet" href="assets/style.css">
   <link rel="stylesheet" href="assets/lesson.css">
@@ -120,9 +120,9 @@
 
   <main class="gr-main">
     <section class="gr-hero">
-      <div class="badge accent" style="margin-bottom:8px;">KNOWLEDGE GRAPH &amp; GENERALIST ROADMAP · 12 DOMAINS · 18 COURSES</div>
+      <div class="badge accent" style="margin-bottom:8px;">KNOWLEDGE GRAPH &amp; GENERALIST ROADMAP · 13 DOMAINS · 19 COURSES</div>
       <h1>全栈 AI 系统<em>知识图谱与路线规划器</em></h1>
-      <p>覆盖全站 12 大工程域、18 门独立课程与 180 篇讲义：按「AI 全栈通才 4 阶段主修路径」推进，或点击下方跨领域工程支柱点亮从硬件算力到持久多智能体的依赖脉络。</p>
+      <p>覆盖全站 13 大工程域、19 门独立课程与 188 篇讲义：按「AI 全栈通才 4 阶段主修路径」推进，或点击下方跨领域工程支柱点亮从硬件算力到预训练多模态的依赖脉络。</p>
     </section>
 
     <!-- SECTION 1: 4-PHASE AI GENERALIST ROADMAP -->
@@ -141,7 +141,7 @@
     <section class="gr-section">
       <div class="gr-section-head">
         <div>
-          <h2>2. 全站 12 域核心工程支柱图谱（点击支柱或节点高亮依赖链）</h2>
+          <h2>2. 全站 13 域核心工程支柱图谱（点击支柱或节点高亮依赖链）</h2>
           <p>同一底层机制往往横跨多门课程——点选 8 大核心支柱即可穿透所有相关讲义。</p>
         </div>
       </div>
@@ -176,9 +176,11 @@
                 <path class="gr-edge" data-from="mem" data-to="rlvr" d="M 555 250 L 555 284"/>
                 <path class="gr-edge" data-from="harness" data-to="rlvr" d="M 355 162 C 420 220, 465 252, 510 284"/>
                 <path class="gr-edge" data-from="eval" data-to="rlvr" d="M 695 62 C 745 160, 740 245, 675 284"/>
-                <path class="gr-edge" data-from="md" data-to="fn" d="M 225 338 L 225 370"/>
-                <path class="gr-edge" data-from="md" data-to="hw" d="M 330 338 L 470 370"/>
-                <path class="gr-edge" data-from="rlvr" data-to="hw" d="M 595 338 L 595 370"/>
+                <path class="gr-edge" data-from="md" data-to="fn" d="M 190 338 L 225 370"/>
+                <path class="gr-edge" data-from="md" data-to="hw" d="M 250 338 L 470 370"/>
+                <path class="gr-edge" data-from="rlvr" data-to="hw" d="M 420 338 L 520 370"/>
+                <path class="gr-edge" data-from="rlvr" data-to="ptm" d="M 526 311 L 542 311"/>
+                <path class="gr-edge" data-from="ptm" data-to="hw" d="M 650 338 L 620 370"/>
                 <path class="gr-edge" data-from="kb" data-to="fn" d="M 165 250 C 125 305, 140 348, 175 370"/>
               </g>
 
@@ -231,16 +233,21 @@
                 <text x="166" y="40" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)" font-size="10">Mem0 冲突消解 · Graphiti 双时态 · Letta 分页</text>
               </g>
 
-              <!-- L2: Inference Deployment & Post-Training -->
+              <!-- L2: Inference Deployment, Post-Training & Pretraining -->
               <g class="gr-node" data-id="md" transform="translate(88,284)">
-                <rect width="320" height="54" rx="10" fill="var(--bg-subtle)" stroke="var(--line-strong)" stroke-width="1.3"/>
-                <text x="160" y="22" text-anchor="middle" fill="var(--ink)" font-size="12.5" font-weight="700">04 · DeepSeek Flash 推理与部署 (8章)</text>
-                <text x="160" y="40" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)" font-size="10">CED/CSA2 KV · 算卡 · PD 分离 · vLLM/SGLang</text>
+                <rect width="210" height="54" rx="10" fill="var(--bg-subtle)" stroke="var(--line-strong)" stroke-width="1.3"/>
+                <text x="105" y="22" text-anchor="middle" fill="var(--ink)" font-size="11.8" font-weight="700">04 · Flash 推理部署 (8章)</text>
+                <text x="105" y="40" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)" font-size="9.2">CSA2 · PD 分离 · vLLM</text>
               </g>
-              <g class="gr-node" data-id="rlvr" transform="translate(428,284)">
-                <rect width="332" height="54" rx="10" fill="var(--bg-subtle)" stroke="var(--line-strong)" stroke-width="1.3"/>
-                <text x="166" y="22" text-anchor="middle" fill="var(--ink)" font-size="12.5" font-weight="700">07 · 后训练与 Agent RL 数据飞轮 (8章)</text>
-                <text x="166" y="40" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)" font-size="10">RFT · QLoRA 显存 · DPO/GRPO · verl 选型</text>
+              <g class="gr-node" data-id="rlvr" transform="translate(310,284)">
+                <rect width="216" height="54" rx="10" fill="var(--bg-subtle)" stroke="var(--line-strong)" stroke-width="1.3"/>
+                <text x="108" y="22" text-anchor="middle" fill="var(--ink)" font-size="11.8" font-weight="700">07 · 后训练 RLVR (8章)</text>
+                <text x="108" y="40" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)" font-size="9.2">RFT · QLoRA · GRPO/verl</text>
+              </g>
+              <g class="gr-node" data-id="ptm" transform="translate(540,284)">
+                <rect width="220" height="54" rx="10" fill="var(--bg-subtle)" stroke="var(--accent-border)" stroke-width="1.4"/>
+                <text x="110" y="22" text-anchor="middle" fill="var(--ink)" font-size="11.8" font-weight="700">12 · 预训练与多模态 (8章)</text>
+                <text x="110" y="40" text-anchor="middle" fill="var(--muted)" font-family="var(--mono)" font-size="9.2">3D 并行 · CP · DiT Flow</text>
               </g>
 
               <!-- L1: Foundations & Hardware Kernels -->
@@ -296,7 +303,7 @@
 
   <footer>
     <span>AI Fieldnotes <b>·</b> 全栈 AI 系统知识图谱与路线规划器</span>
-    <span><a href="playground.html">进入沙箱演练场 →</a> · <a href="study.html">进入 182 题自测台 →</a></span>
+    <span><a href="playground.html">进入沙箱演练场 →</a> · <a href="study.html">进入 190 题自测台 →</a></span>
   </footer>
 
   <script src="assets/catalog.js"></script>
@@ -350,14 +357,14 @@
           code: 'PHASE 04 · 模型进化与架构师闭环',
           title: '具备后训练飞轮视角与 Staff 级系统设计力',
           desc: '从轨迹拒绝采样、QLoRA 到 GRPO/RLVR 打通数据飞轮，最后用 8 道生产级架构评审题完成全栈通才闭环。',
-          trackIds: ['post-training'],
+          trackIds: ['post-training', 'pretraining-multimodal'],
           chips: [
             { label: '主修 · 07 后训练与 Agent RLVR', href: 'courses/post-training/index.html', core: true },
-            { label: '主修 · 架构评审 8 道剧本', href: 'reader.html?doc=docs/system-design-drills.md', core: true },
-            { label: '规划中 · 预训练 3D 并行 / 生成式多模态', planned: true }
+            { label: '主修 · 12 预训练 3D 并行与多模态生成', href: 'courses/pretraining-multimodal/index.html', core: true },
+            { label: '主修 · 架构评审 8 道剧本', href: 'reader.html?doc=docs/system-design-drills.md', core: true }
           ],
-          verifyLabel: '验收：独立推导 8 题容量速算与 182 题检查点',
-          verifyLink: { text: '前往 182 题自测台 →', href: 'study.html' }
+          verifyLabel: '验收：独立推导 8 题容量速算与 190 题检查点',
+          verifyLink: { text: '前往 190 题自测台 →', href: 'study.html' }
         }
       ];
 
@@ -430,7 +437,7 @@
         {
           id: 'rlvr',
           label: '06 · 轨迹数据飞轮与后训练 RLVR',
-          nodes: ['rlvr', 'eval', 'harness', 'md'],
+          nodes: ['rlvr', 'ptm', 'eval', 'harness', 'md'],
           desc: '把线上 Harness 轨迹变成专属小模型：拒绝采样 RFT、QLoRA 显存精算、DPO/SimPO 与无 Critic 的 GRPO/RLVR 组内优势优化。',
           links: [
             { title: '07 · 轨迹拒绝采样（RFT）与防数据污染', path: 'courses/post-training/chapters/01-trajectory-rejection-sampling.html' },
@@ -631,7 +638,7 @@
       const nodeToPillar = {
         ap: 'protocols', durable: 'durable', eval: 'eval',
         harness: 'cache', gui: 'multimodal', voice: 'multimodal',
-        kb: 'memory', mem: 'memory', md: 'cache', rlvr: 'rlvr', fn: 'sandbox', hw: 'cache'
+        kb: 'memory', mem: 'memory', md: 'cache', rlvr: 'rlvr', ptm: 'rlvr', fn: 'sandbox', hw: 'cache'
       };
       document.querySelectorAll('#gr-svg .gr-node').forEach(n => {
         n.addEventListener('click', () => selectPillar(nodeToPillar[n.dataset.id] || 'cache'));

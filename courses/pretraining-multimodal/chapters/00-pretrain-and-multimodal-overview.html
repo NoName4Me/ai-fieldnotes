@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>00 · 预训练与生成式多模态全景：Scaling Laws 与表征统一 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 12 · CHAPTER 00 · OVERVIEW</div>
+        <h1>预训练与生成式多模态全景：Scaling Laws、Data Mix 与表征统一</h1>
+        <p class="lesson-lead">如果说推理（Track 04/11）解决的是“算得快”，后训练（Track 07）解决的是“对齐与推理激发”，那么预训练（Pretraining）决定的就是模型世界知识与表征空间的绝对天花板。</p>
+      </div>
+
+      <h2>1. Scaling Laws 演进：从 Chinchilla 最优到推理侧“过度训练”</h2>
+      <p>预训练总浮点计算量满足经典近似公式：$C \approx 6 N D$（其中 $N$ 为非嵌入参数量，$D$ 为训练 Token 数，前向 $2ND$ + 反向 $4ND$）。</p>
+      <ul>
+        <li><strong>Chinchilla 训练最优法则（Training-Optimal）</strong>：在固定算力预算 $C$ 下，损失最小的配比约为 $D \approx 20 N$。例如训练一个 70B 参数模型，训练最优 Token 数约为 $1.4\text{T}$。</li>
+        <li><strong>现代推理友好范式（Inference-Optimal / Over-training）</strong>：实际线上服务每天要跑海量推理请求，小模型跑长训练比大模型跑短训练划算得多。于是 Llama 3 8B 喂了 $15\text{T}$ Tokens（$D/N \approx 1875$），把算力账从“训练期一次性支出”成功转移成“长期推理省钱”。</li>
+      </ul>
+
+      <h2>2. 为什么预训练与生成式多模态走向统一？</h2>
+      <p>早期多模态是“各管各的”：文本用自回归 Transformer，图像生成用 U-Net 扩散模型，图文理解靠一个线性 Projector 把 CLIP 特征硬拼给 LLM。而现代前沿系统正在两条路径上收敛：</p>
+      <table>
+        <thead>
+          <tr><th>范式</th><th>核心结构</th><th>代表系统</th><th>工程优势与瓶颈</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Early-Fusion 自回归</strong></td><td>图像/音频离散化或连续 Patch 与文本在同一序列交错</td><td>Gemini / Chameleon / Qwen-VL</td><td>天然支持任意图文交错推理与工具调用；需解决跨模态梯度尺度冲突</td></tr>
+          <tr><td><strong>DiT + Flow Matching</strong></td><td>用 Transformer 替代 U-Net，在潜空间沿直线速度场去噪</td><td>FLUX / Sora / Wan / Seedance</td><td>支持时空序列 3D/CP 并行，高分辨率视频扩展性远胜卷积 U-Net</td></tr>
+        </tbody>
+      </table>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">为什么现代开源小模型（如 7B/8B 级别）普遍违背 Chinchilla 的 $D \approx 20 N$ 配比，反而喂入高达 $10\text{T}\text{–}15\text{T}$ Tokens？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>Chinchilla 法则优化的是“固定训练算力预算下的最低 Loss”，假设模型只看训练成本；但在真实生产中，一个被广泛部署的模型生命周期内推理调用的总 FLOPs 往往远超训练 FLOPs。用更大比例的 Token 过度训练（Over-training）一个更小的模型，可以换取推理期更低的显存占用、更高的 HBM 吞吐和更便宜的单次调用成本。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

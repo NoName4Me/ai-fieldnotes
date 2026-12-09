@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="系统拆解大模型预训练、3D 并行与多模态生成架构：Chinchilla Scaling Laws、MinHash 去重与 BPE Token 税、DP/ZeRO/TP/1F1B PP 3D 并行、FP8 与 Ring Attention、万卡集群异步快照与 ViT/DiT/Flow Matching。">
+  <title>12 · 大模型预训练、3D 并行与多模态生成架构 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../assets/style.css">
+  <link rel="stylesheet" href="course.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../index.html">工作台</a>
+      <a href="../../playground.html">演练场</a>
+      <a href="../../study.html">自测台</a>
+      <a href="../../builder.html" class="hide-mobile">生成器</a>
+      <a href="../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main>
+    <section class="course-hero">
+      <div class="eyebrow"><i></i> TRACK 12 / PRETRAINING, 3D PARALLELISM &amp; MULTIMODAL GENERATION <span><a href="../../index.html">↖ 返回 AI Fieldnotes 工作台</a></span></div>
+      <div class="course-hero-grid">
+        <div>
+          <div class="course-label">SCALING LAWS · 3D MESH · DIT &amp; FLOW MATCHING</div>
+          <h1>大模型预训练、3D 并行与<br><em>多模态生成架构</em>。</h1>
+          <p>怎么用 <i>C</i> ≈ 6<i>ND</i> 算清预算、为什么中文在糟糕分词器下会多付 2 倍算力税、1024 张卡如何拆出最优 DP×TP×PP×CP 网格，以及 DiT + Flow Matching 如何用直线速度场统一图像与视频生成？本专题配套零依赖 <code>nano-pretrain</code> 六层模拟器。</p>
+          <div class="course-facts">
+            <span><b>8</b> 章硬核深潜</span>
+            <span><b>s01→s06</b> 渐进式预训练层</span>
+            <span><b>nano-pretrain</b> 可运行模拟器</span>
+          </div>
+          <div class="course-hero-actions">
+            <a class="primary" href="chapters/00-pretrain-and-multimodal-overview.html">从第 00 章全景开始 →</a>
+            <a class="btn-secondary" href="../../reader.html?doc=courses/pretraining-multimodal/labs/nano-pretrain/nano_pretrain.py">站内阅读 nano_pretrain.py 源码</a>
+          </div>
+        </div>
+        <div class="course-stamp">
+          <div class="stamp-ring">TRACK 12 <small>SCALING · 3D PARALLEL · CP · DIT FLOW</small></div>
+          <div class="stamp-copy">Shard Weights.<br>Overlap Collectives.<br>Unify Modalities.<span>— Pretraining Systems Engineering</span></div>
+          <div class="wb-progress-wrap" data-track-progress="pretraining-multimodal">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="course-disclaimer">本专题聚焦大规模预训练与生成式多模态系统的底层不变式，配套零依赖 Python 3 数值与通信验证套件 <code>courses/pretraining-multimodal/labs/nano-pretrain/</code>。</div>
+    </section>
+
+    <section id="architecture" class="section course-map">
+      <div class="section-head">
+        <div><div class="kicker">PRETRAINING STACK / 四层分布式训练与生成主线</div><h2>从数据 Token 税、3D 并行网格到万卡容错与多模态 DiT</h2></div>
+        <a class="text-link" href="chapters/01-data-pipeline-and-tokenizer.html">直接进入 s01 第一层 →</a>
+      </div>
+      <div class="map-grid">
+        <div class="map-sidebar">
+          <span>DATA</span><b>Scaling Laws 与分词器</b><small>Chinchilla 最优分配与 BPE 压缩率对有效序列成本的直接杠杆</small>
+          <span>3D MESH</span><b>DP / TP / PP / CP 网格</b><small>ZeRO-3 分片、Megatron 列行切分、1F1B 气泡与 Ring Attention</small>
+          <span>GOODPUT</span><b>异步快照与稳态防爆</b><small>Z-Loss、梯度裁剪与双缓冲异步 Checkpoint 守住万卡有效训练率</small>
+          <span>MULTIMODAL</span><b>ViT、DiT 与 Flow Matching</b><small>时空 Patchify、Early-Fusion 原生多模态与直线常微分方程生成</small>
+        </div>
+        <div class="map-diagram">
+          <div class="map-label">DISTRIBUTED PRETRAINING &amp; MULTIMODAL GENERATION PIPELINE</div>
+          <div class="pipeline-visual">
+            <div class="pipe-node">s01 · 数据配比、MinHash LSH 去重与 BPE Tokenizer<small>把万亿 Raw Token 洗成高信噪比 Packing 序列，决定模型能力上限</small></div>
+            <i>↓</i>
+            <div class="pipe-node">s02 / s03 · 3D 并行网格 (ZeRO + TP + 1F1B PP + Ring CP) &amp; 选择性重计算<small>把 70B–400B 参数、优化器与 128K 长序列激活装进集群 HBM</small></div>
+            <i>↓</i>
+            <div class="pipe-node">s04 · 集群容错、Loss Spike 抑制与异步 Checkpointing<small>在数小时一次的硬件故障下把 Cluster Goodput 稳在 85%+ 以上</small></div>
+            <i>↓</i>
+            <div class="pipe-node pipe-final">s05 / s06 · ViT / DiT / Flow Matching 与 Megatron-Core / TorchTitan 选型<small>把文本自回归底座扩展到图像/视频原生生成，完成全栈训练栈决策</small></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div><div class="kicker">DATA &amp; 3D PARALLEL / 缩放定律、分词器与 3D 并行</div><h2>从 Scaling Laws、数据清洗到 DP/TP/PP 并行通信解剖</h2></div>
+        <span class="section-index">00 — 02</span>
+      </div>
+      <div class="chapter-list">
+        <a class="chapter" href="chapters/00-pretrain-and-multimodal-overview.html"><span class="chapter-no">00</span><div><small>OVERVIEW · SCALING &amp; UNIFICATION</small><b>预训练与生成式多模态全景：Scaling Laws、Data Mix 与表征统一</b><p>厘清 Pretraining 与 Post-Training 的边界、Chinchilla vs 推理侧过度训练，以及自回归与扩散模型的融合。</p></div><span class="chapter-meta">约 25 分钟 ↗</span></a>
+        <a class="chapter" href="chapters/01-data-pipeline-and-tokenizer.html"><span class="chapter-no">01</span><div><small>LAYER S01 · DATA &amp; TOKENIZER</small><b>s01 · 数据工程与分词器内核：MinHash 去重、质量过滤与 BPE Token 税</b><p>用定量方法拆解万亿 Token 去重流水线与中文/代码词表压缩率对注意力 $O(N^2)$ 成本的乘数效应。</p></div><span class="chapter-meta">约 30 分钟 ↗</span></a>
+        <a class="chapter" href="chapters/02-3d-parallelism-dp-tp-pp.html"><span class="chapter-no">02</span><div><small>LAYER S02 · 3D PARALLELISM</small><b>s02 · 分布式 3D 并行通信：ZeRO-1/2/3、Megatron TP 与 1F1B 流水线气泡</b><p>手算混合精度 16B/参数 显存账本，对比机内 TP AllReduce 与跨机 1F1B 流水线气泡率。</p></div><span class="chapter-meta">约 40 分钟 ↗</span></a>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div><div class="kicker">MEMORY, STABILITY &amp; DIT / 混合精度、万卡容错与多模态生成</div><h2>选择性重计算、Ring Attention、集群稳态与 DiT / Flow Matching</h2></div>
+        <span class="section-index">03 — 05</span>
+      </div>
+      <div class="chapter-list">
+        <a class="chapter" href="chapters/03-mixed-precision-recompute-cp.html"><span class="chapter-no">03</span><div><small>LAYER S03 · FP8, RECOMPUTE &amp; CP</small><b>s03 · 混合精度、激活重计算与长序列 Context Parallel（Ring Attention）</b><p>为什么 128K 序列会瞬间炸掉激活显存？掌握 Selective Recompute 与环形 KV 传递的零显存膨胀解法。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a>
+        <a class="chapter" href="chapters/04-cluster-fault-tolerance-and-stability.html"><span class="chapter-no">04</span><div><small>LAYER S04 · FAULT TOLERANCE &amp; GOODPUT</small><b>s04 · 万卡集群容错、异步 Checkpointing 与 Loss Spike 稳定性治理</b><p>推导集群 MTBF 缩水公式、异步双缓冲快照对 Goodput 的拉升，以及 Z-Loss / QK-Norm 防发散手段。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a>
+        <a class="chapter" href="chapters/05-vit-dit-and-flow-matching.html"><span class="chapter-no">05</span><div><small>LAYER S05 · VIT, DIT &amp; FLOW MATCHING</small><b>s05 · 视觉与多模态生成内核：ViT Patchify、Early-Fusion 与 DiT Flow Matching</b><p>从图像/视频时空 Patch 切分出发，对比离散 Token 自回归与连续潜空间 Flow Matching 直线采样。</p></div><span class="chapter-meta">约 40 分钟 ↗</span></a>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div><div class="kicker">FRAMEWORKS &amp; CAPSTONE / 开源训练栈横评与合体实战</div><h2>Megatron-Core / TorchTitan / DeepSpeed 选型与 nano-pretrain</h2></div>
+        <span class="section-index">06 — 07</span>
+      </div>
+      <div class="chapter-list">
+        <a class="chapter" href="chapters/06-pretrain-frameworks-landscape.html"><span class="chapter-no">06</span><div><small>LAYER S06 · PRETRAIN FRAMEWORKS</small><b>s06 · 主流开源训练栈横评：Megatron-Core / DeepSpeed / PyTorch TorchTitan / Nanotron</b><p>按 GPU 集群规模、模型架构与团队工程栈，给出可落地的训练框架选型矩阵。</p></div><span class="chapter-meta">约 30 分钟 ↗</span></a>
+        <a class="chapter" href="chapters/07-nano-pretrain-capstone.html"><span class="chapter-no">07</span><div><small>CAPSTONE · NANO-PRETRAIN INTEGRATED</small><b>从 0 到 1 复刻 nano-pretrain：六层训练模拟器与万卡训练排障决策树</b><p>一键跑通六层数值与通信单测，整理 MFU 过低、OOM 与 Loss Spike 的生产排障 SOP。</p></div><span class="chapter-meta">约 30 分钟 ↗</span></a>
+      </div>
+    </section>
+
+    <section class="course-bottom">
+      <div><div class="kicker">COMPLETE THE GENERALIST LOOP</div><h2>从推理到底座训练，<em>打通 AI 工程师的最后一块拼图。</em></h2></div>
+      <div><p>每一章对应 <code>courses/pretraining-multimodal/labs/nano-pretrain/nano_pretrain.py</code> 中的一层独立可测模拟器（支持 <code>--stage s01..s06</code>），零 GPU 依赖即可验证 3D 并行显存、Goodput 与 Flow Matching。</p><a href="chapters/07-nano-pretrain-capstone.html">直达第 07 章实战合体复盘 →</a></div>
+    </section>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> Track 12 大模型预训练、3D 并行与多模态生成架构</span>
+    <span><a href="../../graph.html">查看全栈知识图谱 →</a> · <a href="../../index.html">工作台首页 ↑</a></span>
+  </footer>
+  <script src="../../assets/catalog.js"></script>
+  <script src="../../assets/workbench.js"></script>
+</body>
+</html>

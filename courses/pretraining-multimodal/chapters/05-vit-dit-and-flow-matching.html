@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>05 · s05 · ViT、DiT 与 Flow Matching 多模态生成 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 12 · CHAPTER 05 · LAYER S05</div>
+        <h1>s05 · 视觉与多模态生成内核：ViT Patchify、Early-Fusion 与 DiT Flow Matching</h1>
+        <p class="lesson-lead">当文本 Transformer 的工程底座成熟后，图像、音频与视频如何无缝接入同一套多模态系统？关键在于把二维/三维时空信号切分成统一 Token，并用 Flow Matching 取代早期繁琐的随机微分扩散采样。</p>
+      </div>
+
+      <h2>1. 时空 Patchify 与 Early-Fusion 原生多模态</h2>
+      <p>与早期把独立 CLIP 图像编码器拼接到 LLM 前面的 Late-Fusion（如 LLaVA）不同，现代原生多模态模型趋向 <strong>Early-Fusion</strong>：</p>
+      <ul>
+        <li><strong>图像 Patchify</strong>：将 $H \times W$ 图像（或 VAE 潜空间特征图）按 $P \times P$ 切块映射为线性向量，例如 $1024 \times 1024$ 按 $P=16$ 切分得到 <strong>4096</strong> 个视觉 Token。</li>
+        <li><strong>视频时空 3D Patchify</strong>：将 $F$ 帧视频按时间步长 $T_s$ 压缩（如 3D Causal VAE），64 帧 $512 \times 512$ 视频在 $T_s=4, P=16$ 下共产生 $(64/4) \times (512/16)^2 = 16384$ 个时空 Token，直接与文本 Token 混排（Interleaved）送入同一套 Transformer 骨干。</li>
+        <li><strong>双向 vs 因果掩码</strong>：理解类文本仍用 Causal Mask，而生成类视觉潜空间块内采用 Full/Bidirectional Attention，配合 3D RoPE 编码时空坐标。</li>
+      </ul>
+
+      <h2>2. DiT 与 Flow Matching（Rectified Flow）</h2>
+      <p>扩散模型早年（DDPM）沿着弯曲的随机微分方程（SDE）加噪与去噪，推理往往需要 50–1000 步。<strong>Flow Matching（Rectified Flow）</strong> 在噪声分布 $x_0 \sim \mathcal{N}(0, I)$ 与真实样本潜变量 $x_1$ 之间直接构造直线插值轨迹：</p>
+      <pre><code>x_t = (1 - t) * x_0 + t * x_1      (t in [0, 1])
+目标速度场 v_target = dx_t / dt = x_1 - x_0</code></pre>
+      <p>DiT（Diffusion Transformer）网络只需在任意时刻 $t$ 预测恒定的直线速度向量 $v_\theta(x_t, t, \text{cond})$，推理时用简单的 Euler ODE 积分走直线即可在 20–30 步（甚至蒸馏到 4–8 步）生成高保真图像或视频。可运行 <code>nano_pretrain.py --stage s05</code> 验证 Patchify Token 计算与 Flow Matching 速度场。</p>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">为什么 Rectified Flow / Flow Matching 相比传统 DDPM 能够大幅减少图像与视频生成时的推理采样步数？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>传统 DDPM 的加噪和去噪路径是高度弯曲的随机轨迹，数值积分步长稍大就会偏离流形；而 Flow Matching 直接学习从高斯噪声到目标数据潜变量的直线插值速度场 $v = x_1 - x_0$，轨迹曲率极低，因此少量 ODE 步数即可高精度积分到达目标分布。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>06 · s06 · 主流开源预训练框架横评 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 12 · CHAPTER 06 · LAYER S06</div>
+        <h1>s06 · 主流开源训练栈横评：Megatron-Core / DeepSpeed / PyTorch TorchTitan / Nanotron</h1>
+        <p class="lesson-lead">工程上没有唯一最好的训练框架，只有最匹配集群规模、模型结构与团队定制深度的一套技术栈。</p>
+      </div>
+
+      <h2>1. 四大预训练框架核心定位对比</h2>
+      <ul>
+        <li><strong>NVIDIA Megatron-Core</strong>：万卡超大规模 Dense/MoE 预训练与 FP8 压榨的事实工业标准。原生支持 3D+CP+EP 全维度并行及 TransformerEngine FP8 内核，但代码抽象较深、魔改新架构门槛较高。</li>
+        <li><strong>PyTorch TorchTitan</strong>：PyTorch 官方推出的原生分布式训练参考栈，基于 FSDP2 + DTensor + Async Checkpoint 构建，结构极度干净、易于与 `torch.compile` 组合，适合 64–512 卡中小规模集群与快速架构实验。</li>
+        <li><strong>DeepSpeed (ZeRO-1/2/3 / Ulysses)</strong>：生态最广、接入最快，适合单机多卡到数百卡的常规微调、Continual Pretraining 与序列并行（DeepSpeed-Ulysses）。</li>
+        <li><strong>HuggingFace Nanotron</strong>：轻量级 3D 并行参考实现，代码可读性极高，适合教学拆解与快速验证定制化并行策略。</li>
+      </ul>
+
+      <h2>2. 用 nano-pretrain s06 跑出技术选型决策</h2>
+      <p>在真实项目中，可以根据四个核心维度直接做路由：<code>集群卡数</code>、<code>参数量级 (&gt;=70B)</code>、<code>是否需要原生多模态动态 Packing</code>、<code>是否优先 PyTorch 原生可读性</code>。运行 <code>nano_pretrain.py --stage s06</code> 可测试不同约束下的推荐结果。</p>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">在 64–256 卡规模且需要频繁修改注意力或 DiT 模块结构的研究团队中，为什么往往优先考虑 TorchTitan / FSDP2 而非深度耦合的 Megatron-Core？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>TorchTitan 基于 PyTorch 原生 FSDP2 与 DTensor 抽象，侵入性低、可读性强且容易配合 `torch.compile` 快速迭代新网络结构；而 Megatron-Core 的极致 3D+FP8 性能优势主要体现在千卡/万卡级超大规模生产训练中，对定制化算子的开发改造成本更高。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

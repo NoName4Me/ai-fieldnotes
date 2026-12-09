@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>04 · s04 · 万卡集群容错与稳态治理 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 12 · CHAPTER 04 · LAYER S04</div>
+        <h1>s04 · 万卡集群容错、异步 Checkpointing 与 Loss Spike 稳定性治理</h1>
+        <p class="lesson-lead">单张 GPU 的平均无故障时间（MTBF）可能高达数千小时，但当你把 4096 到 16384 张卡绑进同一个同步集合通信域时，整套集群每几十分钟就会遇到一次 ECC 报错、光模块掉线或节点宕机。</p>
+      </div>
+
+      <h2>1. 集群 MTBF 缩水与 Effective Goodput 公式</h2>
+      <p>如果单卡 MTBF 为 $M_{\text{gpu}}$（例如 2000 小时），$N$ 张卡串联在同一训练作业中时，任何一张卡宕机都会中断全网 AllReduce，集群整体 MTBF 直接线性缩水为：</p>
+      <pre><code>Cluster_MTBF = MTBF_per_gpu / N
+4096 张卡 @ 2000h 单卡 MTBF -> 集群平均每 29.3 分钟故障一次！</code></pre>
+      <p>如果每次保存 Checkpoint 都需要把全网 GPU 停下来同步写盘 4 分钟（Sync Stall），且故障后需要回滚半个快照间隔并耗时 8 分钟重启集群，Cluster Goodput（有效训练时间占比）会急剧恶化。</p>
+
+      <h2>2. 异步双缓冲快照（Async Checkpointing）</h2>
+      <p>现代训练框架（TorchTitan / Megatron-Core）通过 <strong>CPU Pinned Memory 双缓冲 + 后台异步落盘</strong> 消除同步写盘停顿：</p>
+      <ul>
+        <li>训练步暂停仅几十毫秒，把 GPU 显存中的分片权重与优化器状态通过 PCIe 异步拷贝到主机内存（CPU RAM）；</li>
+        <li>GPU 立即恢复下一轮前向/反向计算，同时后台 CPU 线程把快照写入分布式对象存储（S3 / Lustre）；</li>
+        <li>运行 <code>python3 courses/pretraining-multimodal/labs/nano-pretrain/nano_pretrain.py --stage s04</code> 可定量看到：在 4096 卡场景下，开启 Async Checkpointing 能直接挽回十几个百分点的 Goodput。</li>
+      </ul>
+
+      <h2>3. Loss Spike 与数值发散治理</h2>
+      <p>万卡预训练最怕深夜突然出现不可逆的 <strong>Loss Spike（损失尖刺）</strong>：</p>
+      <ul>
+        <li><strong>QK-Norm</strong>：在计算 $Q K^T$ 前对 $Q$ 和 $K$ 分别做 RMSNorm/LayerNorm，防止注意力 Logits 随训练步数增长出现指数级膨胀。</li>
+        <li><strong>Router Z-Loss</strong>：针对 MoE 与输出分类头引入 $\alpha \cdot \log^2(\sum \exp(z_i))$ 惩罚项，把 Logits 量级锚定在安全区间。</li>
+        <li><strong>自动跳过毒数据批次 + 弹性热备节点（Spare Nodes）</strong>：检测到梯度范数异常飙升或某节点失联时，无需人工介入即可自动隔离坏卡并拉起热备节点继续训练。</li>
+      </ul>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">为什么在 4096 卡以上的大规模预训练集群中，异步 Checkpointing 是提升 Effective Goodput 的必选项？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>因为集群 MTBF 随卡数 $N$ 成反比急剧缩短（如每 ~30 分钟就可能故障一次），若采用同步写盘快照，频繁落盘带来的全局 Stall 时间与回滚损耗会吞噬大量有效算力；异步快照将状态先快速拷贝至主机内存再后台写盘，使 GPU 几乎零停顿继续计算。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

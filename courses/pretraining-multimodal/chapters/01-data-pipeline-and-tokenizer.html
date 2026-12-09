@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>01 · s01 · 数据工程与分词器内核 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 12 · CHAPTER 01 · LAYER S01</div>
+        <h1>s01 · 数据工程与分词器内核：MinHash 去重、质量过滤与 BPE Token 税</h1>
+        <p class="lesson-lead">Garbage in, garbage out. 万亿级预训练语料中，重复网页与低压缩率分词器会悄无声息地吃掉一半以上的有效集群算力。</p>
+      </div>
+
+      <h2>1. 万亿 Token 数据清洗四级漏斗</h2>
+      <ol>
+        <li><strong>URL 与文本抽取（Trafilatura / Resiliparse）</strong>：剥离 HTML 导航栏、广告与 Boilerplate 模板噪声。</li>
+        <li><strong>模糊去重（MinHash + LSH）</strong>：精确哈希抓不到只改了页脚时间戳的镜像站。工程上对文档取 5-gram Shingles 计算 MinHash 签名，再通过 LSH 分桶在 $O(N)$ 近似时间内筛掉 Jaccard 相似度 &gt; 0.8 的近重复文档，避免模型死记硬背。</li>
+        <li><strong>质量分类与合成改写（FastText / Model-Based Filtering）</strong>：用高质量参考语料（教科书、精选代码）训练轻量分类器打分，并保留高推理密度的数学与代码语料。</li>
+        <li><strong>序列打包（Document Packing + Intra-Doc Attention Mask）</strong>：把短文档拼成定长 8K/128K 序列避免 Padding 浪费，同时必须重置跨文档边界的 Attention Mask 与 RoPE 位置索引，防止不相关文档互相串扰。</li>
+      </ol>
+
+      <h2>2. BPE 分词器的隐性“Token 税”</h2>
+      <p>如果词表对英文平均每 4 字节编成 1 个 Token（`4.0 B/tok`），而对中文只有 `2.0 B/tok`，那么处理相同信息量的中文文本，序列长度就会变成英文的 **2 倍**：</p>
+      <ul>
+        <li>在训练与 Prefill 期，注意力计算量呈 $O(N^2)$ 增长，2 倍长度意味着最高 **4 倍** 注意力算力消耗。</li>
+        <li>在 Decode 期，KV Cache 显存直接翻倍，用户端到端首字与生成延迟同步翻倍。</li>
+        <li><strong>工程解法</strong>：在预训练前用均衡的多语种 + 代码语料训练 128K–150K 词表的 Byte-Level BPE，并对数字强制按单一位切分（防止 `1234` 粘连成单个 Token 破坏算术泛化）。</li>
+      </ul>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">在预训练做 Document Packing（把多篇短文档拼进同一条 8K 上下文）时，如果忘记隔离跨文档的 Attention Mask 会导致什么问题？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>若不按文档边界（EOS）阻断跨文档注意力，后面文档的 Token 会去 Attend 前一篇毫无关系的文档内容，既污染梯度方向、造成虚假的长距离依赖，也会让模型在推理阶段面对真实单文档输入时出现分布偏移。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

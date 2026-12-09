@@ -480,6 +480,32 @@ window.AI_NOTEBOOK_CATALOG = {
       ]
     },
     {
+      id: 'pretraining-multimodal',
+      code: '12',
+      title: '大模型预训练、3D 并行与多模态生成架构',
+      shortTitle: '预训练 3D 并行与多模态',
+      tagline: 'Shard Weights. Overlap Collectives. Unify Modalities. 系统拆解 Chinchilla Scaling Laws、MinHash 去重与 BPE Token 税、DP/ZeRO/TP/1F1B PP 3D 并行、FP8 与 Ring Attention、万卡异步快照及 ViT/DiT/Flow Matching。',
+      url: 'courses/pretraining-multimodal/index.html',
+      status: 'active',
+      statusLabel: '8 章 · 含 nano-pretrain (s01→s06)',
+      upstream: { label: 'Megatron-Core / TorchTitan / DiT', url: 'https://github.com/pytorch/torchtitan' },
+      groups: [
+        { name: '缩放定律、分词器与 3D 并行', range: '00–02' },
+        { name: '混合精度、万卡容错与多模态生成', range: '03–05' },
+        { name: '开源训练栈横评与 nano-pretrain 合体', range: '06–07' }
+      ],
+      items: [
+        { id: 'pm-00', no: '00', group: '缩放定律、分词器与 3D 并行', title: '预训练与生成式多模态全景：Scaling Laws、Data Mix 与表征统一', path: 'courses/pretraining-multimodal/chapters/00-pretrain-and-multimodal-overview.html', tags: 'pretraining scaling laws chinchilla data mix multimodal 预训练 全景' },
+        { id: 'pm-01', no: '01', group: '缩放定律、分词器与 3D 并行', title: 's01 · 数据工程与分词器内核：MinHash 去重、质量过滤与 BPE Token 税', path: 'courses/pretraining-multimodal/chapters/01-data-pipeline-and-tokenizer.html', tags: 'minhash lsh dedup bpe tokenizer compression tax 分词器 去重' },
+        { id: 'pm-02', no: '02', group: '缩放定律、分词器与 3D 并行', title: 's02 · 分布式 3D 并行通信：ZeRO-1/2/3、Megatron TP 与 1F1B 流水线气泡', path: 'courses/pretraining-multimodal/chapters/02-3d-parallelism-dp-tp-pp.html', tags: '3d parallelism zero dp tp pp 1f1b pipeline bubble 分布式并行' },
+        { id: 'pm-03', no: '03', group: '混合精度、万卡容错与多模态生成', title: 's03 · 混合精度、激活重计算与长序列 Context Parallel（Ring Attention）', path: 'courses/pretraining-multimodal/chapters/03-mixed-precision-recompute-cp.html', tags: 'fp8 selective recompute activation checkpointing context parallel ring attention 重计算' },
+        { id: 'pm-04', no: '04', group: '混合精度、万卡容错与多模态生成', title: 's04 · 万卡集群容错、异步 Checkpointing 与 Loss Spike 稳定性治理', path: 'courses/pretraining-multimodal/chapters/04-cluster-fault-tolerance-and-stability.html', tags: 'mtbf goodput async checkpointing qk-norm z-loss loss spike 容错 稳定性' },
+        { id: 'pm-05', no: '05', group: '混合精度、万卡容错与多模态生成', title: 's05 · 视觉与多模态生成内核：ViT Patchify、Early-Fusion 与 DiT Flow Matching', path: 'courses/pretraining-multimodal/chapters/05-vit-dit-and-flow-matching.html', tags: 'vit patchify early fusion dit flow matching rectified flow 多模态 生成' },
+        { id: 'pm-06', no: '06', group: '开源训练栈横评与 nano-pretrain 合体', title: 's06 · 主流开源训练栈横评：Megatron-Core / DeepSpeed / PyTorch TorchTitan / Nanotron', path: 'courses/pretraining-multimodal/chapters/06-pretrain-frameworks-landscape.html', tags: 'megatron-core torchtitan deepspeed nanotron fsdp2 训练框架 选型' },
+        { id: 'pm-07', no: '07', group: '开源训练栈横评与 nano-pretrain 合体', title: '从 0 到 1 复刻 nano-pretrain：六层训练模拟器与万卡训练排障决策树', path: 'courses/pretraining-multimodal/chapters/07-nano-pretrain-capstone.html', tags: 'nano-pretrain capstone s01 s06 troubleshooting 预训练 排障' }
+      ]
+    },
+    {
       id: 'foundations',
       code: '00',
       title: 'AI Foundations',
@@ -506,6 +532,8 @@ window.AI_NOTEBOOK_CATALOG = {
     { id: 'doc-durable-src', title: 'nano_durable.py 完整六层持久执行与成本熔断源码', path: 'courses/durable-multi-agent/labs/nano-durable/nano_durable.py', group: '端到端参考架构与持久执行实战', tags: 'nano_durable.py source code s01 s06 python' },
     { id: 'doc-kernel-lab', title: 'nano-kernel AI 硬件架构与推理算子六层实战指南 (s01→s06)', path: 'courses/hardware-kernels/labs/nano-kernel/README.md', group: '端到端参考架构与持久执行实战', tags: 'nano-kernel roofline gemm flashattention pagedattention triton nvlink lab' },
     { id: 'doc-kernel-src', title: 'nano_kernel.py 完整六层硬件架构与推理算子模拟器源码', path: 'courses/hardware-kernels/labs/nano-kernel/nano_kernel.py', group: '端到端参考架构与持久执行实战', tags: 'nano_kernel.py source code s01 s06 python' },
+    { id: 'doc-pretrain-lab', title: 'nano-pretrain 大模型预训练、3D 并行与多模态生成实战指南 (s01→s06)', path: 'courses/pretraining-multimodal/labs/nano-pretrain/README.md', group: '端到端参考架构与持久执行实战', tags: 'nano-pretrain scaling 3d parallel zero tp pp ring attention dit flow matching lab' },
+    { id: 'doc-pretrain-src', title: 'nano_pretrain.py 完整六层预训练与多模态生成模拟器源码', path: 'courses/pretraining-multimodal/labs/nano-pretrain/nano_pretrain.py', group: '端到端参考架构与持久执行实战', tags: 'nano_pretrain.py source code s01 s06 python' },
     { id: 'doc-eval-lab', title: 'nano-eval 六层评测、OTel 追踪与红队门禁指南 (s01→s06)', path: 'courses/eval-observability/labs/nano-eval/README.md', group: '四大新专题 0→1 递进实战', tags: 'nano-eval otel kappa red-team canary lab' },
     { id: 'doc-eval-src', title: 'nano_eval.py 完整六层评测与红队源码', path: 'courses/eval-observability/labs/nano-eval/nano_eval.py', group: '四大新专题 0→1 可运行源码', tags: 'nano_eval.py source code s01 s06 python' },
     { id: 'doc-memory-lab', title: 'nano-memory 融合 Mem0/Graphiti/Letta 六层记忆实战 (s01→s06)', path: 'courses/context-memory/labs/nano-memory/README.md', group: '四大新专题 0→1 递进实战', tags: 'nano-memory mem0 graphiti letta bitemporal lab' },

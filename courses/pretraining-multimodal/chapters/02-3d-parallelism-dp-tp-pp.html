@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>02 · s02 · 分布式 3D 并行通信：ZeRO/FSDP、TP 与 1F1B PP · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 12 · CHAPTER 02 · LAYER S02</div>
+        <h1>s02 · 分布式 3D 并行通信：ZeRO-1/2/3、Megatron TP 与 1F1B 流水线气泡</h1>
+        <p class="lesson-lead">一张 H100 只有 80 GB 显存，而一个 70B 模型在混合精度 AdamW 训练下的静态状态就高达 1.12 TB——3D 并行的本质就是按物理互联带宽的不同，把参数、梯度、优化器与层数切到最合适的通信域。</p>
+      </div>
+
+      <h2>1. 混合精度 AdamW 的 16 Bytes/参数 静态账本</h2>
+      <p>对于 $P$ 个参数的模型，标准 BF16 + FP32 AdamW 静态显存由三部分构成：</p>
+      <ul>
+        <li><strong>BF16 权重</strong>：$2P$ 字节；<strong>BF16 梯度</strong>：$2P$ 字节。</li>
+        <li><strong>FP32 优化器状态</strong>：FP32 主权重副本 ($4P$) + 一阶动量 $m$ ($4P$) + 二阶动量 $v$ ($4P$) = **$12P$ 字节**。</li>
+        <li>合计 **$16P$ 字节**（70B 模型光静态就要 $70 \times 16 = 1120\text{ GB}$，还没算激活值！）。</li>
+      </ul>
+
+      <h2>2. 三维并行的通信域物理映射</h2>
+      <table>
+        <thead>
+          <tr><th>并行维度</th><th>切分对象</th><th>通信原语与频次</th><th>推荐物理拓扑</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>TP（张量并行）</strong></td><td>单层内 MLP / Attention 矩阵按列-行切分</td><td>每层前向 1 次 + 反向 1 次 <code>AllReduce</code>（紧耦合同步阻塞）</td><td><strong>严禁跨机</strong>，严格限定在单机 8 卡 NVLink 内（TP ≤ 8）</td></tr>
+          <tr><td><strong>PP（流水线并行）</strong></td><td>按 Transformer 层数分段，用 1F1B 调度</td><td>相邻阶段传激活/梯度点对点 <code>Send/Recv</code>，通信量极小</td><td>跨机 IB/RoCE；气泡率 $\frac{p-1}{m+p-1}$，需靠大 Microbatch $m$ 摊薄</td></tr>
+          <tr><td><strong>DP + ZeRO / FSDP</strong></td><td>ZeRO-1 切优化器、ZeRO-2 再切梯度、ZeRO-3 再切权重</td><td>梯度 <code>ReduceScatter</code> + 权重 <code>AllGather</code>（可与计算异步 Overlap）</td><td>跨机扩展主力；<code>nano-pretrain --stage s02</code> 可定量对比 ZeRO-0/1/3</td></tr>
+        </tbody>
+      </table>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">为什么工程上几乎总是把 Tensor Parallelism（TP）严格限制在单机 8 卡 NVLink 内部，而把跨机通信留给 PP 和 DP（FSDP/ZeRO）？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>因为 Megatron TP 在每个 Transformer 层的前向与反向都要做两次激活空间的阻塞式 AllReduce（配合 Sequence Parallel 则是 AllGather + ReduceScatter），单步就会触发上百次同步集合通信。跨机网络（如 400Gbps IB）的带宽比单机 NVLink 低一个数量级且延迟高得多，一旦 TP 跨机，计算会被通信严重卡死，MFU 暴跌。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>07 · Capstone · nano-pretrain 合体复盘 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 12 · CHAPTER 07 · CAPSTONE</div>
+        <h1>从 0 到 1 复刻 nano-pretrain：六层训练模拟器与万卡排障决策树</h1>
+        <p class="lesson-lead">把 Scaling Laws、分词器压缩率、3D 并行显存账本、128K 激活重计算、万卡异步快照与 DiT Flow Matching 全部收拢到同一个零依赖 Python 套件中，随时做量化验证。</p>
+      </div>
+
+      <h2>1. 一键运行全量单测与六层模拟</h2>
+      <pre><code>python3 courses/pretraining-multimodal/labs/nano-pretrain/nano_pretrain.py --stage all
+python3 -m unittest discover -s courses/pretraining-multimodal/labs/nano-pretrain -p "test_*.py" -v</code></pre>
+      <p>完整源码也可以直接在站内阅读器打开：<a href="../../../reader.html?doc=courses/pretraining-multimodal/labs/nano-pretrain/nano_pretrain.py">阅读 nano_pretrain.py 源码 →</a></p>
+
+      <h2>2. 生产级预训练排障决策树（SOP）</h2>
+      <ul>
+        <li><strong>现象 1：OOM（显存溢出）</strong> → 先查静态参数还是动态激活：若刚加载模型就爆，提高 <code>ZeRO Stage</code> 或加大 <code>TP/PP</code>；若仅长序列跑起来才爆，开启 <code>Selective Recompute</code> 并切分 <code>Context Parallel (CP)</code>。</li>
+        <li><strong>现象 2：MFU 低于 30%</strong> → 检查 1F1B 流水线气泡率 <code>(pp-1)/(m+pp-1)</code> 是否过大（加大 microbatches）、是否跨机跑了 TP（把 TP 锁在单机 8 卡 NVLink 内），以及是否打开了序列 Packing。</li>
+        <li><strong>现象 3：Cluster Goodput 跌破 70%</strong> → 检查是否开启了 <code>Async Checkpointing</code>，以及故障重启与坏卡隔离是否自动化。</li>
+        <li><strong>现象 4：Loss Spike 发散</strong> → 检查学习率 Warmup 与 Cosine Decay、是否引入 <code>QK-Norm</code> 与 <code>Z-Loss</code>，以及最近一批数据是否混入重复脏样本或超长异常编码。</li>
+      </ul>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">当一个 70B 模型在短序列（2K）下训练正常，但一切换到 128K 长上下文就在前向/反向阶段立刻 OOM，最应该优先调整哪两项并行或显存策略？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>应该优先开启 <strong>Selective Activation Checkpointing</strong>（削减注意力 Softmax/逐元素激活显存）并启用 <strong>Context Parallelism (Ring Attention)</strong> 将长序列沿 CP 维度切分到多张卡上，而不是盲目加大 TP（会跨机通信灾难）或做 Full Recompute（白白损失 33% 算力）。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>
