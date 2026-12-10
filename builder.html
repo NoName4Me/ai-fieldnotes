@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#f8f7f4">
-  <meta name="description" content="融合版 Agent Harness 架构生成器：自由组合 Pi、OpenCode、Cline、Codex CLI、Goose、OpenHands 六层机制，实时检测架构冲突并一键导出 ADR 决策文档与可运行 Python 骨架代码。">
-  <title>融合版 Harness 架构生成器 · AI Fieldnotes</title>
+  <meta name="description" content="全栈 AI 系统架构生成器：自由组合 Agent Harness 六层机制（s01–s06）与持久执行、推理内核、后训练飞轮、AI 原生 UX 交互四层扩展（s07–s10），实时检测跨层架构冲突并一键导出 ADR 决策文档与可运行 Python 骨架代码。">
+  <title>全栈 AI 系统架构生成器 · AI Fieldnotes</title>
   <link rel="stylesheet" href="assets/style.css">
   <link rel="stylesheet" href="assets/lesson.css">
   <style>
@@ -13,7 +13,7 @@
     .bd-hero { padding-bottom: 22px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; flex-wrap: wrap; }
     .bd-hero h1 { font-size: clamp(1.85rem, 3.1vw, 2.5rem); letter-spacing: -0.025em; margin: 8px 0 8px; }
     .bd-hero h1 em { font-style: normal; color: var(--accent); }
-    .bd-hero p { margin: 0; color: var(--ink-secondary); max-width: 64ch; font-size: 15px; }
+    .bd-hero p { margin: 0; color: var(--ink-secondary); max-width: 68ch; font-size: 15px; }
 
     .bd-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 18px; }
     .bd-preset-btn { padding: 7px 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-secondary); font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: var(--shadow-sm); transition: all 140ms var(--ease); }
@@ -21,18 +21,20 @@
     .bd-preset-btn.active { background: var(--accent); color: #ffffff; border-color: transparent; }
     [data-theme="dark"] .bd-preset-btn.active { color: #0b1615; }
 
+    .bd-group-title { font-family: var(--mono); font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; color: var(--muted); text-transform: uppercase; margin: 6px 0 2px; padding-left: 2px; }
     .bd-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 20px; align-items: start; }
     .bd-layer-list { display: flex; flex-direction: column; gap: 12px; }
     .bd-layer-card { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); padding: 14px 16px; box-shadow: var(--shadow-sm); }
+    .bd-layer-card.is-ext { border-left: 3px solid var(--accent); }
     .bd-layer-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
     .bd-layer-head strong { font-size: 14.5px; color: var(--ink); }
     .bd-layer-head span { font-family: var(--mono); font-size: 11.5px; color: var(--accent-ink); font-weight: 600; }
     .bd-layer-card select { width: 100%; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 13.5px; }
     .bd-layer-note { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-secondary); line-height: 1.55; }
 
-    .bd-panel { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: 20px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 16px; }
+    .bd-panel { position: sticky; top: 76px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); padding: 20px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 16px; }
     .bd-score-bars { display: flex; flex-direction: column; gap: 10px; }
-    .bd-bar-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) 44px; align-items: center; gap: 10px; font-size: 12.5px; }
+    .bd-bar-row { display: grid; grid-template-columns: 118px minmax(0, 1fr) 44px; align-items: center; gap: 10px; font-size: 12.5px; }
     .bd-bar-track { height: 9px; border-radius: 999px; background: var(--bg-subtle); border: 1px solid var(--line); overflow: hidden; }
     .bd-bar-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 220ms var(--ease); }
 
@@ -41,9 +43,12 @@
     .bd-alert.warn { border-color: color-mix(in srgb, var(--warn) 40%, transparent); background: var(--warn-soft); color: var(--ink); }
 
     .bd-out-tabs { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .bd-pre { margin: 0; padding: 14px 16px; border-radius: var(--radius-md); background: var(--code-bg); color: var(--code-ink); font-family: var(--mono); font-size: 12px; line-height: 1.6; max-height: 390px; overflow: auto; white-space: pre; }
+    .bd-pre { margin: 0; padding: 14px 16px; border-radius: var(--radius-md); background: var(--code-bg); color: var(--code-ink); font-family: var(--mono); font-size: 12px; line-height: 1.6; max-height: 410px; overflow: auto; white-space: pre; }
 
-    @media (max-width: 960px) { .bd-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 960px) {
+      .bd-grid { grid-template-columns: 1fr; }
+      .bd-panel { position: static; }
+    }
   </style>
 </head>
 <body>
@@ -62,9 +67,9 @@
   <main class="bd-main">
     <section class="bd-hero">
       <div>
-        <div class="badge accent" style="margin-bottom:8px;">FUSION HARNESS ARCHITECT · ADR &amp; RUNNABLE STARTER GENERATOR</div>
-        <h1>融合版 Harness <em>架构生成器</em></h1>
-        <p>学完七大开源流派后，按 <code>s01 → s06</code> 六层自由混搭你的理想配方：实时评估五维工程权衡、自动侦测架构反模式冲突，并一键导出 <strong>Markdown 架构决策文档（ADR）</strong> 与 <strong>零依赖可运行 Python 骨架源码</strong>。</p>
+        <div class="badge accent" style="margin-bottom:8px;">FULL-STACK AI ARCHITECT · TRACK 01–13 BLUEPRINT &amp; ADR GENERATOR</div>
+        <h1>全栈 AI 系统 <em>架构生成器</em></h1>
+        <p>在 <code>s01 → s06</code> Agent Harness 六层内核基础上，进一步贯通 <code>s07 → s10</code> <strong>持久执行（Track 10）</strong>、<strong>推理内核（Track 04/11）</strong>、<strong>训练飞轮（Track 07/12）</strong> 与 <strong>AI 原生交互及审美门禁（Track 13）</strong>：实时评估五维能力、侦测跨层架构冲突，并一键导出 <strong>Markdown ADR 文档</strong> 与 <strong>零依赖可运行 Python 骨架</strong>。</p>
       </div>
     </section>
 
@@ -75,7 +80,7 @@
 
       <div class="bd-panel">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <strong style="font-size:15.5px;">五维工程能力评估与架构体检</strong>
+          <strong style="font-size:15.5px;">全栈五维能力评估与跨层体检</strong>
           <span class="badge info" id="bd-profile-tag">CUSTOM RECIPE</span>
         </div>
         <div class="bd-score-bars" id="bd-scores"></div>
@@ -97,8 +102,8 @@
   </main>
 
   <footer>
-    <span>AI Fieldnotes <b>·</b> 融合版 Harness 架构生成器</span>
-    <span><a href="playground.html">↖ 返回实时演练场</a> · <a href="courses/harness/index.html">Agent Harness 大专题 →</a></span>
+    <span>AI Fieldnotes <b>·</b> 全栈 AI 系统架构生成器（覆盖 Track 01–13）</span>
+    <span><a href="playground.html">↖ 返回实时演练场</a> · <a href="courses/ai-product-ux/index.html">Track 13 AI 原生交互 →</a></span>
   </footer>
 
   <script src="assets/catalog.js"></script>
@@ -107,7 +112,7 @@
     (() => {
       const LAYERS = [
         {
-          id: 's01', title: 's01 · 核心循环与控制面形态',
+          id: 's01', group: 'core', title: 's01 · 核心循环与控制面形态 (Track 01)',
           options: [
             { id: 'pi_loop', label: 'Pi · 极简统一流循环 + 运行中 Steering 插话', sec: 6, eff: 10, forg: 7, port: 8, sim: 10, note: '不到 1k Token 前缀，支持跨厂商中途切模型清洗。' },
             { id: 'oc_daemon', label: 'OpenCode · 本地/远端 HTTP + SSE 守护进程', sec: 7, eff: 8, forg: 8, port: 9, sim: 7, note: 'TUI/Web/IDE 多端并发同连，抗 SSH 断网。' },
@@ -116,7 +121,7 @@
           ]
         },
         {
-          id: 's02', title: 's02 · 工具人体工学（ACI）与代码编辑',
+          id: 's02', group: 'core', title: 's02 · 工具人体工学（ACI）与代码编辑 (Track 01)',
           options: [
             { id: 'pi_4tools', label: 'Pi · 4 原子工具（read / write / edit / bash）', sec: 7, eff: 10, forg: 6, port: 9, sim: 10, note: '极低工具 Schema 税，适合旗舰强模型。' },
             { id: 'oc_9stage', label: 'OpenCode · 9 级缩进容错替换链 + grep/glob 拆权', sec: 8, eff: 8, forg: 10, port: 8, sim: 8, note: '极大提升中小尺寸开源模型的一次编辑成功率。' },
@@ -125,7 +130,7 @@
           ]
         },
         {
-          id: 's03', title: 's03 · 会话持久化、分叉与后悔药',
+          id: 's03', group: 'core', title: 's03 · 会话持久化、分叉与后悔药 (Track 01/06)',
           options: [
             { id: 'pi_dag', label: 'Pi · 追加式单文件 DAG JSONL 原地分叉树', sec: 7, eff: 10, forg: 9, port: 8, sim: 10, note: '零拷贝 /tree 切回锚点彻底隔离探索死胡同。' },
             { id: 'cl_shadow', label: 'Cline · Shadow Git 隐藏仓库快照 + DAG 绑定时光机', sec: 9, eff: 8, forg: 10, port: 7, sim: 7, note: '零污染原项目 .git，支持磁盘与记忆同步一键回滚。' },
@@ -134,7 +139,7 @@
           ]
         },
         {
-          id: 's04', title: 's04 · 权限审批与沙箱物理边界',
+          id: 's04', group: 'core', title: 's04 · 权限审批与沙箱物理边界 (Track 01/05)',
           options: [
             { id: 'pi_hook', label: 'Pi · 进程内 Extension 前置阻断 + 后置密钥脱敏', sec: 5, eff: 10, forg: 8, port: 9, sim: 10, note: '极轻零依赖，但属于应用层防线，仅适合可信个人仓库。' },
             { id: 'gs_smart', label: 'Goose / Cline · Smart Approve 只读放行 + 带批注驳回', sec: 7, eff: 9, forg: 9, port: 9, sim: 8, note: '消除高频弹窗疲劳，人机结对体验最佳。' },
@@ -143,7 +148,7 @@
           ]
         },
         {
-          id: 's05', title: 's05 · KV Prefix Cache 纪律与长程压缩',
+          id: 's05', group: 'core', title: 's05 · KV Prefix Cache 纪律与长程压缩 (Track 01/06)',
           options: [
             { id: 'oc_cache', label: 'OpenCode · system[0/1] 分段缓存锁死 + 远期大输出 Prune', sec: 8, eff: 10, forg: 8, port: 9, sim: 9, note: '单步缓存命中率 90%+，大幅压降 API 账单。' },
             { id: 'gs_pair', label: 'Goose · Pair-Safe 工具对边界对齐水位压缩', sec: 8, eff: 9, forg: 10, port: 9, sim: 9, note: '严防切分孤儿 ToolResult 引发 400 崩溃。' },
@@ -151,24 +156,59 @@
           ]
         },
         {
-          id: 's06', title: 's06 · 扩展生态、协议与多体协同',
+          id: 's06', group: 'core', title: 's06 · 扩展生态、协议与多体协同 (Track 01/03)',
           options: [
             { id: 'pi_reload', label: 'Pi · 现场自写扩展 + /reload 热重载', sec: 6, eff: 10, forg: 8, port: 8, sim: 10, note: '极客与快速演进团队最爱的自生长能力。' },
             { id: 'gs_mcp', label: 'Goose / Cline · 全 MCP 命名空间路由 + 按需 Skills / Recipes', sec: 8, eff: 9, forg: 9, port: 10, sim: 8, note: '企业标准协议生态与可传参 SOP 团队分发。' },
             { id: 'oc_acp', label: 'OpenCode / Codex · ACP/app-server 双向 RPC + 权限收敛子体', sec: 9, eff: 9, forg: 9, port: 10, sim: 7, note: '一套后台引擎同时驱动终端、IDE 与并行调研子智能体。' }
           ]
+        },
+        {
+          id: 's07', group: 'ext', title: 's07 · 持久执行与多智能体编排 (Track 10)',
+          options: [
+            { id: 'dur_local', label: '单进程短程会话（无外部持久编排）', sec: 7, eff: 10, forg: 7, port: 7, sim: 10, note: '零基础设施负担，适合分钟级交互式个人开发任务。' },
+            { id: 'dur_graph', label: 'LangGraph Checkpointer + Interrupt/Resume 跨天审批', sec: 8, eff: 9, forg: 9, port: 9, sim: 8, note: '支持人工挂起恢复与时间旅行调试，适合团队审批流。' },
+            { id: 'dur_temporal', label: 'Temporal / Restate 确定性重放 + LIFO Saga 补偿 + FinOps 熔断', sec: 10, eff: 8, forg: 10, port: 10, sim: 6, note: '抗宕机、幂等防重复扣费、可回滚外部副作用的生产级重型编排。' }
+          ]
+        },
+        {
+          id: 's08', group: 'ext', title: 's08 · 推理内核、量化与服务拓扑 (Track 04/11)',
+          options: [
+            { id: 'inf_api', label: '托管商用 API + 分级模型路由（Plan/Act 双模型）', sec: 8, eff: 9, forg: 9, port: 10, sim: 10, note: '免运维 GPU 集群，配合 Prefix Cache 实现最优冷启动 ROI。' },
+            { id: 'inf_vllm', label: '自建 vLLM PagedAttention + FP8/W4A16 融合算子', sec: 9, eff: 9, forg: 8, port: 8, sim: 7, note: '数据不出私域，CoW 前缀复用与高吞吐批处理兼得。' },
+            { id: 'inf_pd', label: 'SGLang PD 分离集群 + FlashAttention / RadixAttention', sec: 9, eff: 10, forg: 8, port: 8, sim: 5, note: '高并发长上下文与 Agent 场景下 TTFT 与 TPOT 双优解。' }
+          ]
+        },
+        {
+          id: 's09', group: 'ext', title: 's09 · 模型训练、对齐与数据飞轮 (Track 07/12)',
+          options: [
+            { id: 'trn_prompt', label: '零训练 · Prompt + Golden Eval + 生产轨迹回归', sec: 8, eff: 10, forg: 8, port: 10, sim: 10, note: '迭代速度最快，适合业务快速验证与通用旗舰模型。' },
+            { id: 'trn_rft', label: '轨迹 RFT 拒绝采样 + QLoRA 垂直小模型蒸馏', sec: 8, eff: 9, forg: 9, port: 8, sim: 8, note: '把高频固定任务从昂贵旗舰模型蒸馏到低延迟 7B–32B 专属模型。' },
+            { id: 'trn_rlvr', label: 'verl / GRPO 可验证奖励强化学习（RLVR）数据飞轮', sec: 9, eff: 9, forg: 9, port: 8, sim: 6, note: '用单测/编译器作为确定性奖励信号，持续拉升自主解 Bug 能力。' },
+            { id: 'trn_3d', label: 'Megatron-Core / TorchTitan 3D 并行预训练与 DiT 多模态自训', sec: 9, eff: 8, forg: 8, port: 7, sim: 4, note: '面向千卡/万卡集群从零构建垂直基座与原生多模态生成能力。' }
+          ]
+        },
+        {
+          id: 's10', group: 'ext', title: 's10 · AI 原生交互、审批分层与审美门禁 (Track 13)',
+          options: [
+            { id: 'ux_cli', label: '极简流式 CLI / 纯 Markdown 输出', sec: 8, eff: 10, forg: 7, port: 9, sim: 10, note: '零前端维护成本，适合研发终端与 CI 自动化管道。' },
+            { id: 'ux_genui', label: '乐观骨架屏（<=400ms）+ Generative UI Schema 路由与降级', sec: 8, eff: 9, forg: 9, port: 9, sim: 8, note: '用对比表、Diff 卡与流式进度胶囊大幅降低主观等待与审阅成本。' },
+            { id: 'ux_full', label: '三档风险审批闸门 + Design Token 反 AI-Slop 门禁 + ECE 信任校准', sec: 10, eff: 9, forg: 10, port: 9, sim: 7, note: '用批处理消除审批疲劳、用 WCAG/几何遥测锁死视觉下限、用 ATR/ECE 守住留存。' }
+          ]
         }
       ];
 
       const PRESETS = [
-        { id: 'geek_cli', label: '01 · 极客低成本本地 CLI', picks: { s01: 'pi_loop', s02: 'cx_patch', s03: 'pi_dag', s04: 'cx_kernel', s05: 'oc_cache', s06: 'pi_reload' } },
-        { id: 'ide_pair', label: '02 · IDE 深度人机结对助手', picks: { s01: 'oc_daemon', s02: 'oh_aci', s03: 'cl_shadow', s04: 'gs_smart', s05: 'oc_cache', s06: 'oc_acp' } },
-        { id: 'cloud_pr', label: '03 · 云端无人值守 PR 机器人', picks: { s01: 'cx_sqeq', s02: 'oh_aci', s03: 'gs_byo', s04: 'oh_dual', s05: 'oh_amort', s06: 'oc_acp' } },
-        { id: 'saas_embed', label: '04 · 企业 SaaS 内嵌异步引擎', picks: { s01: 'gs_step', s02: 'oc_9stage', s03: 'gs_byo', s04: 'gs_smart', s05: 'gs_pair', s06: 'gs_mcp' } }
+        { id: 'geek_cli', label: '01 · 极客低成本本地 CLI', picks: { s01: 'pi_loop', s02: 'cx_patch', s03: 'pi_dag', s04: 'cx_kernel', s05: 'oc_cache', s06: 'pi_reload', s07: 'dur_local', s08: 'inf_api', s09: 'trn_prompt', s10: 'ux_cli' } },
+        { id: 'ide_pair', label: '02 · IDE 深度人机结对助手', picks: { s01: 'oc_daemon', s02: 'oh_aci', s03: 'cl_shadow', s04: 'gs_smart', s05: 'oc_cache', s06: 'oc_acp', s07: 'dur_local', s08: 'inf_api', s09: 'trn_prompt', s10: 'ux_genui' } },
+        { id: 'cloud_pr', label: '03 · 云端无人值守 PR 机器人', picks: { s01: 'cx_sqeq', s02: 'oh_aci', s03: 'gs_byo', s04: 'oh_dual', s05: 'oh_amort', s06: 'oc_acp', s07: 'dur_temporal', s08: 'inf_vllm', s09: 'trn_rlvr', s10: 'ux_cli' } },
+        { id: 'saas_embed', label: '04 · 企业 SaaS 异步工作流引擎', picks: { s01: 'gs_step', s02: 'oc_9stage', s03: 'gs_byo', s04: 'gs_smart', s05: 'gs_pair', s06: 'gs_mcp', s07: 'dur_graph', s08: 'inf_vllm', s09: 'trn_rft', s10: 'ux_full' } },
+        { id: 'ai_product', label: '05 · 高审美 AI 原生产品全栈', picks: { s01: 'oc_daemon', s02: 'cx_patch', s03: 'oc_sqlite', s04: 'gs_smart', s05: 'oc_cache', s06: 'gs_mcp', s07: 'dur_graph', s08: 'inf_pd', s09: 'trn_rft', s10: 'ux_full' } },
+        { id: 'foundation_scale', label: '06 · 大规模自训与 PD 分离底座', picks: { s01: 'cx_sqeq', s02: 'oh_aci', s03: 'gs_byo', s04: 'oh_dual', s05: 'oh_amort', s06: 'oc_acp', s07: 'dur_temporal', s08: 'inf_pd', s09: 'trn_3d', s10: 'ux_genui' } }
       ];
 
-      let state = { ...PRESETS[0].picks };
-      let activePreset = 'geek_cli';
+      let state = { ...PRESETS[4].picks };
+      let activePreset = 'ai_product';
       let outMode = 'code';
 
       const presetsEl = document.getElementById('bd-presets');
@@ -187,15 +227,22 @@
       }
 
       function renderLayers() {
-        layersEl.innerHTML = LAYERS.map(l => {
+        const coreLayers = LAYERS.filter(l => l.group === 'core');
+        const extLayers = LAYERS.filter(l => l.group === 'ext');
+        const renderCard = (l) => {
           const curOpt = l.options.find(o => o.id === state[l.id]) || l.options[0];
           const optsHtml = l.options.map(o => `<option value="${o.id}"${o.id === state[l.id] ? ' selected' : ''}>${o.label}</option>`).join('');
-          return `<div class="bd-layer-card">
+          return `<div class="bd-layer-card${l.group === 'ext' ? ' is-ext' : ''}">
             <div class="bd-layer-head"><strong>${l.title}</strong><span>${l.id.toUpperCase()}</span></div>
             <select data-layer="${l.id}">${optsHtml}</select>
             <p class="bd-layer-note">${curOpt.note}</p>
           </div>`;
-        }).join('');
+        };
+        layersEl.innerHTML =
+          `<div class="bd-group-title">Part A · Agent Harness 六层内核（s01 — s06）</div>` +
+          coreLayers.map(renderCard).join('') +
+          `<div class="bd-group-title" style="margin-top:14px;">Part B · 全栈基础设施与 AI 原生交互扩展（s07 — s10 · Tracks 04 / 07 / 10–13）</div>` +
+          extLayers.map(renderCard).join('');
         layersEl.querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => {
           activePreset = 'custom';
           state[sel.dataset.layer] = sel.value;
@@ -205,17 +252,18 @@
 
       function buildADR(chosen) {
         const lines = [
-          '# Architecture Decision Record (ADR): Custom Fusion Agent Harness',
+          '# Architecture Decision Record (ADR): Full-Stack AI Systems Blueprint',
           '',
-          '## 1. Selected Six-Layer Onion Architecture',
+          '## 1. Selected 10-Layer Full-Stack Architecture (Tracks 01–13)',
           '',
           ...LAYERS.map((l, i) => `- **${l.title}**: ${chosen[i].label}\n  - Rationale: ${chosen[i].note}`),
           '',
-          '## 2. Core Engineering Invariants',
-          '1. Keep the inner agent loop immutable; attach policies, compaction, and tools orthogonally.',
+          '## 2. Cross-Stack Engineering Invariants',
+          '1. Keep the inner agent loop immutable; attach policies, compaction, durable replay, and UI routing orthogonally.',
           '2. Never slice ToolCall away from its ToolResult during history compaction.',
-          '3. Pin static prompts at index 0 (no per-second timestamps) to preserve Prefix Cache hits.',
-          '4. Enforce hard write/network boundaries in the OS kernel or credential-free sandbox.',
+          '3. Pin static prompts at index 0 (no per-second timestamps) to preserve Prefix Cache / RadixAttention hits.',
+          '4. Enforce hard write/network boundaries in OS kernel or credential-free containers; pair external actions with idempotency keys & LIFO Saga compensation.',
+          '5. Gate every user-facing AI interface with Doherty <= 400ms feedback, Schema fallback, 3-Tier risk approval, Design Token/WCAG linting, and ECE/ATR trust telemetry.',
         ];
         return lines.join('\n');
       }
@@ -223,32 +271,43 @@
       function buildStarterCode(chosen) {
         return `#!/usr/bin/env python3
 """
-Auto-generated Fusion Agent Harness Starter (Zero External Dependencies)
-Recipe:
+Auto-generated Full-Stack AI Blueprint Starter (Zero External Dependencies)
+Covers Agent Harness (s01-s06) + Durable/Serving/Training/UX Extensions (s07-s10):
 ${LAYERS.map((l, i) => `  - ${l.id}: ${chosen[i].label}`).join('\n')}
 """
 from __future__ import annotations
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 import ast, json
 
 @dataclass
-class FusionHarnessConfig:
+class FullStackAIConfig:
     loop_driver: str = "${state.s01}"
     edit_engine: str = "${state.s02}"
     state_store: str = "${state.s03}"
     sandbox_mode: str = "${state.s04}"
     compaction: str = "${state.s05}"
     extensions: str = "${state.s06}"
+    durable_engine: str = "${state.s07}"
+    serving_stack: str = "${state.s08}"
+    training_loop: str = "${state.s09}"
+    ux_layer: str = "${state.s10}"
 
-class FusionHarness:
-    def __init__(self, workspace: Path, cfg: FusionHarnessConfig | None = None):
+class FullStackAgentRuntime:
+    def __init__(self, workspace: Path, cfg: FullStackAIConfig | None = None):
         self.workspace = workspace.resolve()
-        self.cfg = cfg or FusionHarnessConfig()
+        self.cfg = cfg or FullStackAIConfig()
         self.events: list[dict] = []
 
+    def classify_risk_tier(self, tool: str, args: dict) -> int:
+        if tool in ("read", "search", "inspect"):
+            return 0  # Tier 0: silent auto-exec
+        if tool == "edit" and ".git" not in str(args.get("rel_path", "")):
+            return 1  # Tier 1: local reversible write + undo toast
+        return 2      # Tier 2: blocking approval card / sandbox check
+
     def check_safety_gate(self, tool: str, args: dict) -> tuple[bool, str]:
-        if self.cfg.sandbox_mode in ("cx_kernel", "oh_dual") and ".git" in str(args.get("path", "")):
+        if self.cfg.sandbox_mode in ("cx_kernel", "oh_dual") and ".git" in str(args.get("rel_path", "")):
             return False, "Blocked: protected .git metadata is read-only"
         if tool == "bash" and "git push --force" in args.get("command", ""):
             return False, "Blocked by guard policy: use a feature branch"
@@ -271,9 +330,17 @@ class FusionHarness:
         return f"OK: updated {rel_path}"
 
     def run_step(self, tool: str, args: dict) -> dict:
+        tier = self.classify_risk_tier(tool, args)
         ok, reason = self.check_safety_gate(tool, args)
         obs = self.apply_edit(**args) if (ok and tool == "edit") else reason
-        rec = {"step": len(self.events) + 1, "tool": tool, "allowed": ok, "obs": obs}
+        rec = {
+            "step": len(self.events) + 1,
+            "tool": tool,
+            "risk_tier": tier,
+            "allowed": ok,
+            "ux_mode": self.cfg.ux_layer,
+            "obs": obs,
+        }
         self.events.append(rec)
         return rec
 
@@ -282,10 +349,10 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         ws = Path(tmp)
         (ws / "demo.py").write_text("x = 1\\n", encoding="utf-8")
-        h = FusionHarness(ws)
-        print("Config:", json.dumps(h.cfg.__dict__, ensure_ascii=False))
-        print("Step 1:", h.run_step("edit", {"rel_path": "demo.py", "old_text": "x = 1", "new_text": "x = 2"}))
-        print("Step 2:", h.run_step("bash", {"command": "git push --force origin main"}))
+        rt = FullStackAgentRuntime(ws)
+        print("Blueprint:", json.dumps(rt.cfg.__dict__, ensure_ascii=False))
+        print("Step 1:", rt.run_step("edit", {"rel_path": "demo.py", "old_text": "x = 1", "new_text": "x = 2"}))
+        print("Step 2:", rt.run_step("bash", {"command": "git push --force origin main"}))
 `;
       }
 
@@ -295,32 +362,38 @@ if __name__ == "__main__":
         const chosen = LAYERS.map(l => l.options.find(o => o.id === state[l.id]) || l.options[0]);
         const avg = k => Math.round((chosen.reduce((a, c) => a + c[k], 0) / chosen.length) * 10);
         const dims = [
-          ['安全隔离纵深', avg('sec')],
-          ['Token 成本效率', avg('eff')],
-          ['模型手抖容错度', avg('forg')],
-          ['多端嵌入扩展性', avg('port')],
+          ['安全与容错纵深', avg('sec')],
+          ['算力与成本效率', avg('eff')],
+          ['人机交互与鲁棒性', avg('forg')],
+          ['全栈扩展与移植性', avg('port')],
           ['架构维护简洁度', avg('sim')]
         ];
         document.getElementById('bd-scores').innerHTML = dims.map(([name, val]) =>
           `<div class="bd-bar-row"><span>${name}</span><div class="bd-bar-track"><div class="bd-bar-fill" style="width:${val}%"></div></div><strong style="font-family:var(--mono);text-align:right;">${val}</strong></div>`
         ).join('');
 
-        // Synergy & Anti-pattern advisor
+        // Cross-stack Synergy & Anti-pattern advisor
         const alerts = [];
-        if (state.s04 === 'pi_hook' && state.s03 === 'gs_byo') {
-          alerts.push({ warn: true, text: '[风险] 架构风险提示：你选择了云端/合规持久化（s03），但安全边界仅选了进程内应用层钩子（s04）；多租户或不可信仓库强烈建议升级至 Codex 内核沙箱或 OpenHands 双平面容器。' });
+        if (state.s04 === 'pi_hook' && (state.s03 === 'gs_byo' || state.s07 === 'dur_temporal')) {
+          alerts.push({ warn: true, text: '[风险] 云端持久化/持久执行（s03/s07）搭配仅进程内钩子（s04）：多租户或无人值守任务强烈建议升级至 Codex 内核沙箱或 OpenHands 无密钥容器。' });
         }
-        if (state.s03 === 'cl_shadow' && state.s01 === 'gs_step') {
-          alerts.push({ warn: true, text: '[风险] 架构冲突提示：Shadow Git 快照依赖本地磁盘工作树，若 s01 准备部署在无状态 Serverless/WASM 环境，建议将 s03 改为宿主外部化存储。' });
+        if (state.s03 === 'cl_shadow' && (state.s01 === 'gs_step' || state.s07 === 'dur_temporal')) {
+          alerts.push({ warn: true, text: '[冲突] Shadow Git 快照依赖本地磁盘工作树，与无状态步进机或分布式 Temporal 持久执行存在状态迁移冲突，建议 s03 改为外部化数据库存储。' });
+        }
+        if (state.s09 === 'trn_rlvr' && state.s03 === 'pi_dag') {
+          alerts.push({ warn: true, text: '[缺口] 选择了 GRPO/RLVR 后训练飞轮（s09），但 s03 仅存本地单文件 JSONL；建议升级 s03 为外部化轨迹库以自动化汇集带 Verifier 奖励的训练样本。' });
+        }
+        if (state.s10 === 'ux_full' && state.s08 === 'inf_pd') {
+          alerts.push({ warn: false, text: '[协同] 高审美产品黄金组合：SGLang PD 分离 + RadixAttention 压低真实 TTFT，配合 s10 乐观骨架屏与三档风险闸门，可同时把首帧体感与审批健康度拉满。' });
         }
         if (state.s02 === 'oh_aci' && state.s05 === 'oc_cache') {
-          alerts.push({ warn: false, text: '[协同] 黄金协同组合：写前 AST 拒写门禁 + 增量 Linter 配合 system[0/1] 分段缓存，可同时将单次改码一次通过率与缓存命中率推到 90%+！' });
+          alerts.push({ warn: false, text: '[协同] 改码效率黄金组合：写前 AST 拒写门禁配合 system[0/1] 分段缓存，可同时将一次改码通过率与缓存命中率推到 90%+。' });
         }
         if (!alerts.length) {
-          alerts.push({ warn: false, text: '[通过] 六层架构契约自洽无冲突：核心循环、编辑容错、持久化与安全边界高度匹配。' });
+          alerts.push({ warn: false, text: '[通过] 十层全栈架构契约自洽无冲突：核心循环、持久编排、推理内核与交互门禁高度匹配。' });
         }
         document.getElementById('bd-alerts').innerHTML = alerts.map(a => `<div class="bd-alert${a.warn ? ' warn' : ''}">${a.text}</div>`).join('');
-        document.getElementById('bd-profile-tag').textContent = activePreset === 'custom' ? 'CUSTOM FUSION' : activePreset.toUpperCase();
+        document.getElementById('bd-profile-tag').textContent = activePreset === 'custom' ? 'CUSTOM FULL-STACK' : activePreset.toUpperCase();
         document.getElementById('bd-output').textContent = outMode === 'code' ? buildStarterCode(chosen) : buildADR(chosen);
       }
 
@@ -336,7 +409,7 @@ if __name__ == "__main__":
       });
       document.getElementById('btn-dl-out').addEventListener('click', () => {
         const text = document.getElementById('bd-output').textContent;
-        const fname = outMode === 'code' ? 'my_fusion_harness.py' : 'fusion-harness-adr.md';
+        const fname = outMode === 'code' ? 'fullstack_ai_blueprint.py' : 'fullstack-ai-adr.md';
         const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);

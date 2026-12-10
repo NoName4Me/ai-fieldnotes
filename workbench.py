@@ -4,7 +4,7 @@ AI Fieldnotes Unified Local Workbench CLI & Live Local Lab Execution Bridge (zer
 
 Usage:
   python3 workbench.py serve [port]   # Start local workbench server WITH live /api/run-stage & /api/run-benchmark
-  python3 workbench.py test           # Run all 19 unittest suites & 14 nano-* CLI labs
+  python3 workbench.py test           # Run all 20 unittest suites & 15 nano-* CLI labs
   python3 workbench.py bench          # Run the 6-harness cross-product stress benchmark
   python3 workbench.py check          # Run full site integrity, link & catalog verification
   python3 workbench.py build-index    # Rebuild assets/search-index.js & assets/checkpoints-index.js
@@ -43,6 +43,7 @@ NANO_SCRIPTS = {
     "durable": "courses/durable-multi-agent/labs/nano-durable/nano_durable.py",
     "kernel": "courses/hardware-kernels/labs/nano-kernel/nano_kernel.py",
     "pretrain": "courses/pretraining-multimodal/labs/nano-pretrain/nano_pretrain.py",
+    "product-ux": "courses/ai-product-ux/labs/nano-product-ux/nano_product_ux.py",
 }
 VALID_STAGES = {"s01", "s02", "s03", "s04", "s05", "s06", "all"}
 
@@ -65,6 +66,7 @@ UNITTEST_DIRS = [
     "courses/durable-multi-agent/labs/nano-durable",
     "courses/hardware-kernels/labs/nano-kernel",
     "courses/pretraining-multimodal/labs/nano-pretrain",
+    "courses/ai-product-ux/labs/nano-product-ux",
     "labs/end-to-end-agent-stack",
 ]
 
@@ -77,6 +79,7 @@ EXTRA_NANO_SCRIPTS = [
     "courses/durable-multi-agent/labs/nano-durable/nano_durable.py",
     "courses/hardware-kernels/labs/nano-kernel/nano_kernel.py",
     "courses/pretraining-multimodal/labs/nano-pretrain/nano_pretrain.py",
+    "courses/ai-product-ux/labs/nano-product-ux/nano_product_ux.py",
 ]
 
 
@@ -183,6 +186,7 @@ def cmd_build_index() -> int:
         "durable-multi-agent": ("10 · 长周期多智能体与持久执行", "durable-multi-agent"),
         "hardware-kernels": ("11 · AI 硬件架构与推理内核", "hardware-kernels"),
         "pretraining-multimodal": ("12 · 大模型预训练与多模态生成", "pretraining-multimodal"),
+        "ai-product-ux": ("13 · AI 原生产品与交互工程", "ai-product-ux"),
     }
 
     def strip_tags(raw: str) -> str:

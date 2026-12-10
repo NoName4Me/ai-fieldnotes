@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>05 · s05 视觉验收与品味评测闭环 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 13 · CHAPTER 05 · LAYER S05</div>
+        <h1>s05 · 视觉验收与品味评测闭环：从 DOM 几何遥测到多模态 Critic</h1>
+        <p class="lesson-lead">代码能跑通、单测全绿，不代表页面没炸。AI 辅助开发速度越快，越需要一条自动化的“渲染—几何体检—多模态视觉复审”闭环，防止每次迭代把版面改坏。</p>
+      </div>
+
+      <h2>1. 第一道防线：零成本的 DOM 几何与版面遥测（s05）</h2>
+      <p>在把截图喂给昂贵的多模态模型评审之前，超过 80% 的视觉事故其实可以用纯几何遥测（<code>getBoundingClientRect()</code>）在毫秒级揪出来。<code>nano_product_ux.py --stage s05</code> 中的 <code>score_visual_layout()</code> 监控五个关键维度：</p>
+      <table>
+        <thead>
+          <tr><th>几何指标</th><th>健康区间</th><th>常见回归事故</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>horizontal_overflow_px</code></td><td>严格为 <code>0</code></td><td>长代码块或宽表格撑破移动端视口，出现横向滚动条</td></tr>
+          <tr><td><code>min_hit_target_px</code></td><td><code>&gt;= 44px</code></td><td>按钮或链接热区过小，触控与鼠标快速点击频繁误触</td></tr>
+          <tr><td><code>whitespace_ratio</code></td><td><code>0.30 – 0.55</code></td><td>低于 0.25 显得拥挤窒息，高于 0.65 显得空洞松散</td></tr>
+          <tr><td><code>grid_alignment_drift_px</code></td><td><code>&lt;= 2px</code></td><td>相邻卡片左边缘或基线错位 4–8px，立刻产生“山寨感”</td></tr>
+          <tr><td><code>heading_body_ratio</code></td><td><code>1.75 – 2.80</code></td><td>标题与正文缺乏明确视觉阶梯，扫读抓不住重点</td></tr>
+        </tbody>
+      </table>
+
+      <h2>2. 第二道防线：双视口截图 + 多模态 Critic 评分</h2>
+      <p>通过几何门禁后，再由无头浏览器（Playwright）分别截取 <strong>Desktop（1440×900）</strong> 与 <strong>Mobile（390×844）</strong> 整页快照，交给带结构化 Rubric 的多模态视觉模型做盲审：</p>
+      <ul>
+        <li><strong>禁止泛泛打分</strong>：要求 Critic 按“信息层级、视觉克制、对齐秩序、交互可发现性”四个维度分别指出具体像素区域与改进动作，而不是只回一句“8.5/10 很不错”。</li>
+        <li><strong>基线对比（Pairwise Regression）</strong>：把新版本截图与上一版黄金基线（Golden Baseline）并排输入，避免绝对分漂移。</li>
+      </ul>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">为什么自动化视觉验收应该采用“先 DOM 几何遥测、再多模态截图 Critic”的两段式架构，而不是直接把每轮改动都丢给多模态大模型打分？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>DOM 几何遥测（横向溢出、44px 点击热区、网格错位像素、字号比、留白率）具有确定性、零成本、毫秒级执行和精确到像素坐标的优势，能拦截绝大部分硬伤；将其作为第一道门禁后，再把通过几何检查的截图交给多模态 Critic 评估构图和谐度与视觉品味，既省成本又避免大模型对细微像素错位的漏检。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

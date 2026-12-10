@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>01 · s01 流式输出与延迟心理学：TTFT、骨架屏与 Doherty 阈值 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 13 · CHAPTER 01 · LAYER S01 · INTERACTIVE SIMULATOR</div>
+        <h1>s01 · 流式输出与延迟心理学：TTFT、骨架屏与 Doherty 400ms 阈值</h1>
+        <p class="lesson-lead">硬件优化（Track 04/11）把真实延迟压到物理极限，而交互工程解决的是“用户主观觉得等了多久”。在 Agent 工具预检与慢思考普及的今天，感知延迟设计决定了一半的留存率。</p>
+      </div>
+
+      <h2>1. 决定体感快慢的四个时间节点</h2>
+      <ul>
+        <li><strong>First Signal（首次反馈）</strong>：用户提交后界面给出明确意图响应（如乐观骨架屏、工具进度胶囊）的时间。人机交互中的 <strong>Doherty Threshold（400ms）</strong> 指出：超过 400ms 无反馈，用户就会从“心流状态”掉出为“被动等待”。</li>
+        <li><strong>Tool Preflight（工具预检耗时）</strong>：RAG 检索、代码扫描或 MCP 调用耗时，通常在 300ms–2500ms 之间。若只转一个无意义的菊花 Spinner，体感焦虑会成倍放大。</li>
+        <li><strong>TTFT（Time-To-First-Token）</strong>：模型 Prefill 完成并吐出第一个有效字符的时间。</li>
+        <li><strong>ITL（Inter-Token Latency）</strong>：连续 Token 间的输出间隔。人类舒适阅读速度约 300–350 tokens/min（约 180ms/token），只要 ITL 低于 180ms，流式输出就能与阅读并行，几乎不产生额外等待。</li>
+      </ul>
+
+      <h2>2. 交互式模拟器：流式感知延迟 vs 阻塞渲染</h2>
+      <p>拖动下方参数（对应 <code>nano_product_ux.py --stage s01</code> 的数学模型），观察骨架屏与流式输出在不同工具耗时、TTFT 下的主观等待压缩率：</p>
+
+      <div class="callout" id="ux-latency-sim" style="padding:18px 20px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:14px;">
+          <label style="font-size:13px;display:flex;flex-direction:column;gap:4px;">
+            <span>工具预检 Tool Preflight：<strong id="val-preflight">1200</strong> ms</span>
+            <input type="range" id="sim-preflight" min="0" max="4000" step="100" value="1200">
+          </label>
+          <label style="font-size:13px;display:flex;flex-direction:column;gap:4px;">
+            <span>首字延迟 TTFT：<strong id="val-ttft">650</strong> ms</span>
+            <input type="range" id="sim-ttft" min="100" max="3500" step="50" value="650">
+          </label>
+          <label style="font-size:13px;display:flex;flex-direction:column;gap:4px;">
+            <span>字间延迟 ITL：<strong id="val-itl">35</strong> ms/tok</span>
+            <input type="range" id="sim-itl" min="10" max="240" step="5" value="35">
+          </label>
+          <label style="font-size:13px;display:flex;flex-direction:column;gap:4px;">
+            <span>输出长度：<strong id="val-toks">240</strong> tokens</span>
+            <input type="range" id="sim-toks" min="40" max="600" step="20" value="240">
+          </label>
+          <label style="font-size:13px;display:flex;flex-direction:column;gap:4px;">
+            <span>骨架屏响应：<strong id="val-skel">90</strong> ms</span>
+            <input type="range" id="sim-skel" min="30" max="600" step="10" value="90">
+          </label>
+        </div>
+        <div id="sim-latency-out" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;"></div>
+      </div>
+
+      <h2>3. 生产级流式 UX 的三条铁律</h2>
+      <ol>
+        <li><strong>绝不让用户盯着空白或静态 Spinner 超过 400ms</strong>：立刻渲染具象化的阶段胶囊（如“正在检索 3 份设计规范…”），并保持固定高度的骨架容器防止版面抖动（CLS）。</li>
+        <li><strong>流式渲染与 Markdown/表格防抖解耦</strong>：未闭合的代码块与表格若直接重绘会导致剧烈闪烁，应对未闭合块采用占位缓冲或增量 DOM Patch，并把自动滚动限制在“用户未主动上滑”的前提下。</li>
+        <li><strong>慢思考模型必须折叠推理过程</strong>：对于推理耗时 5s+ 的模型，把实时思考摘要折叠在单行可展开状态条中，把主视觉区留给最终结构化答案。</li>
+      </ol>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">为什么当模型输出速度（ITL）从 40ms/token 优化到 20ms/token 时，用户的主观提速感往往远不如把工具预检期间的空白等待换成 80ms 骨架状态胶囊？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>人类舒适阅读速度约 180ms/token，40ms/token 已经远快于阅读速度，继续压低 ITL 对阅读并行体验边际收益有限；而在 Doherty 400ms 阈值之前给出具象的骨架屏与阶段意图反馈，能直接消除“系统是否卡死”的心理等待焦虑，大幅降低感知延迟。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script>
+    (function () {
+      const ids = ['preflight', 'ttft', 'itl', 'toks', 'skel'];
+      const els = Object.fromEntries(ids.map((k) => [k, document.getElementById('sim-' + k)]));
+      const vals = Object.fromEntries(ids.map((k) => [k, document.getElementById('val-' + k)]));
+      const out = document.getElementById('sim-latency-out');
+      function update() {
+        const pre = +els.preflight.value, ttft = +els.ttft.value, itl = +els.itl.value, toks = +els.toks.value, skel = +els.skel.value;
+        vals.preflight.textContent = pre;
+        vals.ttft.textContent = ttft;
+        vals.itl.textContent = itl;
+        vals.toks.textContent = toks;
+        vals.skel.textContent = skel;
+        const blocking = pre + ttft + itl * Math.max(0, toks - 1);
+        const firstSignal = Math.min(skel, pre + ttft);
+        const firstTok = pre + ttft;
+        const readLag = Math.max(0, itl - 180) * Math.max(0, toks - 1);
+        const perceived = firstSignal + 0.55 * Math.max(0, firstTok - firstSignal) + readLag;
+        const reduction = ((1 - perceived / Math.max(1, blocking)) * 100).toFixed(1);
+        const doherty = firstSignal <= 400;
+        out.innerHTML = [
+          ['阻塞总等待', (blocking / 1000).toFixed(2) + ' s', '等待全部生成再渲染'],
+          ['首次反馈信号', firstSignal.toFixed(0) + ' ms', doherty ? '符合 Doherty <= 400ms' : '超过 400ms 阈值'],
+          ['等效感知延迟', (perceived / 1000).toFixed(2) + ' s', '骨架缓冲 + 边读边流'],
+          ['感知等待降幅', '-' + reduction + '%', doherty ? '推荐：乐观骨架 + 流式' : '需补齐边缘即时确认']
+        ].map(([k, v, s]) => `<div style="background:var(--surface,#fff);border:1px solid var(--line,#cbd5e1);border-radius:10px;padding:10px 12px;"><div style="font-size:11px;color:var(--muted,#64748b);">${k}</div><div style="font-size:18px;font-weight:700;margin:2px 0;">${v}</div><div style="font-size:11px;color:var(--muted,#64748b);">${s}</div></div>`).join('');
+      }
+      ids.forEach((k) => els[k].addEventListener('input', update));
+      update();
+    })();
+  </script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

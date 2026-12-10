@@ -154,7 +154,7 @@
 
           <div class="pg-card" id="pg-live-card" style="border-color:var(--accent-border);">
             <div class="pg-card-head">
-              <strong>本机真实 Python 内核执行台（全部 14 套 nano-* 实验）</strong>
+              <strong>本机真实 Python 内核执行台（全部 15 套 nano-* 实验）</strong>
               <span id="pg-live-status" class="pg-badge info">检测本机 Bridge…</span>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center;">
@@ -163,6 +163,7 @@
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center;padding-top:8px;border-top:1px solid var(--line);">
               <select id="live-lab-select" style="padding:6px 10px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:12.5px;">
+                <option value="product-ux">13 · nano-product-ux（AI 原生交互/审美门禁）</option>
                 <option value="eval">05 · nano-eval（评测与红队）</option>
                 <option value="memory">06 · nano-memory（长期记忆）</option>
                 <option value="rlvr">07 · nano-rlvr（后训练 GRPO）</option>
@@ -186,7 +187,7 @@
               </select>
               <button type="button" class="pg-btn" id="btn-live-any" disabled>实跑所选专题实验</button>
             </div>
-            <pre class="pg-pre" id="pg-live-out">提示：在本地终端运行 python3 workbench.py serve 8000 启动服务，即可在此直接点击真实执行你 Mac 上的全部 14 套 nano_*.py 源码与压测套件！</pre>
+            <pre class="pg-pre" id="pg-live-out">提示：在本地终端运行 python3 workbench.py serve 8000 启动服务，即可在此直接点击真实执行你 Mac 上的全部 15 套 nano_*.py 源码与压测套件！</pre>
           </div>
         </div>
       </div>
@@ -227,7 +228,7 @@
 
   <footer>
     <span>AI Fieldnotes <b>·</b> Agent Harness 实时沙箱演练场</span>
-    <span><a href="courses/harness/index.html">↖ 返回大专题中枢</a> · <a href="study.html">进入 126 题自测刷题台 →</a></span>
+    <span><a href="courses/harness/index.html">↖ 返回大专题中枢</a> · <a href="study.html">进入 198 题自测刷题台 →</a></span>
   </footer>
 
   <script src="assets/catalog.js"></script>
@@ -475,11 +476,11 @@
         .then(d => {
           if (d && d.ok) {
             liveStatus.className = 'pg-badge ok';
-            liveStatus.textContent = '● 本机内核已连接 (14 Labs)';
+            liveStatus.textContent = '● 本机内核已连接 (15 Labs)';
             liveStageBtn.disabled = false;
             liveBenchBtn.disabled = false;
             liveAnyBtn.disabled = false;
-            liveOut.textContent = '已连接到本机 workbench.py 实时执行引擎！可点击上方按钮实跑当前 Harness 阶段，或从下方下拉框任选全站 14 套 nano-* 实验真实执行。';
+            liveOut.textContent = '已连接到本机 workbench.py 实时执行引擎！可点击上方按钮实跑当前 Harness 阶段，或从下方下拉框任选全站 15 套 nano-* 实验真实执行。';
           }
         })
         .catch(() => {

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>07 · 从 0 到 1 复刻 nano-product-ux 与上线前 UX/审美自检清单 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 13 · CHAPTER 07 · CAPSTONE</div>
+        <h1>从 0 到 1 复刻 nano-product-ux：AI 产品上线前 UX 与审美自检清单</h1>
+        <p class="lesson-lead">把 s01→s06 六层交互与审美门禁串联为一条可一键运行的零依赖 CLI 验证套件，并沉淀为你每次交付 AI 产品或生成式界面前的生产级发布清单。</p>
+      </div>
+
+      <h2>1. 一键运行六层模拟器与全套单测</h2>
+      <p>在仓库根目录执行以下命令，即可在零外部依赖环境下验证全部 6 层逻辑（也可在 <a href="../../../playground.html">演练场</a> 的本地实时运行模式中直接触发）：</p>
+      <pre><code># 运行全部 s01 → s06 演示
+python3 courses/ai-product-ux/labs/nano-product-ux/nano_product_ux.py --stage all
+
+# 运行 6 项核心回归单测
+python3 -m unittest discover -s courses/ai-product-ux/labs/nano-product-ux -v</code></pre>
+
+      <h2>2. AI 产品上线前 6 项 UX 与审美自检门禁</h2>
+      <table>
+        <thead>
+          <tr><th>阶段</th><th>上线前必须回答的问题</th><th>阻断红线</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>s01 延迟感知</strong></td><td>工具预检与慢思考是否在 400ms 内给出了具象骨架/进度反馈？</td><td>空白或无语义 Spinner 超过 400ms</td></tr>
+          <tr><td><strong>s02 结构化界面</strong></td><td>Generative UI 组件缺字段或列数错位时，是否无缝回退 Markdown？</td><td>任何 Schema 异常导致白屏或残缺卡片</td></tr>
+          <tr><td><strong>s03 审批分层</strong></td><td>只读、本地可撤、不可逆外部操作是否严格分为 Tier 0/1/2？</td><td>每小时阻断确认弹窗超过 12 次</td></tr>
+          <tr><td><strong>s04 审美约束</strong></td><td>是否锁定了 Design Token 色板、字重上限与 WCAG 4.5:1 对比度？</td><td>出现未授权紫粉渐变、低对比灰字或装饰 Emoji</td></tr>
+          <tr><td><strong>s05 视觉验收</strong></td><td>Desktop 与 Mobile 双视口是否存在横向溢出、对齐漂移或过小热区？</td><td><code>overflow &gt; 0</code> 或 <code>hit_target &lt; 44px</code></td></tr>
+          <tr><td><strong>s06 信任校准</strong></td><td>线上是否埋点追踪了 ATR 回滚率与编辑距离比，而非只看采纳率？</td><td>ECE &gt; 0.12 且 ATR &gt; 25% 仍全量放行</td></tr>
+        </tbody>
+      </table>
+
+      <h2>3. 与全栈架构生成器的联动</h2>
+      <p>现在前往 <a href="../../../builder.html">AI 全栈架构生成器</a>，你可以把本专题的“AI 原生交互与风险分级层”与 Track 01 Agent Harness、Track 10 持久执行、Track 11 推理内核和 Track 12 训练底座组合在一起，一键导出完整 ADR 架构决策记录与 Python 骨架代码。</p>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">如果要把 Track 13 的六层门禁接入一个真实 AI Web 应用的 CI/CD 流水线，哪三层最适合作为 PR 合并前的确定性阻断检查，哪一层需要依赖线上真实用户埋点？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>s02（Generative UI Schema 合约与降级单测）、s04（Design Token 色板/WCAG 对比度/反 AI-Slop 静态 Linter）和 s05（Playwright 无头浏览器 DOM 几何遥测：横向溢出、44px 热区、对齐漂移）完全确定且快速，最适合作为 PR 合并前的硬阻断门禁；而 s06（ECE、Accept-Then-Revert 回滚率与编辑距离比）则依赖线上真实用户交互埋点，用于灰度放量与持续回流评测。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

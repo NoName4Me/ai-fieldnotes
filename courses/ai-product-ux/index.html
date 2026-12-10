@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="系统拆解 AI 原生产品设计、Generative UI 与高审美交互工程：从非确定性交互范式、流式感知延迟、Schema 驱动卡片、三档风险审批闸门，到 Design Token 反 AI-Slop 约束、视觉品味回归与信任校准指标。">
+  <title>13 · AI 原生产品设计、Generative UI 与高审美交互工程 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../assets/style.css">
+  <link rel="stylesheet" href="course.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav>
+      <a href="../../index.html">工作台</a>
+      <a href="../../playground.html">演练场</a>
+      <a href="../../study.html">自测台</a>
+      <a href="../../builder.html" class="hide-mobile">生成器</a>
+      <a href="../../graph.html" class="hide-mobile">图谱</a>
+    </nav>
+  </header>
+  <main>
+    <section class="course-hero">
+      <div class="eyebrow"><i></i> TRACK 13 / AI-NATIVE PRODUCT DESIGN, GENERATIVE UI &amp; TASTE ENGINEERING <span><a href="../../index.html">↖ 返回 AI Fieldnotes 工作台</a></span></div>
+      <div class="course-hero-grid">
+        <div>
+          <div class="course-label">GENERATIVE UI · STEERABLE AGENTS · ANTI-SLOP TOKENS · TRUST CALIBRATION</div>
+          <h1>AI 原生产品设计、Generative UI 与<br><em>高审美交互工程</em>。</h1>
+          <p>为什么“对话框 + Markdown”不是 AI 产品的终局？如何把不确定的模型延迟做成符合 Doherty 400ms 阈值的顺滑体验？怎样用三档风险闸门消除审批疲劳，并用 Design Token 与自动化视觉回归彻底根除“紫蓝渐变 + 堆砌卡片”的 AI Slop？本专题配套零依赖 <code>nano-product-ux</code> 六层交互工程模拟器。</p>
+          <div class="course-facts">
+            <span><b>8</b> 章工程与审美深潜</span>
+            <span><b>s01→s06</b> 渐进式交互工程层</span>
+            <span><b>nano-product-ux</b> 可运行模拟器</span>
+          </div>
+          <div class="course-hero-actions">
+            <a class="primary" href="chapters/00-why-ai-native-ux.html">从第 00 章范式跃迁开始 →</a>
+            <a class="btn-secondary" href="../../reader.html?doc=courses/ai-product-ux/labs/nano-product-ux/nano_product_ux.py">站内阅读 nano_product_ux.py 源码</a>
+          </div>
+        </div>
+        <div class="course-stamp">
+          <div class="stamp-ring">TRACK 13 <small>STREAMING · GEN-UI · HITL · TASTE</small></div>
+          <div class="stamp-copy">Constrain Tokens.<br>Stream Intent.<br>Calibrate Trust.<span>— AI-Native UX Engineering</span></div>
+          <div class="wb-progress-wrap" data-track-progress="ai-product-ux">
+            <div class="wb-progress-meta"><span data-progress-count>已掌握 0 / 8</span><span data-progress-pct>0%</span></div>
+            <div class="wb-progress-bar"><div class="wb-progress-fill" data-progress-fill></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="course-disclaimer">本专题将“好审美与好交互”翻译为可编码、可回归测试的工程契约（Schema / Token / WCAG / ECE），配套零依赖 Python 3 验证套件 <code>courses/ai-product-ux/labs/nano-product-ux/</code>。</div>
+    </section>
+
+    <section id="architecture" class="section course-map">
+      <div class="section-head">
+        <div><div class="kicker">AI UX STACK / 四层 AI 原生产品与高审美交付主线</div><h2>从延迟感知、结构化界面到可控 Agent 与品味自动化验收</h2></div>
+        <a class="text-link" href="chapters/01-streaming-and-perceived-latency.html">直接进入 s01 第一层 →</a>
+      </div>
+      <div class="map-grid">
+        <div class="map-sidebar">
+          <span>PERCEPTION</span><b>流式响应与延迟心理学</b><small>TTFT、ITL、Doherty 400ms 阈值与乐观骨架屏的感知加速</small>
+          <span>GEN-UI</span><b>Generative UI 与可控交互</b><small>Schema 路由卡片、安全降级与三档风险审批闸门（Tier 0/1/2）</small>
+          <span>TASTE GATE</span><b>Design Token 与反 AI-Slop</b><small>把审美变成硬约束：WCAG 对比度、调色板白名单与布局回归评分</small>
+          <span>TRUST</span><b>AI 产品指标与信任校准</b><small>用 ECE、Accept-Then-Revert 与编辑距离比衡量真实交付质量</small>
+        </div>
+        <div class="map-diagram">
+          <div class="map-label">AI-NATIVE PRODUCT &amp; HIGH-TASTE INTERACTION PIPELINE</div>
+          <div class="pipeline-visual">
+            <div class="pipe-node">s01 · 流式感知延迟与骨架屏调度（TTFT / ITL / Doherty 400ms）<small>在工具调用与慢思考前给出结构化意图反馈，大幅压低主观等待感</small></div>
+            <i>↓</i>
+            <div class="pipe-node">s02 / s03 · Generative UI Schema 路由 &amp; 三档风险审批闸门（Tier 0/1/2）<small>用结构化组件取代大段文字，用可撤销 Toast 与批处理卡片消除审批疲劳</small></div>
+            <i>↓</i>
+            <div class="pipe-node">s04 / s05 · Design Token 反 AI-Slop 门禁 &amp; 视觉品味回归评分<small>用 WCAG 对比度、网格对齐漂移与留白比把“好不好看”纳入 CI 验收</small></div>
+            <i>↓</i>
+            <div class="pipe-node pipe-final">s06 · 信任校准（ECE / ATR / EDR）与 nano-product-ux 六层合体<small>避免高置信度幻觉摧毁留存，建立可持续迭代的 AI 产品度量闭环</small></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div><div class="kicker">INTERACTION PARADIGM / 非确定性交互、流式体验与结构化界面</div><h2>从对话套壳到流式骨架与 Generative UI 路由</h2></div>
+        <span class="section-index">00 — 02</span>
+      </div>
+      <div class="chapter-list">
+        <a class="chapter" href="chapters/00-why-ai-native-ux.html"><span class="chapter-no">00</span><div><small>OVERVIEW · PROBABILISTIC INTERFACES</small><b>为什么传统软件 UX 在 AI 时代失效：从确定性 GUI 到概率性意图协作</b><p>对比传统 CRUD 界面与 AI 原生工作台的三大本质差异：延迟不确定、输出非确定、控制权动态交接。</p></div><span class="chapter-meta">约 25 分钟 ↗</span></a>
+        <a class="chapter" href="chapters/01-streaming-and-perceived-latency.html"><span class="chapter-no">01</span><div><small>LAYER S01 · PERCEIVED LATENCY · INTERACTIVE SIM</small><b>s01 · 流式输出与延迟心理学：TTFT、骨架屏与 Doherty 400ms 阈值</b><p>拆解工具预检、首字延迟与阅读速率的数学关系，内置交互式感知延迟模拟器。</p></div><span class="chapter-meta">约 30 分钟 ↗</span></a>
+        <a class="chapter" href="chapters/02-generative-ui-and-structured-cards.html"><span class="chapter-no">02</span><div><small>LAYER S02 · GENERATIVE UI</small><b>s02 · Generative UI 工程落地：Schema 路由、结构化卡片与优雅降级</b><p>何时用对比表、Diff 卡片或确认卡取代纯文本，以及字段缺失时如何零白屏回退到 Markdown。</p></div><span class="chapter-meta">约 30 分钟 ↗</span></a>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div><div class="kicker">CONTROL &amp; TASTE / 可控 Agent、审美约束与视觉回归</div><h2>三档风险审批闸门、Design Token 门禁与视觉品味评测</h2></div>
+        <span class="section-index">03 — 05</span>
+      </div>
+      <div class="chapter-list">
+        <a class="chapter" href="chapters/03-steerable-agents-and-hitl-gates.html"><span class="chapter-no">03</span><div><small>LAYER S03 · STEERABLE AGENTS · INTERACTIVE SIM</small><b>s03 · 可控 Agent 与三档风险审批闸门：用分层授权根除审批疲劳</b><p>划清静默只读（Tier 0）、可撤写入（Tier 1）与阻断确认（Tier 2）边界，内置审批疲劳模拟器。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a>
+        <a class="chapter" href="chapters/04-design-tokens-and-ai-constraints.html"><span class="chapter-no">04</span><div><small>LAYER S04 · ANTI-SLOP DESIGN TOKENS</small><b>s04 · 反 AI-Slop 审美工程：用 Design Token 与 WCAG 契约约束生成界面</b><p>为什么 AI 生成的页面总像“紫色渐变模板”？用色板白名单、字重上限与相对亮度公式锁死视觉下限。</p></div><span class="chapter-meta">约 35 分钟 ↗</span></a>
+        <a class="chapter" href="chapters/05-visual-verification-and-taste-evals.html"><span class="chapter-no">05</span><div><small>LAYER S05 · VISUAL TASTE REGRESSION</small><b>s05 · 视觉验收与品味评测闭环：从 DOM 几何遥测到多模态 Critic</b><p>把横向溢出、44px 点击热区、留白比例与网格对齐漂移变成 CI 自动化回归分。</p></div><span class="chapter-meta">约 30 分钟 ↗</span></a>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <div><div class="kicker">METRICS &amp; CAPSTONE / 信任校准指标与六层合体实战</div><h2>AI 产品度量体系与 nano-product-ux 完整工程复盘</h2></div>
+        <span class="section-index">06 — 07</span>
+      </div>
+      <div class="chapter-list">
+        <a class="chapter" href="chapters/06-ai-product-metrics-and-trust-calibration.html"><span class="chapter-no">06</span><div><small>LAYER S06 · TRUST CALIBRATION</small><b>s06 · AI 产品指标与信任校准：ECE、Accept-Then-Revert 与编辑距离比</b><p>为什么“高采纳率”可能是最危险的虚假繁荣？用置信度校准与回滚率定位隐性信任崩塌。</p></div><span class="chapter-meta">约 30 分钟 ↗</span></a>
+        <a class="chapter" href="chapters/07-nano-product-ux-capstone.html"><span class="chapter-no">07</span><div><small>CAPSTONE · NANO-PRODUCT-UX INTEGRATED</small><b>从 0 到 1 复刻 nano-product-ux：AI 产品上线前 UX 与审美自检清单</b><p>串联 s01→s06 六层门禁，建立从原型到生产的 AI 交互与视觉发布清单。</p></div><span class="chapter-meta">约 25 分钟 ↗</span></a>
+      </div>
+    </section>
+
+    <section class="course-bottom">
+      <div><div class="kicker">CRAFT MEETS SYSTEMS</div><h2>模型能力决定下限，<em>交互与审美工程决定产品终局。</em></h2></div>
+      <div><p>每一章对应 <code>courses/ai-product-ux/labs/nano-product-ux/nano_product_ux.py</code> 中的一层独立可测模块（支持 <code>--stage s01..s06</code>），零外部依赖即可验证延迟、路由、审批疲劳、WCAG 对比度与 ECE 信任校准。</p><a href="chapters/07-nano-product-ux-capstone.html">直达第 07 章实战合体与发布清单 →</a></div>
+    </section>
+  </main>
+  <footer>
+    <span>AI Fieldnotes <b>·</b> Track 13 AI 原生产品设计、Generative UI 与高审美交互工程</span>
+    <span><a href="../../graph.html">查看全栈知识图谱 →</a> · <a href="../../index.html">工作台首页 ↑</a></span>
+  </footer>
+  <script src="../../assets/catalog.js"></script>
+  <script src="../../assets/workbench.js"></script>
+</body>
+</html>

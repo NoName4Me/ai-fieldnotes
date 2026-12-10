@@ -68,20 +68,24 @@
 
 系统解析大规模数据清洗与 Tokenizer、3D 并行（ZeRO/FSDP、TP、1F1B PP）、混合精度与重计算、千卡集群容错稳定性、ViT/DiT 与 Flow Matching 多模态生成，配套 [`labs/nano-pretrain`](courses/pretraining-multimodal/labs/nano-pretrain/README.md)。
 
+### 13 · AI 原生产品设计、Generative UI 与高审美交互工程（8 章）
+
+将流式感知延迟（Doherty 400ms）、Generative UI Schema 路由与降级、三档风险审批闸门、Design Token 反 AI-Slop 门禁、DOM 几何视觉品味回归与 ECE/ATR 信任校准沉淀为可执行契约，配套 [`labs/nano-product-ux`](courses/ai-product-ux/labs/nano-product-ux/README.md)。
+
 ### 端到端全栈串联与架构剧本
 
 - **全栈闭环实验室**：[`labs/end-to-end-agent-stack`](labs/end-to-end-agent-stack/README.md)（串联 Hybrid RAG → 记忆消解 → 持久编排 → 金丝雀评测）
-- **交互工作台**：[`playground.html`](playground.html)（实时单步演练与本机 14 套 `nano-*` 实验直跑）、[`builder.html`](builder.html)（Harness 架构生成器）、[`study.html`](study.html)（190 道主动回忆自测台）、[`graph.html`](graph.html)（13 域知识图谱）
+- **交互工作台**：[`playground.html`](playground.html)（实时单步演练与本机 15 套 `nano-*` 实验直跑）、[`builder.html`](builder.html)（覆盖 Track 01–13 的 10 层全栈 AI 架构生成器）、[`study.html`](study.html)（198 道主动回忆自测台）、[`graph.html`](graph.html)（全栈知识图谱）
 - **架构评审与排障**：[系统设计演练剧本](docs/system-design-drills.md) · [生产事故复盘手册](docs/production-postmortems.md)
 
 ## 本地预览与全量实验运行
 
-零构建静态架构，直接使用 Python 3 标准库即可预览全站并跑通全部 19 套自动化测试套件与 14 套 `nano-*` CLI 实验室：
+零构建静态架构，直接使用 Python 3 标准库即可预览全站并跑通全部 20 套自动化测试套件与 15 套 `nano-*` CLI 实验室：
 
 ```bash
 # 1. 使用统一零依赖 CLI 一键启动本地预览、跑全量测试或压测基准
 python3 workbench.py serve 8000   # 打开工作台、playground.html、builder.html、study.html 与 graph.html
-python3 workbench.py all          # 一键跑完 19 套单测 + 14 套 nano-* 演练 + 全站完整性门禁
+python3 workbench.py all          # 一键跑完 20 套单测 + 15 套 nano-* 演练 + 全站完整性门禁
 # 浏览器打开 http://localhost:8000
 
 # 2. 运行 Agent Harness 六大开源产品 0->1 nano-* 递进实战测试
@@ -101,12 +105,12 @@ python3 -m unittest discover -s labs/end-to-end-agent-stack -v
 
 ```text
 .
-├── .github/workflows/           # CI：Pages 部署、Mini Harness 测试与全站完整性/19 套测试门禁
+├── .github/workflows/           # CI：Pages 部署、Mini Harness 测试与全站完整性/20 套测试门禁
 ├── index.html                   # AI Fieldnotes 个人学习工作台首页
-├── playground.html              # 实时单步沙箱演练场与本机 14 套 nano-* 实验直跑台
-├── builder.html                 # Harness 架构选型与蓝图生成器
-├── study.html                   # 190 题主动回忆自测刷题台
-├── graph.html                   # 13 领域知识图谱与学习路径导航
+├── playground.html              # 实时单步沙箱演练场与本机 15 套 nano-* 实验直跑台
+├── builder.html                 # 覆盖 Track 01–13 的 10 层全栈 AI 架构生成器
+├── study.html                   # 198 题主动回忆自测刷题台
+├── graph.html                   # 全栈知识图谱与学习路径导航
 ├── reader.html                  # 站内 Markdown 文档阅读器（支持 ⌘K 搜索直达）
 ├── assets/                      # 全局样式系统、渐进洋葱条组件、catalog.js 索引与 workbench.js
 ├── foundations/                 # 专题 00：AI Foundations（5 篇计算机与推理底座）
@@ -132,5 +136,6 @@ python3 -m unittest discover -s labs/end-to-end-agent-stack -v
     ├── voice-edge-ai/           # 专题 09：实时语音与端侧多模态智能体（8 章 + labs/nano-voice-agent）
     ├── durable-multi-agent/     # 专题 10：长周期多智能体与持久执行（8 章 + labs/nano-durable）
     ├── hardware-kernels/        # 专题 11：AI 硬件架构与推理内核（8 章 + labs/nano-kernel）
-    └── pretraining-multimodal/  # 专题 12：大模型预训练与多模态生成（8 章 + labs/nano-pretrain）
+    ├── pretraining-multimodal/  # 专题 12：大模型预训练与多模态生成（8 章 + labs/nano-pretrain）
+    └── ai-product-ux/           # 专题 13：AI 原生产品设计、Generative UI 与高审美交互工程（8 章 + labs/nano-product-ux）
 ```

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>06 · s06 AI 产品指标与信任校准：ECE、ATR 与编辑距离比 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 13 · CHAPTER 06 · LAYER S06</div>
+        <h1>s06 · AI 产品指标与信任校准：ECE、Accept-Then-Revert 与编辑距离比</h1>
+        <p class="lesson-lead">传统 SaaS 看 DAU 与点击率，而 AI 产品最容易掉进的陷阱是“高采纳率幻觉”：用户随手点了采纳，三分钟后发现是错的又悄悄删掉——表面数据一片繁荣，真实留存却在断崖下跌。</p>
+      </div>
+
+      <h2>1. 穿透虚假繁荣的三个核心 AI 产品指标</h2>
+      <table>
+        <thead>
+          <tr><th>指标</th><th>定义与计算</th><th>它能暴露什么隐性问题？</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>ECE（Expected Calibration Error）</strong></td><td>按置信度分桶计算 $|\text{avg\_conf}_b - \text{avg\_acc}_b|$ 的加权平均</td><td>模型“满嘴跑火车却语气笃定”的过度自信程度（理想值 <code>&lt; 0.10</code>）</td></tr>
+          <tr><td><strong>ATR（Accept-Then-Revert）</strong></td><td>用户点击采纳后在短时间窗口内撤销/删除的比例</td><td>极具欺骗性的“看似合理实则错误”的幻觉输出（危险线 <code>&gt; 0.25</code>）</td></tr>
+          <tr><td><strong>EDR（Edit Distance Ratio）</strong></td><td>用户最终保留内容与 AI 原始草稿的归一化编辑距离</td><td>AI 究竟是帮用户省了 85% 体力，还是产出了需要大改的半成品</td></tr>
+        </tbody>
+      </table>
+
+      <h2>2. 信任校准（Trust Calibration）的交互原则</h2>
+      <p>信任不是越高越好，而是<strong>用户的信任度必须与系统的真实准确率对齐</strong>：</p>
+      <ul>
+        <li><strong>过度自信（Over-trust）最致命</strong>：当 UI 用笃定的语气和绿色对勾包装一个只有 60% 把握的答案，用户踩过两次坑后就会永久弃用产品。</li>
+        <li><strong>把不确定性变成可操作线索</strong>：当检索命中弱、数据过期或跨源冲突时，直接标注来源缺口或给出 2–3 个清晰分支，而不是用华丽排比句掩盖空白。</li>
+        <li><strong>把用户隐式反馈回流到评测集</strong>：每一次 ATR 回滚和高 EDR 修改，都是比点赞/点踩珍贵十倍的黄金负样本，应直接沉淀回 Track 05 的回归评测集。</li>
+      </ul>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">假设某 AI 编程助手的“Tab 补全采纳率”高达 55%，但“采纳后 5 分钟内回滚/删除率（ATR）”也高达 40%。这说明产品出了什么问题，下一步应该优先改什么？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>这说明模型正在高频产出“语法流畅、第一眼看似正确、但逻辑或接口有隐蔽错误”的过度自信补全，反而增加了用户的排错时间（负提效）。下一步应优先做置信度阈值门控（低置信度宁可不弹出）并把高 ATR 样本回流至评测集与提示/后训练优化，而不是继续盲目拉高采纳率。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

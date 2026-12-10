@@ -13,7 +13,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Run All 19 Unittest Suites & 14 Nano Labs
+      - name: Run All 20 Unittest Suites & 15 Nano Labs
         run: |
           python3 workbench.py test
           python3 workbench.py bench
@@ -56,6 +56,7 @@ jobs:
               "courses/durable-multi-agent/chapters",
               "courses/hardware-kernels/chapters",
               "courses/pretraining-multimodal/chapters",
+              "courses/ai-product-ux/chapters",
           ]:
               for f in sorted(os.listdir(d)):
                   if f.endswith(".html") and f != "index.html":

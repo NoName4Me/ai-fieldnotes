@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>04 · s04 反 AI-Slop 审美工程：用 Design Token 与 WCAG 契约约束生成界面 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 13 · CHAPTER 04 · LAYER S04</div>
+        <h1>s04 · 反 AI-Slop 审美工程：用 Design Token 与 WCAG 契约约束生成界面</h1>
+        <p class="lesson-lead">为什么让大模型自由发挥写 UI，十次有九次都会产出“紫蓝渐变 + 玻璃拟态 + 满屏 Emoji + 灰字配灰底”的廉价模板感（AI Slop）？因为模型默认收敛在训练集的平均分布，只有把审美翻译成硬约束，才能稳定输出高质感界面。</p>
+      </div>
+
+      <h2>1. 解剖“AI Slop 廉价感”的四个典型病灶</h2>
+      <ul>
+        <li><strong>调色板失控</strong>：随意引入未注册的 <code>#8b5cf6</code> / <code>#ec4899</code> 紫粉渐变与高饱和发光阴影，缺乏克制的主次色阶。</li>
+        <li><strong>对比度偷工减料</strong>：用浅灰文字（如 <code>#94a3b8</code>）写在浅灰卡片（<code>#f5f7fa</code>）上，WCAG 相对亮度对比度低至 2.39:1（远低于正文 4.5:1 的 AA 最低标准），阅读极度费力。</li>
+        <li><strong>排版层级糊成一团</strong>：一个页面混用 4–6 种字重、字号梯度跳跃无章法，且用装饰性 Emoji 替代严谨的矢量图标或留白。</li>
+        <li><strong>信息密度失衡</strong>：把所有内容塞进大小雷同的圆角卡片网格里，缺少视觉焦点（Focal Point）与呼吸感。</li>
+      </ul>
+
+      <h2>2. 把审美写成可执行的代码门禁（s04 源码拆解）</h2>
+      <p>与其在 Prompt 里空喊“请设计得高级一点、像苹果一样极简”，不如把审美契约编码成 CI Linter（见 <code>nano_product_ux.py --stage s04</code> 中的 <code>lint_design_tokens()</code>）：</p>
+      <ol>
+        <li><strong>Token 色板白名单</strong>：所有前景色、背景色、边框色必须落入预定义的 Design Token 集合（例如本站 Kyoto Blueprint &amp; Porcelain 的纸白、墨黑、靛蓝与 slate 边框），出现未登记的任意 Hex 直接报错。</li>
+        <li><strong>精确 WCAG 2.1 相对亮度校验</strong>：对所有文本/背景组合计算相对亮度比 $CR = \frac{L_{\max} + 0.05}{L_{\min} + 0.05}$，正文强制 $\ge 4.5$（大字号 $\ge 3.0$）。</li>
+        <li><strong>反 Slop 负向规则</strong>：正则拦截未授权的紫粉渐变模板与装饰性 Emoji，限制单页字重种类不超过 3 种（如 400 / 600 / 700）。</li>
+      </ol>
+
+      <h2>3. 用“克制”换取“高级感”的工程配方</h2>
+      <table>
+        <thead>
+          <tr><th>视觉维度</th><th>反面模式（AI Slop）</th><th>高审美工程约束</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>色彩预算</strong></td><td>3 个以上高饱和强调色 + 彩虹渐变</td><td>90% 中性纸面与墨色 + 1 个主强调色 + 语义状态色</td></tr>
+          <tr><td><strong>空间节奏</strong></td><td>所有区块间距一致，卡片套卡片</td><td>8px 基准网格，区分组内紧凑（8–12px）与组间呼吸（32–48px）</td></tr>
+          <tr><td><strong>层级与图标</strong></td><td>满屏 Emoji + 多字重混排</td><td>清晰 H1/Body 比例（1.8–2.4x）+ 统一线宽 SVG 图标</td></tr>
+        </tbody>
+      </table>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">为什么在 Prompt 里写“做得高级一点”几乎无法稳定消除 AI Slop，而引入 Design Token 白名单 + WCAG 对比度门禁能立刻拉高视觉下限？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>“高级感”对语言模型而言是一个高度模糊的统计均值，会触发训练集中最常见的 SaaS 营销模板（紫蓝渐变、发光卡片、装饰 Emoji）。而 Design Token 白名单、字重上限和 WCAG 相对亮度公式把审美约束转化为确定性的 Pass/Fail 契约，模型或 Linter 只要越界就会被自动拦截并修正。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

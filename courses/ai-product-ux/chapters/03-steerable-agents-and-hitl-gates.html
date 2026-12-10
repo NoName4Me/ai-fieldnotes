@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>03 · s03 可控 Agent 与三档风险审批闸门 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 13 · CHAPTER 03 · LAYER S03 · INTERACTIVE SIMULATOR</div>
+        <h1>s03 · 可控 Agent 与三档风险审批闸门：用分层授权根除审批疲劳</h1>
+        <p class="lesson-lead">如果 Agent 每读一个文件都弹窗确认，用户不出五分钟就会进入“无脑狂点允许”的审批疲劳状态（Rubber-Stamping），安全门禁形同虚设；如果完全不确认，一次误删或群发邮件就能酿成事故。</p>
+      </div>
+
+      <h2>1. 三档风险分层模型（Tier 0 / Tier 1 / Tier 2）</h2>
+      <table>
+        <thead>
+          <tr><th>风险档位</th><th>动作特征</th><th>默认交互形态</th><th>典型示例</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Tier 0 · 静默自动</strong></td><td>纯只读、无外部副作用</td><td>后台执行，仅在折叠进度条留痕</td><td>检索文档、读取代码、运行本地 Lint/测试</td></tr>
+          <tr><td><strong>Tier 1 · 可撤乐观执行</strong></td><td>本地写入，但具备完整版本快照或一键撤销</td><td>直接执行 + 顶部轻量 Undo Toast / Diff 摘要</td><td>修改本地代码、整理草稿、创建本地分支</td></tr>
+          <tr><td><strong>Tier 2 · 阻断确认卡</strong></td><td>不可逆删除、资金/权限变更、对外发送</td><td>强阻断结构化确认卡（高亮影响范围与回滚成本）</td><td>发送外部邮件、删除生产数据、合并并发布上线</td></tr>
+        </tbody>
+      </table>
+
+      <h2>2. 交互式模拟器：审批疲劳与批处理降噪</h2>
+      <p>调节半小时工作流中的 Tier 2 高风险动作数量与是否启用“批处理合并审批（3 合 1 确认卡）”，观察每小时打断频次与盲目放行概率（对应 <code>nano_product_ux.py --stage s03</code>）：</p>
+
+      <div class="callout" id="ux-fatigue-sim" style="padding:18px 20px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px;">
+          <label style="font-size:13px;display:flex;flex-direction:column;gap:4px;">
+            <span>Tier 2 高风险操作数：<strong id="val-t2">9</strong> 次</span>
+            <input type="range" id="sim-t2" min="0" max="24" step="1" value="9">
+          </label>
+          <label style="font-size:13px;display:flex;flex-direction:column;gap:4px;">
+            <span>会话时长：<strong id="val-hrs">0.5</strong> 小时</span>
+            <input type="range" id="sim-hrs" min="0.25" max="2.0" step="0.25" value="0.5">
+          </label>
+          <label style="font-size:13px;display:flex;align-items:center;gap:8px;margin-top:14px;">
+            <input type="checkbox" id="sim-batch" checked>
+            <span>启用同类 Tier 2 批处理确认卡（3 合 1）</span>
+          </label>
+        </div>
+        <div id="sim-fatigue-out" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;"></div>
+      </div>
+
+      <h2>3. 可控性（Steerability）的三个设计细节</h2>
+      <ul>
+        <li><strong>随时可转向（Mid-Flight Steering）</strong>：Agent 执行长任务时，用户应当能随时补充一条纠偏指令，而不必强制中止并从头重试。</li>
+        <li><strong>作用域白名单（Scoped Allowlist）</strong>：确认卡提供“仅本次允许”与“本会话内对当前目录自动允许”两个选项，把重复确认转化为显式授权。</li>
+        <li><strong>影响面可视化</strong>：高风险确认卡必须用人话列出“将修改哪 3 个对象、是否可逆”，绝不把一坨原始 JSON 参数直接甩给用户。</li>
+      </ul>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">为什么把大量本地可撤销编辑（Tier 1）强行升级为阻断弹窗（Tier 2），反而会降低整个系统的真实安全性？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>高频阻断弹窗会迅速触发用户的审批疲劳（Approval Fatigue），当每小时打断超过 12–14 次时，用户会形成机械点击“允许”的肌肉记忆（Rubber-Stamping），导致真正不可逆的 Tier 2 高风险操作（如误删生产库或错发外部邮件）被混在噪声中一并盲目放行。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script>
+    (function () {
+      const t2 = document.getElementById('sim-t2');
+      const hrs = document.getElementById('sim-hrs');
+      const batch = document.getElementById('sim-batch');
+      const out = document.getElementById('sim-fatigue-out');
+      function update() {
+        const n2 = +t2.value, h = +hrs.value, b = batch.checked;
+        document.getElementById('val-t2').textContent = n2;
+        document.getElementById('val-hrs').textContent = h.toFixed(2);
+        const prompts = b && n2 > 0 ? Math.ceil(n2 / 3) : n2;
+        const perHr = prompts / Math.max(0.1, h);
+        const risk = Math.min(0.85, Math.max(0.03, 0.03 + 0.055 * Math.max(0, perHr - 4)));
+        const health = perHr <= 8 ? '健康（专注审阅）' : (perHr <= 14 ? '预警（注意力下降）' : '疲劳（高盲放风险）');
+        out.innerHTML = [
+          ['实际弹窗次数', prompts + ' 次', b ? '已开启 3 合 1 批处理' : '逐条独立弹窗'],
+          ['打断频率', perHr.toFixed(1) + ' 次/小时', '建议控制在 <= 8 次/小时'],
+          ['估计盲放概率', (risk * 100).toFixed(1) + '%', '未细看直接点确认的概率'],
+          ['审批健康度', health, perHr <= 8 ? 'Tier 分层合理' : '建议降级可撤操作或开启批处理']
+        ].map(([k, v, s]) => `<div style="background:var(--surface,#fff);border:1px solid var(--line,#cbd5e1);border-radius:10px;padding:10px 12px;"><div style="font-size:11px;color:var(--muted,#64748b);">${k}</div><div style="font-size:17px;font-weight:700;margin:2px 0;">${v}</div><div style="font-size:11px;color:var(--muted,#64748b);">${s}</div></div>`).join('');
+      }
+      [t2, hrs, batch].forEach((el) => el.addEventListener('input', update));
+      batch.addEventListener('change', update);
+      update();
+    })();
+  </script>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>02 · s02 Generative UI 工程落地：Schema 路由与优雅降级 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 13 · CHAPTER 02 · LAYER S02</div>
+        <h1>s02 · Generative UI 工程落地：Schema 路由、结构化卡片与优雅降级</h1>
+        <p class="lesson-lead">Generative UI 不是让大模型每轮从零手写一堆脆弱的 HTML/CSS，而是让模型输出严格受约束的结构化意图（JSON Schema），由前端高质量组件库完成确定性渲染，并在任何字段异常时无缝回退。</p>
+      </div>
+
+      <h2>1. 两种 Generative UI 路线的本质分野</h2>
+      <table>
+        <thead>
+          <tr><th>实现路线</th><th>工作方式</th><th>视觉一致性</th><th>适用场景</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Catalog-Bound Schema UI（生产首选）</strong></td><td>模型从预注册组件目录选择组件名并填充 Typed Props</td><td>极高（继承宿主 Design Token）</td><td>对比表、指标卡、代码 Diff、确认卡、日程/交易卡片</td></tr>
+          <tr><td><strong>Open-Ended Code Gen（Artifact 沙盒）</strong></td><td>模型现场生成完整 HTML/React/SVG 代码在 iframe 沙盒运行</td><td>中低（需额外审美 Linter）</td><td>一次性数据仪表盘、交互式物理仿真、原型演示</td></tr>
+        </tbody>
+      </table>
+
+      <h2>2. 结构化路由契约与防白屏降级（s02 源码拆解）</h2>
+      <p>在 <code>nano_product_ux.py</code> 的 <code>route_generative_ui()</code> 中，每一次模型产出组件请求都必须经过三道硬校验：</p>
+      <ol>
+        <li><strong>白名单组件校验</strong>：组件名必须在 <code>COMPONENT_SCHEMAS</code> 注册表中（如 <code>metric_grid</code>、<code>comparison_table</code>、<code>diff_card</code>、<code>action_confirmation</code>），未知组件直接路由到 <code>markdown_fallback</code>。</li>
+        <li><strong>字段类型与非空校验</strong>：必填字段缺失、类型不匹配或列表为空时，拒绝挂载损坏卡片。</li>
+        <li><strong>领域不变式校验（Domain Invariants）</strong>：例如 <code>comparison_table</code> 强制列数不超过 6 且每一行单元格数量与表头严格对齐；<code>action_confirmation</code> 强制 <code>risk_tier ∈ {0, 1, 2}</code>。</li>
+      </ol>
+      <p>一旦校验失败，系统绝不抛出前端白屏或渲染半残卡片，而是静默回退到随载荷附带的 <code>fallback_text</code> Markdown 视图，并记录一条结构化遥测日志供提示词与 Schema 迭代。</p>
+
+      <h2>3. 什么时候该用卡片，什么时候该老老实实写纯文本？</h2>
+      <ul>
+        <li><strong>用结构化卡片</strong>：比较 3 个以上选项的多维指标、展示文件改动 Diff、呈现可执行的高风险操作确认、提供交互式参数试算。</li>
+        <li><strong>坚持纯文本</strong>：单一事实回答、观点讨论、长篇叙事解释或简单确认。滥用卡片只会制造视觉碎片化与认知噪音。</li>
+      </ul>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">为什么生产级 AI 产品大多采用“预注册组件目录 + JSON Schema 路由”的 Generative UI，而不是让大模型每次直接吐完整 HTML？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>直接吐 HTML 面临四大生产风险：视觉风格漂移（破坏宿主 Design System）、XSS 与布局坍塌风险、流式半闭合标签闪烁，以及交互事件难以与宿主状态机安全绑定。采用预注册组件目录 + 严格 Schema 校验 + Markdown 自动降级，可以在保证高审美与零白屏的前提下，依然赋予模型按意图动态装配界面的灵活性。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

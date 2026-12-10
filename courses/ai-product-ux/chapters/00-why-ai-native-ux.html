@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#f5f7fa">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>00 · 为什么传统软件 UX 在 AI 时代失效 · AI Fieldnotes</title>
+  <link rel="stylesheet" href="../../../assets/style.css">
+  <link rel="stylesheet" href="../lesson.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../../../index.html"><span class="brand-mark">AI</span><span>AI Fieldnotes<small>个人 AI 工程工作台</small></span></a>
+    <nav><a href="../../../index.html">工作台</a></nav>
+  </header>
+  <main class="lesson-layout">
+    <aside class="lesson-nav"></aside>
+    <article class="lesson">
+      <div class="lesson-header">
+        <div class="lesson-kicker">TRACK 13 · CHAPTER 00 · OVERVIEW</div>
+        <h1>为什么传统软件 UX 在 AI 时代失效：从确定性 GUI 到概率性意图协作</h1>
+        <p class="lesson-lead">传统桌面与 Web 软件建立在“确定性指令—即时渲染—固定布局”的三大前提之上；而 AI 原生产品天然是慢延迟、概率输出、多步自主执行的。把大模型硬塞进一个聊天框，本质上是把交互负担全部转嫁给了用户。</p>
+      </div>
+
+      <h2>1. 传统 CRUD 软件 vs AI 原生工作台的三个断裂点</h2>
+      <p>很多团队在模型能力已经很强的情况下，依然做不出“好用且高级”的 AI 产品，根本原因在于用传统确定性 GUI 的惯性去设计概率性系统：</p>
+      <table>
+        <thead>
+          <tr><th>交互维度</th><th>传统确定性软件（CRUD）</th><th>AI 原生产品（Probabilistic UX）</th><th>工程设计对策</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>响应延迟</strong></td><td>10–150ms，点击即完成</td><td>500ms–30s，含工具调用与推理思考</td><td>乐观骨架屏、流式渐进渲染、阶段性状态反馈（s01）</td></tr>
+          <tr><td><strong>输出形态</strong></td><td>固定表单、列表、静态报表</td><td>文本、代码、Diff、表格、操作卡动态混排</td><td>Generative UI Schema 路由与零白屏降级（s02）</td></tr>
+          <tr><td><strong>控制权与容错</strong></td><td>用户点一下做一下，错误率近零</td><td>Agent 连续执行多步，存在幻觉与副作用风险</td><td>三档风险审批闸门、随时可打断与一键回滚（s03）</td></tr>
+        </tbody>
+      </table>
+
+      <h2>2. 为什么“对话气泡 + Markdown”只是最低配的过渡形态？</h2>
+      <p>自然语言对话极度适合<strong>表达模糊意图</strong>（Input），却极不适合<strong>承载高密度决策与精确微调</strong>（Output &amp; Steering）。当用户需要对比 5 个方案、审阅 12 处代码 Diff 或微调一个视觉布局时，纯聊天流会迅速退化为“滚动考古现场”：</p>
+      <ul>
+        <li><strong>意图输入用语言，精细控制用直接操纵（Direct Manipulation）</strong>：滑块、选区 Diff、行内注释、可勾选卡片远比“请把第三段改短一点再把按钮往左移 8 像素”高效十倍。</li>
+        <li><strong>结果交付要带“可验证锚点”</strong>：每一项关键结论、改动或数据都应可直接跳转溯源或一键对比，而不是让用户在长文里肉眼核查。</li>
+        <li><strong>审美不能靠祈祷 Prompt，必须靠系统约束</strong>：AI 生成界面之所以频现“紫蓝渐变 + 无意义发光 + 堆砌图标”的廉价感（AI Slop），是因为缺少硬性的 Design Token 白名单与布局回归门禁（s04 / s05）。</li>
+      </ul>
+
+      <h2>3. 本专题的六层工程闭环（nano-product-ux）</h2>
+      <p>本专题把“好交互与高审美”拆解为 6 个可编程、可单测的工程模块：<code>s01</code> 流式感知延迟 → <code>s02</code> Generative UI 路由 → <code>s03</code> 三档风险审批闸门 → <code>s04</code> Design Token 反 AI-Slop 门禁 → <code>s05</code> 视觉品味回归评分 → <code>s06</code> 信任校准指标（ECE / ATR）。</p>
+
+      <div class="checkpoint">
+        <h3>本节工程自测检查点</h3>
+        <p class="q">为什么说“纯聊天框 + Markdown”适合做意图入口，却不适合作为复杂 AI 工作台的唯一交付界面？</p>
+        <details>
+          <summary>查看参考答案</summary>
+          <p>自然语言擅长表达高层次、模糊的初始目标，但在多方案对比、精确局部编辑、多步状态审阅与风险确认时，线性聊天流缺乏空间结构与直接操纵能力，会导致用户反复滚动与来回“嘴炮纠偏”。因此 AI 原生产品需要将自然语言入口与结构化 Generative UI、直接操纵控件和分层审批卡片结合起来。</p>
+        </details>
+      </div>
+
+      <div class="lesson-footer"></div>
+    </article>
+  </main>
+  <script src="../../../assets/catalog.js"></script>
+  <script src="../../../assets/workbench.js"></script>
+  <script src="../../../assets/lesson.js"></script>
+</body>
+</html>

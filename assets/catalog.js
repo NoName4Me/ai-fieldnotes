@@ -506,6 +506,32 @@ window.AI_NOTEBOOK_CATALOG = {
       ]
     },
     {
+      id: 'ai-product-ux',
+      code: '13',
+      title: 'AI 原生产品设计、Generative UI 与高审美交互工程',
+      shortTitle: 'AI 原生产品与交互工程',
+      tagline: 'Constrain Tokens. Stream Intent. Calibrate Trust. 把流式感知延迟、Generative UI Schema 路由、三档风险审批闸门、Design Token 反 AI-Slop 门禁、视觉品味回归与 ECE 信任校准变成可执行工程契约。',
+      url: 'courses/ai-product-ux/index.html',
+      status: 'active',
+      statusLabel: '8 章 · 含 nano-product-ux (s01→s06)',
+      upstream: { label: 'Vercel AI SDK / WCAG 2.1 / Design Tokens', url: 'https://www.w3.org/TR/WCAG21/' },
+      groups: [
+        { name: '非确定性交互、流式体验与结构化界面', range: '00–02' },
+        { name: '可控 Agent、审美约束与视觉回归', range: '03–05' },
+        { name: '信任校准指标与 nano-product-ux 合体', range: '06–07' }
+      ],
+      items: [
+        { id: 'ux-00', no: '00', group: '非确定性交互、流式体验与结构化界面', title: '为什么传统软件 UX 在 AI 时代失效：从确定性 GUI 到概率性意图协作', path: 'courses/ai-product-ux/chapters/00-why-ai-native-ux.html', tags: 'ai native ux probabilistic interface direct manipulation 产品设计 全景' },
+        { id: 'ux-01', no: '01', group: '非确定性交互、流式体验与结构化界面', title: 's01 · 流式输出与延迟心理学：TTFT、骨架屏与 Doherty 400ms 阈值', path: 'courses/ai-product-ux/chapters/01-streaming-and-perceived-latency.html', tags: 'streaming ttft itl doherty threshold skeleton perceived latency 流式延迟 模拟器' },
+        { id: 'ux-02', no: '02', group: '非确定性交互、流式体验与结构化界面', title: 's02 · Generative UI 工程落地：Schema 路由、结构化卡片与优雅降级', path: 'courses/ai-product-ux/chapters/02-generative-ui-and-structured-cards.html', tags: 'generative ui schema router structured cards fallback 卡片路由' },
+        { id: 'ux-03', no: '03', group: '可控 Agent、审美约束与视觉回归', title: 's03 · 可控 Agent 与三档风险审批闸门：用分层授权根除审批疲劳', path: 'courses/ai-product-ux/chapters/03-steerable-agents-and-hitl-gates.html', tags: 'steerable agent hitl approval fatigue risk tier rubber stamping 审批疲劳 模拟器' },
+        { id: 'ux-04', no: '04', group: '可控 Agent、审美约束与视觉回归', title: 's04 · 反 AI-Slop 审美工程：用 Design Token 与 WCAG 契约约束生成界面', path: 'courses/ai-product-ux/chapters/04-design-tokens-and-ai-constraints.html', tags: 'design tokens anti ai slop wcag contrast palette typography 审美约束' },
+        { id: 'ux-05', no: '05', group: '可控 Agent、审美约束与视觉回归', title: 's05 · 视觉验收与品味评测闭环：从 DOM 几何遥测到多模态 Critic', path: 'courses/ai-product-ux/chapters/05-visual-verification-and-taste-evals.html', tags: 'visual verification taste eval dom geometry overflow hit target 视觉回归' },
+        { id: 'ux-06', no: '06', group: '信任校准指标与 nano-product-ux 合体', title: 's06 · AI 产品指标与信任校准：ECE、Accept-Then-Revert 与编辑距离比', path: 'courses/ai-product-ux/chapters/06-ai-product-metrics-and-trust-calibration.html', tags: 'trust calibration ece accept then revert edr ai metrics 信任校准' },
+        { id: 'ux-07', no: '07', group: '信任校准指标与 nano-product-ux 合体', title: '从 0 到 1 复刻 nano-product-ux：AI 产品上线前 UX 与审美自检清单', path: 'courses/ai-product-ux/chapters/07-nano-product-ux-capstone.html', tags: 'nano-product-ux capstone s01 s06 checklist 发布清单' }
+      ]
+    },
+    {
       id: 'foundations',
       code: '00',
       title: 'AI Foundations',
@@ -534,6 +560,8 @@ window.AI_NOTEBOOK_CATALOG = {
     { id: 'doc-kernel-src', title: 'nano_kernel.py 完整六层硬件架构与推理算子模拟器源码', path: 'courses/hardware-kernels/labs/nano-kernel/nano_kernel.py', group: '端到端参考架构与持久执行实战', tags: 'nano_kernel.py source code s01 s06 python' },
     { id: 'doc-pretrain-lab', title: 'nano-pretrain 大模型预训练、3D 并行与多模态生成实战指南 (s01→s06)', path: 'courses/pretraining-multimodal/labs/nano-pretrain/README.md', group: '端到端参考架构与持久执行实战', tags: 'nano-pretrain scaling 3d parallel zero tp pp ring attention dit flow matching lab' },
     { id: 'doc-pretrain-src', title: 'nano_pretrain.py 完整六层预训练与多模态生成模拟器源码', path: 'courses/pretraining-multimodal/labs/nano-pretrain/nano_pretrain.py', group: '端到端参考架构与持久执行实战', tags: 'nano_pretrain.py source code s01 s06 python' },
+    { id: 'doc-product-ux-lab', title: 'nano-product-ux AI 原生产品与高审美交互工程实战指南 (s01→s06)', path: 'courses/ai-product-ux/labs/nano-product-ux/README.md', group: '端到端参考架构与持久执行实战', tags: 'nano-product-ux generative ui streaming hitl design tokens wcag ece lab' },
+    { id: 'doc-product-ux-src', title: 'nano_product_ux.py 完整六层 AI 原生交互与审美门禁模拟器源码', path: 'courses/ai-product-ux/labs/nano-product-ux/nano_product_ux.py', group: '端到端参考架构与持久执行实战', tags: 'nano_product_ux.py source code s01 s06 python' },
     { id: 'doc-eval-lab', title: 'nano-eval 六层评测、OTel 追踪与红队门禁指南 (s01→s06)', path: 'courses/eval-observability/labs/nano-eval/README.md', group: '四大新专题 0→1 递进实战', tags: 'nano-eval otel kappa red-team canary lab' },
     { id: 'doc-eval-src', title: 'nano_eval.py 完整六层评测与红队源码', path: 'courses/eval-observability/labs/nano-eval/nano_eval.py', group: '四大新专题 0→1 可运行源码', tags: 'nano_eval.py source code s01 s06 python' },
     { id: 'doc-memory-lab', title: 'nano-memory 融合 Mem0/Graphiti/Letta 六层记忆实战 (s01→s06)', path: 'courses/context-memory/labs/nano-memory/README.md', group: '四大新专题 0→1 递进实战', tags: 'nano-memory mem0 graphiti letta bitemporal lab' },
