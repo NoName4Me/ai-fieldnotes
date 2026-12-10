@@ -3,7 +3,7 @@
 > 从源码理解 Agent Harness：建立系统模型，验证执行路径，独立设计可靠运行时。
 
 ## 入口
-- [课程首页](https://noname4me.github.io/learn-ai-notebook/courses/dsh/)
+- [课程首页](https://noname4me.github.io/ai-fieldnotes/courses/dsh/)
 - [工程化进阶总纲（11–15）](engineering-next.md)
 - [框架横向对比与高级架构](architecture-and-practice.md)
 - [源码分析总笔记](../../docs/dsh-source-analysis.md)

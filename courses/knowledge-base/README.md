@@ -2,7 +2,7 @@
 
 > 不把知识库当成向量数据库教程。本专题研究知识如何被接入、组织、检索、验证、治理，并最终成为真实产品和业务能力。
 
-- 在线入口：https://noname4me.github.io/learn-ai-notebook/courses/knowledge-base/
+- 在线入口：https://noname4me.github.io/ai-fieldnotes/courses/knowledge-base/
 - 章节：30 章（00–29）
 - 研究基线：2026-11-30；产品功能、许可证和部署能力应在选型时回到上游核验。
 
