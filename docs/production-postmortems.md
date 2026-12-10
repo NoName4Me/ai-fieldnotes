@@ -1,6 +1,6 @@
-# AI 系统工程八大真实生产事故复盘与排障剧本（Production Postmortems）
+# AI 系统工程十大真实生产事故复盘与排障剧本（Production Postmortems）
 
-> 本文档面向 AI 系统工程师与架构师，提炼 **Agent Harness、知识库与 RAG、智能体平台与大模型推理部署** 四大域中最具代表性的 8 类高频生产级事故。每起案例均按「现象 → 根因解剖 → 爆炸半径 → 止血动作 → 永久架构不变量」展开，并反向链接至站内对应讲义与可运行验证实验。
+> 本文档面向 AI 系统工程师与架构师，提炼 **Agent Harness、知识库与 RAG、智能体平台、大模型推理部署、硬件内核与大规模预训练** 六大域中最具代表性的 10 类高频生产级事故。每起案例均按「现象 → 根因解剖 → 爆炸半径 → 止血动作 → 永久架构不变量」展开，并反向链接至站内对应讲义与可运行验证实验。
 
 ---
 
@@ -89,3 +89,25 @@
   1. 对未审计的第三方 MCP Server 默认强制降级为 `Manual Approve` 人工逐次确认，禁用自动放行。
   2. 引入独立 **Guardian 安全审查模型** 与出站域名白名单，并在工具结果落盘前执行高熵凭证正则脱敏。
 - **站内深入**：[03 智能体平台第 03 章 MCP/Skills 安全边界](../courses/agent-platforms/chapters/03-tools-mcp-skills.html) · [01-F Goose 第 04 章分级权限算子](../courses/goose/chapters/04-composable-approval-ops.html)
+
+---
+
+## 事故 09 · PD 混跑与 KV Block 碎片化引发的线上尾延迟雪崩
+
+- **现象**：推理服务平时 P50 吐字流畅（`22ms/tok`），但每当有用户上传 64K 长合同触发分析时，同集群其他正在流式输出的短对话用户集体卡顿 `1.5–3 秒`，且显存明明还有 `18%` 空闲却频繁报错 `KV cache OOM preemption`。
+- **根因解剖**：Prefill（Compute-Bound）与 Decode（Memory-Bound）混跑在同一调度队列且未开启 `Chunked Prefill`；同时旧版静态连续 KV 预分配按 `max_seq_len` 锁定显存，导致大量内部空闲碎片无法被新请求复用。
+- **永久架构不变量**：
+  1. 全面启用 **PagedAttention（固定 16-token 物理块 + Block Table 逻辑映射）**，将显存内部碎片压至 `< 4%`。
+  2. 高并发长短混合场景实施 **Chunked Prefill（限制单步计算 Token 上限）或 PD 物理分离**，隔离长请求 Prefill 对 Decode 步长的抖动影响。
+- **站内深入**：[11 硬件内核第 01 章 Roofline 模型](../courses/hardware-kernels/chapters/01-gpu-architecture-and-roofline.html) · [第 04 章 PagedAttention](../courses/hardware-kernels/chapters/04-paged-attention-and-kv-memory.html)
+
+---
+
+## 事故 10 · 千卡预训练静音数据损坏（SDC）与同步阻塞拖尾
+
+- **现象**：1,024 卡预训练任务跑到第 14 天时，Loss 突然出现无法自动回落的台阶式跳升（Loss Spike），紧接着触发全局 NaN 崩溃；事后排查既无代码变更也无驱动报错。
+- **根因解剖**：集群中某一张 GPU 的 Tensor Core/HBM 发生偶发性比特翻转（Silent Data Corruption），产生极小异常梯度并通过 `AllReduce` 污染全部 DP 副本；而同步保存全量 Checkpoint 每次阻塞训练 `6 分钟`，导致工程团队把存档间隔拉长到 4 小时，白白损失数千卡时算力。
+- **永久架构不变量**：
+  1. 上线 **前向/反向 NaN 与异常梯度范数逐 Rank 探针 + 节点定期算子自检（GEMM Checksum）**，毫秒级定位并自动踢出异常节点。
+  2. 采用 **异步两级 Checkpoint（CPU 内存快存 + 后台对象存储落盘）** 与确定性可复现 DataLoader，确保任意故障在 `5 分钟` 内无缝回滚续训。
+- **站内深入**：[12 预训练与多模态第 02 章 3D 并行](../courses/pretraining-multimodal/chapters/02-3d-parallelism-dp-tp-pp.html) · [第 04 章集群容错与稳定性](../courses/pretraining-multimodal/chapters/04-cluster-fault-tolerance-and-stability.html)

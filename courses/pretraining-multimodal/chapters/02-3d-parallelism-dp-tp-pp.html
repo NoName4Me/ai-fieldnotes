@@ -42,6 +42,130 @@
         </tbody>
       </table>
 
+      <section id="parallel-widget" style="margin:24px 0;padding:20px;border:1px solid var(--line,#e2e8f0);border-radius:12px;background:var(--surface,#f8fafc);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+          <div>
+            <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent,#0f4c81);font-weight:600;">INTERACTIVE 3D PARALLELISM &amp; MEMORY CALCULATOR</div>
+            <h3 style="margin:2px 0 0;font-size:17px;">3D 并行显存账本与 1F1B 流水线气泡计算器</h3>
+          </div>
+          <span id="p3d-badge" style="font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:#dcfce7;color:#166534;">OK · 显存安全</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:14px;">
+          <label style="display:flex;flex-direction:column;gap:5px;font-size:13px;">
+            <span>模型参数量</span>
+            <select id="p3d-model" style="padding:7px 10px;border:1px solid var(--line,#cbd5e1);border-radius:8px;background:var(--paper,#fff);color:var(--ink,#0f172a);">
+              <option value="7">7B Dense</option>
+              <option value="32">32B Dense</option>
+              <option value="70" selected>70B Dense</option>
+              <option value="405">405B Dense</option>
+            </select>
+          </label>
+          <label style="display:flex;flex-direction:column;gap:5px;font-size:13px;">
+            <span>TP × PP × DP</span>
+            <select id="p3d-topo" style="padding:7px 10px;border:1px solid var(--line,#cbd5e1);border-radius:8px;background:var(--paper,#fff);color:var(--ink,#0f172a);">
+              <option value="1,1,8">TP=1 · PP=1 · DP=8 (8 卡)</option>
+              <option value="8,1,8">TP=8 · PP=1 · DP=8 (64 卡)</option>
+              <option value="8,4,32" selected>TP=8 · PP=4 · DP=32 (1024 卡)</option>
+              <option value="8,8,16">TP=8 · PP=8 · DP=16 (1024 卡)</option>
+            </select>
+          </label>
+          <label style="display:flex;flex-direction:column;gap:5px;font-size:13px;">
+            <span>ZeRO / FSDP 阶段</span>
+            <select id="p3d-zero" style="padding:7px 10px;border:1px solid var(--line,#cbd5e1);border-radius:8px;background:var(--paper,#fff);color:var(--ink,#0f172a);">
+              <option value="0">ZeRO-0 (无分片 16P)</option>
+              <option value="1" selected>ZeRO-1 (切优化器 12P/DP)</option>
+              <option value="2">ZeRO-2 (切优化器+梯度)</option>
+              <option value="3">ZeRO-3 / FSDP (全分片)</option>
+            </select>
+          </label>
+          <label style="display:flex;flex-direction:column;gap:5px;font-size:13px;">
+            <span>Microbatch 数 m: <strong id="p3d-m-val">32</strong></span>
+            <input id="p3d-m" type="range" min="4" max="64" step="4" value="32" style="width:100%;accent-color:var(--accent,#0f4c81);">
+          </label>
+        </div>
+
+        <div style="height:14px;border-radius:999px;overflow:hidden;display:flex;background:var(--bg-subtle,#e2e8f0);border:1px solid var(--line,#cbd5e1);margin-bottom:12px;">
+          <div id="p3d-bar-w" style="background:#0f4c81;transition:width .2s;" title="Weights"></div>
+          <div id="p3d-bar-g" style="background:#0284c7;transition:width .2s;" title="Gradients"></div>
+          <div id="p3d-bar-o" style="background:#d97706;transition:width .2s;" title="Optimizer"></div>
+          <div id="p3d-bar-a" style="background:#16a34a;transition:width .2s;" title="Activations (est.)"></div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;">
+          <div style="padding:10px 12px;border:1px solid var(--line,#e2e8f0);border-radius:8px;background:var(--paper,#fff);">
+            <div style="font-size:11px;color:var(--muted,#64748b);">单卡静态状态</div>
+            <div id="p3d-static" style="font-size:16px;font-weight:700;margin-top:2px;">-</div>
+          </div>
+          <div style="padding:10px 12px;border:1px solid var(--line,#e2e8f0);border-radius:8px;background:var(--paper,#fff);">
+            <div style="font-size:11px;color:var(--muted,#64748b);">单卡总显存 (含激活)</div>
+            <div id="p3d-total" style="font-size:16px;font-weight:700;margin-top:2px;">-</div>
+          </div>
+          <div style="padding:10px 12px;border:1px solid var(--line,#e2e8f0);border-radius:8px;background:var(--paper,#fff);">
+            <div style="font-size:11px;color:var(--muted,#64748b);">1F1B 流水线气泡率</div>
+            <div id="p3d-bubble" style="font-size:16px;font-weight:700;margin-top:2px;">-</div>
+          </div>
+          <div style="padding:10px 12px;border:1px solid var(--line,#e2e8f0);border-radius:8px;background:var(--paper,#fff);">
+            <div style="font-size:11px;color:var(--muted,#64748b);">80GB H100 余量</div>
+            <div id="p3d-headroom" style="font-size:16px;font-weight:700;margin-top:2px;">-</div>
+          </div>
+        </div>
+      </section>
+
+      <script>
+      (function () {
+        const modelEl = document.getElementById("p3d-model");
+        const topoEl = document.getElementById("p3d-topo");
+        const zeroEl = document.getElementById("p3d-zero");
+        const mEl = document.getElementById("p3d-m");
+        function render() {
+          const P = parseFloat(modelEl.value); // in B
+          const [tp, pp, dp] = topoEl.value.split(",").map(Number);
+          const z = parseInt(zeroEl.value, 10);
+          const m = parseInt(mEl.value, 10);
+          document.getElementById("p3d-m-val").textContent = String(m);
+
+          const mp = tp * pp;
+          const w = (2 * P / mp) / (z >= 3 ? dp : 1);
+          const g = (2 * P / mp) / (z >= 2 ? dp : 1);
+          const o = (12 * P / mp) / (z >= 1 ? dp : 1);
+          const stat = w + g + o;
+          const act = Math.max(4, (P * 0.45) / (tp * pp) * 2.2); // approximate activation w/ checkpointing
+          const total = stat + act;
+          const bubble = ((pp - 1) / (m + pp - 1)) * 100;
+          const headroom = 80 - total;
+
+          const scale = Math.max(80, total);
+          document.getElementById("p3d-bar-w").style.width = (w / scale * 100).toFixed(1) + "%";
+          document.getElementById("p3d-bar-g").style.width = (g / scale * 100).toFixed(1) + "%";
+          document.getElementById("p3d-bar-o").style.width = (o / scale * 100).toFixed(1) + "%";
+          document.getElementById("p3d-bar-a").style.width = (act / scale * 100).toFixed(1) + "%";
+
+          document.getElementById("p3d-static").textContent = stat.toFixed(1) + " GB";
+          document.getElementById("p3d-total").textContent = total.toFixed(1) + " GB";
+          document.getElementById("p3d-bubble").textContent = bubble.toFixed(1) + "%";
+          document.getElementById("p3d-headroom").textContent = (headroom >= 0 ? "+" : "") + headroom.toFixed(1) + " GB";
+
+          const badge = document.getElementById("p3d-badge");
+          if (total > 80) {
+            badge.textContent = "OOM · 超出 80GB 显存";
+            badge.style.background = "#fee2e2";
+            badge.style.color = "#991b1b";
+          } else if (bubble > 20) {
+            badge.textContent = "WARN · 流水线气泡偏高";
+            badge.style.background = "#fef3c7";
+            badge.style.color = "#92400e";
+          } else {
+            badge.textContent = "OK · 显存与气泡均衡";
+            badge.style.background = "#dcfce7";
+            badge.style.color = "#166534";
+          }
+        }
+        [modelEl, topoEl, zeroEl, mEl].forEach(el => el.addEventListener("input", render));
+        render();
+      })();
+      </script>
+
       <div class="checkpoint">
         <h3>本节工程自测检查点</h3>
         <p class="q">为什么工程上几乎总是把 Tensor Parallelism（TP）严格限制在单机 8 卡 NVLink 内部，而把跨机通信留给 PP 和 DP（FSDP/ZeRO）？</p>

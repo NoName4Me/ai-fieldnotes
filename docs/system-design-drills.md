@@ -1,6 +1,6 @@
 # AI 系统设计架构评审实战剧本（System Design Drills）
 
-面向资深 AI 系统工程师与架构师的 8 道生产级开放架构评审题。每道题严格按照 **核心约束 → 量化速算 → 架构权衡树 → 生产反模式** 四步拆解，覆盖全站 11 大工程域（`00`–`10`）。
+面向资深 AI 系统工程师与架构师的 10 道生产级开放架构评审题。每道题严格按照 **核心约束 → 量化速算 → 架构权衡树 → 生产反模式** 四步拆解，覆盖全站 13 大工程域（`00`–`12`）。
 
 ---
 
@@ -94,3 +94,29 @@
   - 采用 **Prefill-Decode 分离（PD Disaggregation）**：Prefill 节点（计算密集型）专吃长 Prompt 并将 KV Cache 通过 RDMA/NVLink 传给 Decode 节点（显存带宽密集型），彻底消除长请求 Prefill 阻塞短请求 Decode 导致的“全集群卡顿毛刺”。
   - 开启 **RadixAttention / Automatic Prefix Caching**，让多轮 Agent 共享公共前缀 KV。
 - **反模式避坑**：把超长 1M 文档 Prefill 和实时交互 Decode 混跑在同一组无 Chunked Prefill 限制的实例上，一个长请求直接让全员首字延迟飙升 10 倍。
+
+---
+
+## Drill 09：高并发推理集群的 Hardware-Aware Roofline 与 KV Cache 调优
+
+- **硬约束**：8×H100 (989 TF FP16 / 3.35 TB/s HBM3 / 80GB VRAM) 在线服务 70B Dense 模型（BF16 权重 `140 GB` 或 FP8 `70 GB`）；要求并发 `64` 路 16K 上下文时单 Token 吐字延迟 `TPOT < 35ms`。
+- **量化速算**：
+  - 若采用 FP8 权重（TP=4 每卡权重 `17.5 GB`），每卡剩余约 `55 GB` 可用 KV 显存；按 GQA-8（每 Token KV 约 `160 KB`）估算，64 路 × 16K 共需 `160 GB`，TP=4 均摊每卡 `40 GB`，**显存安全过线**。
+  - Decode `bs=64` 时线性层算术强度 `AI ≈ 63.4 < 295.2（H100 FP16 脊点）`，仍处于 **Memory-Bound**；单步延迟约由 HBM 读取权重+KV 带宽决定，TP=4 下单卡每步搬运 `17.5 GB / 3.35 TB/s ≈ 5.2ms`（叠加 AllReduce 与 Attention 约 `12–18ms`），满足 `< 35ms`。
+- **架构权衡树**：
+  - Attention 内核必须启用 **FlashAttention-2/3 + PagedAttention（`block_size=16`）**，消除长序列 $O(N^2)$ HBM 读写与预分配显存碎片。
+  - 当并发进一步爬坡到 `bs >= 256` 跨越硬件脊点后，需切换至 **FP8 Tensor Core 量化核 + 权重反量化融合（W8A16/W8A8）**，防止 Decode 反转成 Compute-Bound。
+- **反模式避坑**：盲目追求 `bs=1` 低延迟却不开 Continuous Batching，导致 GPU 算力利用率长期低于 `0.5%`，单 Token 推理成本暴增 30 倍。
+
+---
+
+## Drill 10：千卡集群预训练 Loss Spike 定位与分钟级 Checkpoint 容错
+
+- **硬约束**：1,024×H100 集群训练 70B 模型（`TP=8, PP=4, DP/FSDP=32`），单卡 MFU 目标 `>= 42%`；要求单个节点硬件故障或静默损坏发生后，集群必须在 `5 分钟` 内自动剔除坏卡、回滚并恢复训练。
+- **量化速算**：
+  - 70B 混合精度 AdamW 静态状态约 `1.12 TB`，在 `TP=8, PP=4`（32 卡模型并行组）下，单卡静态权重+梯度+优化器（配合 ZeRO-1 分片）可压至 `< 15 GB`，给激活值与重计算留出充裕空间。
+  - 1F1B 流水线气泡率 `bubble = (PP - 1) / (m + PP - 1)`：当 `PP=4`、Micro-batch 数 `m=32` 时，气泡率仅 `3 / 35 = 8.6%`；若 `m=4` 则气泡暴涨到 `42.8%`。
+- **架构权衡树**：
+  - **异步两级 Checkpoint**：每 `200` 步先异步拷贝状态到本机 NVMe / 内存（`1–2 秒` 零阻塞恢复计算），后台线程再异步刷盘到并行对象存储（S3/Lustre）。
+  - **Loss Spike 自动处置**：检测到连续梯度范数（Grad Norm）突刺 `> 5x` 移动平均或出现 NaN，自动回滚最近 1 个健康 Checkpoint 并跳过对应脏数据 Batch（Deterministic Data Loader 精确记录样本偏移）。
+- **反模式避坑**：把 TP 跨出单机 8 卡 NVLink 域（如 `TP=16` 跨 IB 网络），阻塞式 `AllReduce` 通信直接把千卡 MFU 拖垮到 `15%` 以下。

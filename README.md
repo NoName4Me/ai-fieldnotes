@@ -56,14 +56,32 @@
 
 拆解 WebRTC 500ms 延迟预算、VAD + 语义轮次检测、全双工打断（Barge-In）与已播报文本回滚、流式句首 TTS、Apple Silicon MLX / llama.cpp 端侧推理及 LiveKit / Pipecat 横评，配套 [`labs/nano-voice-agent`](courses/voice-edge-ai/labs/nano-voice-agent/README.md)。
 
+### 10 · 长周期多智能体与持久执行引擎（8 章）
+
+拆解事件溯源与确定性重放（Temporal / Restate）、状态图 Checkpointer、多智能体拓扑、A2A 委派、幂等锁与 Saga 补偿、FinOps 预算路由，配套 [`labs/nano-durable`](courses/durable-multi-agent/labs/nano-durable/README.md)。
+
+### 11 · AI 硬件架构与推理内核工程（8 章）
+
+深入 GPU 微架构（SM / Warp / Tensor Core / HBM3e）与 Roofline 定量建模、GEMM Tiling 与 SRAM 层次、FlashAttention Online Softmax、PagedAttention、CUDA/Triton 量化内核及 NVLink / 昇腾 NPU 生态，配套 [`labs/nano-kernel`](courses/hardware-kernels/labs/nano-kernel/README.md)。
+
+### 12 · 大模型预训练、3D 并行与多模态生成（8 章）
+
+系统解析大规模数据清洗与 Tokenizer、3D 并行（ZeRO/FSDP、TP、1F1B PP）、混合精度与重计算、千卡集群容错稳定性、ViT/DiT 与 Flow Matching 多模态生成，配套 [`labs/nano-pretrain`](courses/pretraining-multimodal/labs/nano-pretrain/README.md)。
+
+### 端到端全栈串联与架构剧本
+
+- **全栈闭环实验室**：[`labs/end-to-end-agent-stack`](labs/end-to-end-agent-stack/README.md)（串联 Hybrid RAG → 记忆消解 → 持久编排 → 金丝雀评测）
+- **交互工作台**：[`playground.html`](playground.html)（实时单步演练与本机 14 套 `nano-*` 实验直跑）、[`builder.html`](builder.html)（Harness 架构生成器）、[`study.html`](study.html)（190 道主动回忆自测台）、[`graph.html`](graph.html)（13 域知识图谱）
+- **架构评审与排障**：[系统设计演练剧本](docs/system-design-drills.md) · [生产事故复盘手册](docs/production-postmortems.md)
+
 ## 本地预览与全量实验运行
 
-零构建静态架构，直接使用 Python 3 标准库即可预览全站并跑通全部 15 套自动化测试套件：
+零构建静态架构，直接使用 Python 3 标准库即可预览全站并跑通全部 19 套自动化测试套件与 14 套 `nano-*` CLI 实验室：
 
 ```bash
 # 1. 使用统一零依赖 CLI 一键启动本地预览、跑全量测试或压测基准
-python3 workbench.py serve 8000   # 打开工作台、playground.html、study.html 与 graph.html
-python3 workbench.py all          # 一键跑完 15 套单测 + 11 套 nano-* 演练 + 全站完整性门禁
+python3 workbench.py serve 8000   # 打开工作台、playground.html、builder.html、study.html 与 graph.html
+python3 workbench.py all          # 一键跑完 19 套单测 + 14 套 nano-* 演练 + 全站完整性门禁
 # 浏览器打开 http://localhost:8000
 
 # 2. 运行 Agent Harness 六大开源产品 0->1 nano-* 递进实战测试
@@ -71,23 +89,30 @@ for id in pi opencode cline codex goose openhands; do
   python3 -m unittest discover -s "courses/$id/labs/nano-$id" -v
 done
 
-# 3. 运行其余专题配套实验与基准测试
+# 3. 运行其余专题配套实验与全栈串联测试
 python3 -m unittest discover -s courses/dsh/comparisons -v
 python3 -m unittest discover -s courses/knowledge-base/labs/hybrid-rag-eval -v
 python3 -m unittest discover -s courses/agent-platforms/labs/minimal-mcp-server -v
 python3 -m unittest discover -s courses/model-deployment/labs/flash-deploy-kit -v
+python3 -m unittest discover -s labs/end-to-end-agent-stack -v
 ```
 
 ## 目录结构
 
 ```text
 .
-├── .github/workflows/           # CI：Pages 部署、Mini Harness 测试与全站完整性/10 套实验门禁
+├── .github/workflows/           # CI：Pages 部署、Mini Harness 测试与全站完整性/19 套测试门禁
 ├── index.html                   # AI Fieldnotes 个人学习工作台首页
+├── playground.html              # 实时单步沙箱演练场与本机 14 套 nano-* 实验直跑台
+├── builder.html                 # Harness 架构选型与蓝图生成器
+├── study.html                   # 190 题主动回忆自测刷题台
+├── graph.html                   # 13 领域知识图谱与学习路径导航
 ├── reader.html                  # 站内 Markdown 文档阅读器（支持 ⌘K 搜索直达）
 ├── assets/                      # 全局样式系统、渐进洋葱条组件、catalog.js 索引与 workbench.js
 ├── foundations/                 # 专题 00：AI Foundations（5 篇计算机与推理底座）
-├── docs/                        # 源码证据清单与跨平台核验基线
+├── docs/                        # 源码证据清单、系统设计演练与生产事故复盘
+├── labs/
+│   └── end-to-end-agent-stack/  # 端到端全栈闭环实验室（RAG -> Memory -> Durable -> Eval）
 └── courses/
     ├── harness/                 # 专题 01 总中枢：Agent Harness 七大开源产品光谱与 6 层对照器
     ├── dsh/                     # 01-A：DeepSeek Harness（23 章 + comparisons + mini-harness）
@@ -104,5 +129,8 @@ python3 -m unittest discover -s courses/model-deployment/labs/flash-deploy-kit -
     ├── context-memory/          # 专题 06：Context 与长期记忆工程（8 章 + labs/nano-memory）
     ├── post-training/           # 专题 07：开源模型后训练与 Agent RLVR（8 章 + labs/nano-rlvr）
     ├── computer-use/            # 专题 08：多模态与 GUI Computer-Use（8 章 + labs/nano-gui-agent）
-    └── voice-edge-ai/           # 专题 09：实时语音与端侧多模态智能体（8 章 + labs/nano-voice-agent）
+    ├── voice-edge-ai/           # 专题 09：实时语音与端侧多模态智能体（8 章 + labs/nano-voice-agent）
+    ├── durable-multi-agent/     # 专题 10：长周期多智能体与持久执行（8 章 + labs/nano-durable）
+    ├── hardware-kernels/        # 专题 11：AI 硬件架构与推理内核（8 章 + labs/nano-kernel）
+    └── pretraining-multimodal/  # 专题 12：大模型预训练与多模态生成（8 章 + labs/nano-pretrain）
 ```

@@ -154,14 +154,39 @@
 
           <div class="pg-card" id="pg-live-card" style="border-color:var(--accent-border);">
             <div class="pg-card-head">
-              <strong>本机真实 Python 内核执行台</strong>
+              <strong>本机真实 Python 内核执行台（全部 14 套 nano-* 实验）</strong>
               <span id="pg-live-status" class="pg-badge info">检测本机 Bridge…</span>
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center;">
               <button type="button" class="pg-btn primary" id="btn-live-stage" disabled><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3"/></svg> 实跑当前阶段 Python 代码</button>
               <button type="button" class="pg-btn" id="btn-live-bench" disabled><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg> 实跑 6 架构统一压测</button>
             </div>
-            <pre class="pg-pre" id="pg-live-out">提示：在本地终端运行 python3 workbench.py serve 8000 启动服务，即可在此直接点击真实执行你 Mac 上的 nano_*.py 源码与压测套件！</pre>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center;padding-top:8px;border-top:1px solid var(--line);">
+              <select id="live-lab-select" style="padding:6px 10px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:12.5px;">
+                <option value="eval">05 · nano-eval（评测与红队）</option>
+                <option value="memory">06 · nano-memory（长期记忆）</option>
+                <option value="rlvr">07 · nano-rlvr（后训练 GRPO）</option>
+                <option value="gui-agent">08 · nano-gui-agent（GUI 智能体）</option>
+                <option value="voice-agent">09 · nano-voice-agent（全双工语音）</option>
+                <option value="durable">10 · nano-durable（持久执行）</option>
+                <option value="kernel">11 · nano-kernel（Roofline/FlashAttn）</option>
+                <option value="pretrain">12 · nano-pretrain（3D并行/Flow）</option>
+                <option value="pi">01-B · nano-pi</option>
+                <option value="opencode">01-C · nano-opencode</option>
+                <option value="cline">01-D · nano-cline</option>
+                <option value="codex">01-E · nano-codex</option>
+                <option value="goose">01-F · nano-goose</option>
+                <option value="openhands">01-G · nano-openhands</option>
+              </select>
+              <select id="live-lab-stage" style="padding:6px 10px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:12.5px;">
+                <option value="all">all（全阶段）</option>
+                <option value="s01">s01</option><option value="s02">s02</option>
+                <option value="s03">s03</option><option value="s04">s04</option>
+                <option value="s05">s05</option><option value="s06">s06</option>
+              </select>
+              <button type="button" class="pg-btn" id="btn-live-any" disabled>实跑所选专题实验</button>
+            </div>
+            <pre class="pg-pre" id="pg-live-out">提示：在本地终端运行 python3 workbench.py serve 8000 启动服务，即可在此直接点击真实执行你 Mac 上的全部 14 套 nano_*.py 源码与压测套件！</pre>
           </div>
         </div>
       </div>
@@ -432,11 +457,17 @@
           stopPlay();
           activeKey = b.dataset.k;
           stepIdx = 0;
-    
-      // Auto-detect local workbench.py live execution bridge
+          renderAll();
+        }));
+      }
+
+      // Auto-detect local workbench.py live execution bridge on page load
       const liveStatus = document.getElementById('pg-live-status');
       const liveStageBtn = document.getElementById('btn-live-stage');
       const liveBenchBtn = document.getElementById('btn-live-bench');
+      const liveAnyBtn = document.getElementById('btn-live-any');
+      const liveLabSel = document.getElementById('live-lab-select');
+      const liveStageSel = document.getElementById('live-lab-stage');
       const liveOut = document.getElementById('pg-live-out');
 
       fetch('/api/health')
@@ -444,10 +475,11 @@
         .then(d => {
           if (d && d.ok) {
             liveStatus.className = 'pg-badge ok';
-            liveStatus.textContent = '● 本机内核已连接';
+            liveStatus.textContent = '● 本机内核已连接 (14 Labs)';
             liveStageBtn.disabled = false;
             liveBenchBtn.disabled = false;
-            liveOut.textContent = '已连接到本机 workbench.py 实时执行引擎！点击上方按钮即可在本机真实执行当前所选 Harness 阶段的 Python 代码或 6 架构压测。';
+            liveAnyBtn.disabled = false;
+            liveOut.textContent = '已连接到本机 workbench.py 实时执行引擎！可点击上方按钮实跑当前 Harness 阶段，或从下方下拉框任选全站 14 套 nano-* 实验真实执行。';
           }
         })
         .catch(() => {
@@ -466,6 +498,18 @@
         }
       });
 
+      liveAnyBtn.addEventListener('click', async () => {
+        const lab = liveLabSel.value;
+        const stId = liveStageSel.value;
+        liveOut.textContent = `正在本机执行 ${lab} (--stage ${stId}) ...`;
+        try {
+          const res = await fetch(`/api/run-stage?lab=${encodeURIComponent(lab)}&stage=${encodeURIComponent(stId)}`).then(r => r.json());
+          liveOut.textContent = `$ ${res.command}\n(exit_code=${res.exit_code})\n\n${res.stdout || res.stderr || '(no output)'}`;
+        } catch (err) {
+          liveOut.textContent = `执行失败：${err}`;
+        }
+      });
+
       liveBenchBtn.addEventListener('click', async () => {
         liveOut.textContent = '正在本机并发实跑 6 大开源 Harness 统一工程压力基准...';
         try {
@@ -478,10 +522,6 @@
           liveOut.textContent = `压测失败：${err}`;
         }
       });
-
-      renderAll();
-        }));
-      }
 
       function renderAll() {
         renderProducts();

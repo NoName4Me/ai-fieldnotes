@@ -48,6 +48,90 @@ P_ij = exp(S_ij - m_i) / l_i</code></pre>
 HBM elements (N=32, D=8): Standard=3072 vs Flash=1024</code></pre>
       <p>随着序列长度 $N$ 增大（例如 $N=8192$），Standard 的 $2N^2$ 项会呈平方级爆炸，而 FlashAttention 的 HBM 访存只随 $N$ 线性增长，这正是它在长文本下提速数倍且反向传播只需重算（Recomputation）不存大矩阵的根因。</p>
 
+      <section id="flash-widget" style="margin:24px 0;padding:20px;border:1px solid var(--line,#e2e8f0);border-radius:12px;background:var(--surface,#f8fafc);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+          <div>
+            <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent,#0f4c81);font-weight:600;">INTERACTIVE FLASHATTENTION TILING SIMULATOR</div>
+            <h3 style="margin:2px 0 0;font-size:17px;">FlashAttention SRAM 分块与 HBM 访存对比模拟器</h3>
+          </div>
+          <span id="fa-badge" style="font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:#dcfce7;color:#166534;">HBM 访存直降</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:14px;">
+          <label style="display:flex;flex-direction:column;gap:5px;font-size:13px;">
+            <span>序列长度 N: <strong id="fa-n-val">16,384</strong></span>
+            <input id="fa-n" type="range" min="10" max="17" step="1" value="14" style="width:100%;accent-color:var(--accent,#0f4c81);">
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted,#64748b);"><span>1K</span><span>8K</span><span>32K</span><span>128K</span></div>
+          </label>
+          <label style="display:flex;flex-direction:column;gap:5px;font-size:13px;">
+            <span>Head 维度 D</span>
+            <select id="fa-d" style="padding:7px 10px;border:1px solid var(--line,#cbd5e1);border-radius:8px;background:var(--paper,#fff);color:var(--ink,#0f172a);">
+              <option value="64">D = 64</option>
+              <option value="128" selected>D = 128 (主流)</option>
+            </select>
+          </label>
+          <label style="display:flex;flex-direction:column;gap:5px;font-size:13px;">
+            <span>SRAM 分块 Bc = Br</span>
+            <select id="fa-bc" style="padding:7px 10px;border:1px solid var(--line,#cbd5e1);border-radius:8px;background:var(--paper,#fff);color:var(--ink,#0f172a);">
+              <option value="32">32 × 32</option>
+              <option value="64" selected>64 × 64</option>
+              <option value="128">128 × 128</option>
+            </select>
+          </label>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;">
+          <div style="padding:10px 12px;border:1px solid var(--line,#e2e8f0);border-radius:8px;background:var(--paper,#fff);">
+            <div style="font-size:11px;color:var(--muted,#64748b);">Standard HBM 读写 (单头)</div>
+            <div id="fa-std-io" style="font-size:16px;font-weight:700;margin-top:2px;color:#b91c1c;">-</div>
+          </div>
+          <div style="padding:10px 12px;border:1px solid var(--line,#e2e8f0);border-radius:8px;background:var(--paper,#fff);">
+            <div style="font-size:11px;color:var(--muted,#64748b);">FlashAttn HBM 读写 (单头)</div>
+            <div id="fa-flash-io" style="font-size:16px;font-weight:700;margin-top:2px;color:#15803d;">-</div>
+          </div>
+          <div style="padding:10px 12px;border:1px solid var(--line,#e2e8f0);border-radius:8px;background:var(--paper,#fff);">
+            <div style="font-size:11px;color:var(--muted,#64748b);">HBM 访存节省倍数</div>
+            <div id="fa-speedup" style="font-size:16px;font-weight:700;margin-top:2px;">-</div>
+          </div>
+          <div style="padding:10px 12px;border:1px solid var(--line,#e2e8f0);border-radius:8px;background:var(--paper,#fff);">
+            <div style="font-size:11px;color:var(--muted,#64748b);">片上 SRAM Tile 占用</div>
+            <div id="fa-sram" style="font-size:16px;font-weight:700;margin-top:2px;">-</div>
+          </div>
+        </div>
+      </section>
+
+      <script>
+      (function () {
+        const nEl = document.getElementById("fa-n");
+        const dEl = document.getElementById("fa-d");
+        const bcEl = document.getElementById("fa-bc");
+        function fmtBytes(b) {
+          if (b >= 1e9) return (b / 1e9).toFixed(2) + " GB";
+          if (b >= 1e6) return (b / 1e6).toFixed(1) + " MB";
+          return (b / 1e3).toFixed(1) + " KB";
+        }
+        function render() {
+          const N = 1 << parseInt(nEl.value, 10);
+          const D = parseInt(dEl.value, 10);
+          const Bc = parseInt(bcEl.value, 10);
+          document.getElementById("fa-n-val").textContent = N.toLocaleString();
+
+          const stdBytes = 2 * (4 * N * D + 2 * N * N); // Q,K,V,O + write/read S and P
+          const flashBytes = 2 * (4 * N * D); // Q,K,V read + O write only
+          const ratio = stdBytes / flashBytes;
+          const sramBytes = 2 * (4 * Bc * D + Bc * Bc); // Q,K,V,O tiles + S_tile
+
+          document.getElementById("fa-std-io").textContent = fmtBytes(stdBytes);
+          document.getElementById("fa-flash-io").textContent = fmtBytes(flashBytes);
+          document.getElementById("fa-speedup").textContent = ratio.toFixed(1) + "x 减少";
+          document.getElementById("fa-sram").textContent = fmtBytes(sramBytes);
+          document.getElementById("fa-badge").textContent = "节省 " + ratio.toFixed(1) + "x HBM I/O";
+        }
+        [nEl, dEl, bcEl].forEach(el => el.addEventListener("input", render));
+        render();
+      })();
+      </script>
+
       <div class="checkpoint">
         <h3>本节工程自测检查点</h3>
         <p class="q">FlashAttention 既没有减少矩阵乘的 FLOPs（反向传播甚至还多了重计算 FLOPs），为什么端到端速度反而比标准 PyTorch 注意力快 2 到 4 倍？</p>

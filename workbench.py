@@ -4,7 +4,7 @@ AI Fieldnotes Unified Local Workbench CLI & Live Local Lab Execution Bridge (zer
 
 Usage:
   python3 workbench.py serve [port]   # Start local workbench server WITH live /api/run-stage & /api/run-benchmark
-  python3 workbench.py test           # Run all 10 unittest suites across all courses
+  python3 workbench.py test           # Run all 19 unittest suites & 14 nano-* CLI labs
   python3 workbench.py bench          # Run the 6-harness cross-product stress benchmark
   python3 workbench.py check          # Run full site integrity, link & catalog verification
   python3 workbench.py build-index    # Rebuild assets/search-index.js & assets/checkpoints-index.js
@@ -28,6 +28,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 
 VALID_HARNESSES = {"pi", "opencode", "cline", "codex", "goose", "openhands"}
+NANO_SCRIPTS = {
+    "pi": "courses/pi/labs/nano-pi/nano_pi.py",
+    "opencode": "courses/opencode/labs/nano-opencode/nano_opencode.py",
+    "cline": "courses/cline/labs/nano-cline/nano_cline.py",
+    "codex": "courses/codex/labs/nano-codex/nano_codex.py",
+    "goose": "courses/goose/labs/nano-goose/nano_goose.py",
+    "openhands": "courses/openhands/labs/nano-openhands/nano_openhands.py",
+    "eval": "courses/eval-observability/labs/nano-eval/nano_eval.py",
+    "memory": "courses/context-memory/labs/nano-memory/nano_memory.py",
+    "rlvr": "courses/post-training/labs/nano-rlvr/nano_rlvr.py",
+    "gui-agent": "courses/computer-use/labs/nano-gui-agent/nano_gui_agent.py",
+    "voice-agent": "courses/voice-edge-ai/labs/nano-voice-agent/nano_voice_agent.py",
+    "durable": "courses/durable-multi-agent/labs/nano-durable/nano_durable.py",
+    "kernel": "courses/hardware-kernels/labs/nano-kernel/nano_kernel.py",
+    "pretrain": "courses/pretraining-multimodal/labs/nano-pretrain/nano_pretrain.py",
+}
 VALID_STAGES = {"s01", "s02", "s03", "s04", "s05", "s06", "all"}
 
 UNITTEST_DIRS = [
@@ -79,17 +95,18 @@ class WorkbenchHTTPHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urllib.parse.urlparse(self.path)
         if parsed.path == "/api/health":
-            self._send_json(200, {"ok": True, "mode": "local_live_runner", "harnesses": sorted(VALID_HARNESSES)})
+            self._send_json(200, {"ok": True, "mode": "local_live_runner", "harnesses": sorted(VALID_HARNESSES), "labs": sorted(NANO_SCRIPTS.keys())})
             return
 
         if parsed.path == "/api/run-stage":
             qs = urllib.parse.parse_qs(parsed.query)
-            hid = (qs.get("harness", [""])[0]).strip().lower()
+            hid = (qs.get("harness", [""])[0] or qs.get("lab", [""])[0]).strip().lower()
             stage = (qs.get("stage", ["all"])[0]).strip().lower()
-            if hid not in VALID_HARNESSES or stage not in VALID_STAGES:
-                self._send_json(400, {"ok": False, "error": "Invalid harness or stage parameter"})
+            if hid not in NANO_SCRIPTS or stage not in VALID_STAGES:
+                self._send_json(400, {"ok": False, "error": "Invalid lab/harness or stage parameter"})
                 return
-            script = ROOT / f"courses/{hid}/labs/nano-{hid}/nano_{hid}.py"
+            rel_script = NANO_SCRIPTS[hid]
+            script = ROOT / rel_script
             proc = subprocess.run(
                 [sys.executable, str(script), "--stage", stage],
                 cwd=ROOT,
@@ -103,7 +120,7 @@ class WorkbenchHTTPHandler(http.server.SimpleHTTPRequestHandler):
                     "ok": proc.returncode == 0,
                     "harness": hid,
                     "stage": stage,
-                    "command": f"python3 courses/{hid}/labs/nano-{hid}/nano_{hid}.py --stage {stage}",
+                    "command": f"python3 {rel_script} --stage {stage}",
                     "exit_code": proc.returncode,
                     "stdout": proc.stdout.strip(),
                     "stderr": proc.stderr.strip(),

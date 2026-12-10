@@ -51,6 +51,95 @@
              <li><strong>代码变更兼容性</strong>：线上已有跑了 2 天的老 Workflow 实例，发新版本改了步骤顺序会导致重放错位，生产上必须使用 <code>patched()</code> 版本门控或 Worker Build ID 灰度隔离。</li>
              <li><strong>Continue-As-New 防止日志爆炸</strong>：循环轮询类 Agent 不能把几万条历史事件无限堆在同一份 History 里，达到阈值（如 2,000 事件）必须将精简后的当前状态打包开启新执行段（Continue-As-New）。</li>
              </ul>
+      <section id="replay-widget" style="margin:24px 0;padding:20px;border:1px solid var(--line,#e2e8f0);border-radius:12px;background:var(--surface,#f8fafc);">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+          <div>
+            <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent,#0f4c81);font-weight:600;">INTERACTIVE DURABLE REPLAY TIMELINE</div>
+            <h3 style="margin:2px 0 0;font-size:17px;">崩溃重放（Deterministic Replay）零重复扣款模拟器</h3>
+          </div>
+          <span id="rp-badge" style="font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:#e0f2fe;color:#0369a1;">等待执行</span>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+          <button type="button" id="rp-crash-2" style="padding:7px 12px;border:1px solid var(--line,#cbd5e1);border-radius:8px;background:var(--paper,#fff);cursor:pointer;font-size:13px;font-weight:600;">1. 执行到第 2 步后模拟 Worker OOM 崩溃</button>
+          <button type="button" id="rp-resume" style="padding:7px 12px;border:0;border-radius:8px;background:#0f4c81;color:#fff;cursor:pointer;font-size:13px;font-weight:600;" disabled>2. 新 Worker 接管并从 Event History 重放续跑</button>
+          <button type="button" id="rp-reset" style="padding:7px 12px;border:1px solid var(--line,#cbd5e1);border-radius:8px;background:var(--paper,#fff);cursor:pointer;font-size:13px;">重置</button>
+        </div>
+
+        <div id="rp-steps" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:12px;"></div>
+        <pre id="rp-log" style="margin:0;padding:12px;border-radius:8px;background:#0f172a;color:#e2e8f0;font-size:12px;line-height:1.55;white-space:pre-wrap;">点击「1. 执行到第 2 步后模拟 Worker OOM 崩溃」观察 Event History 如何保护外部扣款 API。</pre>
+      </section>
+
+      <script>
+      (function () {
+        const STEPS = [
+          { id: "step1_plan", label: "Step 1 · 规划路径" },
+          { id: "step2_charge", label: "Step 2 · 外部扣款 API" },
+          { id: "step3_provision", label: "Step 3 · 开通资源" },
+          { id: "step4_notify", label: "Step 4 · 通知完成" }
+        ];
+        let liveCount = 0;
+        let crashed = false;
+        const stepsEl = document.getElementById("rp-steps");
+        const logEl = document.getElementById("rp-log");
+        const badgeEl = document.getElementById("rp-badge");
+        const btnCrash = document.getElementById("rp-crash-2");
+        const btnResume = document.getElementById("rp-resume");
+
+        function draw(states) {
+          stepsEl.innerHTML = STEPS.map((s, i) => {
+            const st = states[i] || "IDLE";
+            const bg = st === "LIVE" ? "#dcfce7" : st === "REPLAY" ? "#e0f2fe" : st === "CRASH" ? "#fee2e2" : "#fff";
+            const fg = st === "LIVE" ? "#166534" : st === "REPLAY" ? "#0369a1" : st === "CRASH" ? "#991b1b" : "#475569";
+            return `<div style="padding:9px 10px;border:1px solid var(--line,#cbd5e1);border-radius:8px;background:${bg};color:${fg};font-size:12px;"><strong>${s.label}</strong><div style="margin-top:3px;font-family:monospace;">[${st}]</div></div>`;
+          }).join("");
+        }
+
+        btnCrash.addEventListener("click", () => {
+          liveCount = 2;
+          crashed = true;
+          draw(["LIVE", "LIVE", "CRASH", "IDLE"]);
+          badgeEl.textContent = "Worker 崩溃 · 已持久化 2 步";
+          badgeEl.style.background = "#fee2e2";
+          badgeEl.style.color = "#991b1b";
+          logEl.textContent =
+            "[Worker-A] LIVE EXEC step1_plan -> 写入 Event History #1\n" +
+            "[Worker-A] LIVE EXEC step2_charge ($99.00) -> 写入 Event History #2\n" +
+            "[Worker-A] 💥 OOMKilled! 进程在 step3_provision 前意外终止 (累计真实扣款: 1 次, live_invocations=" + liveCount + ")";
+          btnResume.disabled = false;
+        });
+
+        btnResume.addEventListener("click", () => {
+          if (!crashed) return;
+          liveCount += 2;
+          draw(["REPLAY", "REPLAY", "LIVE", "LIVE"]);
+          badgeEl.textContent = "重放完成 · 0 重复扣款";
+          badgeEl.style.background = "#dcfce7";
+          badgeEl.style.color = "#166534";
+          logEl.textContent +=
+            "\n\n[Worker-B] 加载 Event History 从头确定性重放 Workflow：\n" +
+            "  • step1_plan     -> HIT Event #1 [REPLAYED] (跳过真实执行)\n" +
+            "  • step2_charge   -> HIT Event #2 [REPLAYED] (跳过真实扣款！直接返回历史收据)\n" +
+            "  • step3_provision-> LIVE EXEC -> 写入 Event History #3\n" +
+            "  • step4_notify   -> LIVE EXEC -> 写入 Event History #4\n" +
+            "结果校验：4 个步骤全部完成，总真实外部调用 live_invocations = " + liveCount + "（零重复扣款！）";
+          btnResume.disabled = true;
+        });
+
+        document.getElementById("rp-reset").addEventListener("click", () => {
+          liveCount = 0; crashed = false;
+          draw([]);
+          btnResume.disabled = true;
+          badgeEl.textContent = "等待执行";
+          badgeEl.style.background = "#e0f2fe";
+          badgeEl.style.color = "#0369a1";
+          logEl.textContent = "点击「1. 执行到第 2 步后模拟 Worker OOM 崩溃」观察 Event History 如何保护外部扣款 API。";
+        });
+
+        draw([]);
+      })();
+      </script>
+
       <h2 id="checkpoint">自测检查点</h2>
       <div class="checkpoint">
         <p><strong>自测检查点：</strong>在 Temporal / Restate 架构中，为什么绝不能在 Workflow 函数体内直接调用 LLM API 或生成随机 UUID，而必须把它们放进 Activity？</p>
