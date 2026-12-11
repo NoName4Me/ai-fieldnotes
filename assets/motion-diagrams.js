@@ -22,7 +22,6 @@
         margin: 30px 0 34px;
         background: var(--surface, #fff);
         border: 1px solid var(--line-strong, rgba(13,19,33,.165));
-        border-top: 3px solid var(--accent-2, #0e7c6b);
         border-radius: var(--radius-lg, 14px);
         overflow: hidden;
         box-shadow: var(--shadow-md, 0 10px 28px rgba(13,19,33,.065));

@@ -61,16 +61,15 @@ main.lesson-layout > .lesson-toc { grid-column: 3; grid-row: 1; }
   text-decoration: none;
   padding: 7px 10px;
   border-radius: var(--radius-sm);
-  border-left: 2px solid transparent;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  transition: background 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease);
+  transition: background 140ms var(--ease), color 140ms var(--ease);
 }
 
 .lesson-nav > a:not(.back):hover { background: var(--surface); color: var(--ink); }
-.lesson-nav > a.selected { background: var(--accent-soft); border-left-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
+.lesson-nav > a.selected { background: var(--accent-soft); color: var(--accent-ink); font-weight: 650; }
 .lesson-nav > a.is-done::after { content: '✓'; font-size: 12px; color: var(--success); flex-shrink: 0; }
 
 /* Main Editorial Reading Column */
@@ -99,16 +98,16 @@ main.lesson-layout > .lesson-toc { grid-column: 3; grid-row: 1; }
 .lesson code, .foundation-article code { padding: 2px 6px; border-radius: 5px; background: var(--inline-code-bg); color: var(--inline-code-ink); font-size: 0.87em; }
 
 /* Semantic Editorial Callouts */
-.lesson .callout, .foundation-article .callout { padding: 18px 22px; border-radius: var(--radius-md); border: 1px solid var(--accent-border); border-left: 3.5px solid var(--accent); background: var(--accent-soft); margin: 26px 0; }
+.lesson .callout, .foundation-article .callout { padding: 18px 22px; border-radius: var(--radius-md); border: 1px solid var(--accent-border); background: var(--accent-soft); margin: 26px 0; }
 .lesson .callout > b, .foundation-article .callout > b { display: block; font-size: 14px; font-weight: 700; color: var(--accent-ink); margin-bottom: 6px; }
 .lesson .callout p, .foundation-article .callout p { margin: 0; font-size: 15px; color: var(--ink); line-height: 1.78; }
 .lesson .callout p + p, .foundation-article .callout p + p { margin-top: 8px; }
 
-.lesson .insight, .foundation-article .insight { padding: 18px 22px; border-radius: var(--radius-md); border: 1px solid var(--warn-border); border-left: 3.5px solid var(--warn); background: var(--warn-soft); margin: 26px 0; }
+.lesson .insight, .foundation-article .insight { padding: 18px 22px; border-radius: var(--radius-md); border: 1px solid var(--warn-border); background: var(--warn-soft); margin: 26px 0; }
 .lesson .insight > b, .foundation-article .insight > b { display: block; font-size: 14px; font-weight: 700; color: var(--warn-ink); margin-bottom: 6px; }
 .lesson .insight p, .foundation-article .insight p { margin: 0; font-size: 15px; color: var(--ink); line-height: 1.78; }
 
-.lesson .inline-note, .lesson .source-note { padding: 15px 18px; border-radius: var(--radius-md); border: 1px solid var(--info-border); border-left: 3px solid var(--info); background: var(--info-soft); color: var(--ink-secondary); font-size: 14.5px; line-height: 1.74; margin: 22px 0; }
+.lesson .inline-note, .lesson .source-note { padding: 15px 18px; border-radius: var(--radius-md); border: 1px solid var(--info-border); background: var(--info-soft); color: var(--ink-secondary); font-size: 14.5px; line-height: 1.74; margin: 22px 0; }
 .lesson .muted-note { font-size: 13.5px; color: var(--muted); }
 
 /* Concept, Decision & Stage Grids */
@@ -463,8 +462,7 @@ main.lesson-layout > .lesson-toc { grid-column: 3; grid-row: 1; }
 .checkpoint {
   padding: 22px 24px;
   background: var(--surface);
-  border: 1px solid var(--info-border);
-  border-left: 3.5px solid var(--info);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
   margin: 26px 0;
   box-shadow: var(--shadow-sm);
@@ -518,10 +516,9 @@ main.lesson-layout > .lesson-toc { grid-column: 3; grid-row: 1; }
   position: relative;
   overflow: hidden;
   margin: 0 0 24px;
-  padding: 20px 24px;
+  padding: 22px 24px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--accent-border);
-  border-left: 3.5px solid var(--accent);
+  border: 1px solid var(--line-strong);
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   display: flex;
@@ -585,8 +582,8 @@ main.lesson-layout > .lesson-toc { grid-column: 3; grid-row: 1; }
 
 /* Git-Diff Inspired Delta Card */
 .delta-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 22px 0 28px; }
-.delta-pane { padding: 17px 19px; border-radius: var(--radius-md); border: 1px solid var(--danger-border); border-left: 3px solid var(--danger); background: var(--danger-soft); }
-.delta-pane.added { border-color: var(--success-border); border-left-color: var(--success); background: var(--success-soft); }
+.delta-pane { padding: 17px 19px; border-radius: var(--radius-md); border: 1px solid var(--danger-border); background: var(--danger-soft); }
+.delta-pane.added { border-color: var(--success-border); background: var(--success-soft); }
 .delta-pane small { display: block; font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--danger); margin-bottom: 6px; letter-spacing: 0.04em; }
 .delta-pane.added small { color: var(--success); }
 .delta-pane p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--ink); }
@@ -624,13 +621,11 @@ main.lesson-layout > .lesson-toc { grid-column: 3; grid-row: 1; }
    80/20 Progressive Pedagogy Components (Zero-Jargon Primer, Map & Glossary)
    ========================================================================== */
 .primer-card {
-  margin: 22px 0 26px;
-  padding: 20px 24px;
+  margin: 24px 0 28px;
+  padding: 22px 24px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--accent-border);
-  border-left: 3.5px solid var(--accent);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--accent-soft) 50%, var(--surface));
 }
 .primer-card .primer-tag {
   display: block;
