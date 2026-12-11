@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="theme-color" content="#f8f7f4">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="AI Foundations：从硬件算力、系统软件与分布式、数学与机器学习、大模型推理系统到数据存储与检索的五篇工程基础手册。">
+  <meta name="description" content="AI Foundations：用深入浅出、成体系的方式讲透硬件算力、系统软件与分布式、数学与机器学习、大模型推理系统、数据存储与检索五大工程基础。">
   <title>AI Foundations · 底层基础知识底座 · AI Fieldnotes</title>
   <link rel="stylesheet" href="../assets/style.css">
 </head>
@@ -25,9 +25,9 @@
 
   <main class="foundation-main">
     <section class="foundation-hero">
-      <h1>打通 AI 工程的<em>底层基础</em>。</h1>
+      <h1>用大白话打通 AI 工程的<em>底层基础</em>。</h1>
       <p>
-        显存为什么爆、Decode 为什么卡、工具超时为什么不能盲目重试、向量权限过滤为什么召回变空——这些线上问题最终都落回硬件、操作系统、数学、推理引擎与存储索引。每篇讲义均配有交互估算器或推演实验，支持按需随时查阅。
+        不用背公式，也不必先啃完大学四年教材。这 5 篇基础手册按<strong>“30 秒生活类比 → 4 条核心脉络 → 逐个解锁术语 → 动手交互实验”</strong>的节奏编写，帮你在最短时间内建立 80% 最管用的底层直觉：显卡为什么慢、显存为什么爆、并发程序为什么卡死、搜索为什么搜不到。
       </p>
       <div class="wb-progress-wrap" data-track-progress="foundations" style="max-width:360px;margin-top:22px;">
         <div class="wb-progress-meta">
@@ -40,52 +40,51 @@
 
     <section class="foundation-grid">
       <a class="foundation-card" href="hardware-computing.html">
-        <span>01 / HARDWARE &amp; ARCHITECTURE · 含 Roofline 估算器</span>
+        <span>01 / 硬件与算力 · 含硬件瓶颈估算器</span>
         <h2>计算机硬件与体系结构</h2>
-        <p>晶体管与功耗墙、CPU/SIMD、缓存与内存数量级、Roofline 算术强度、GPU Warp 与共享内存、FP8/INT4 精度格式与 NVLink/RDMA 多卡互连。</p>
+        <p>为什么 AI 离不开显卡（GPU）而不是 CPU？为什么买了一块顶级显卡，跑大模型却还是慢？一次搞懂算力、显存带宽、量化省显存与多卡互连的底层逻辑。</p>
         <b>进入第 01 篇 →</b>
       </a>
 
       <a class="foundation-card" href="systems-software.html">
-        <span>02 / SYSTEMS &amp; DISTRIBUTED · 含重试与隔离推演器</span>
+        <span>02 / 系统与分布式 · 含重试与沙箱推演器</span>
         <h2>系统软件与分布式基础</h2>
-        <p>内核态与系统调用、进程/协程/事件循环与协作式取消、虚拟内存与显存域、fsync/WAL、SSE/gRPC 流式背压、容器与 MicroVM 沙箱、幂等与租约原语。</p>
+        <p>为什么一个异步任务会卡死整个服务？为什么接口超时绝不能盲目自动重试？搞懂操作系统隔离、协程并发、流式传输、安全沙箱与分布式幂等的核心防线。</p>
         <b>进入第 02 篇 →</b>
       </a>
 
       <a class="foundation-card" href="math-and-ml.html">
-        <span>03 / MATH &amp; MACHINE LEARNING · 含向量度量实验器</span>
+        <span>03 / 数学与机器学习 · 含向量相似度实验器</span>
         <h2>数学、算法与机器学习</h2>
-        <p>向量空间与 LoRA 低秩直觉、反向传播与 Norm、Softmax/交叉熵/KL 散度与评测统计、AdamW 显存拆解、任务指标选型与倒排/ANN 复杂度。</p>
+        <p>把抽象数学还原成几何直觉：一句话怎么变成地图坐标（向量）、模型怎么“蒙眼下山”学会规律、为什么微调特别吃显存、以及怎么判断评测结果靠不靠谱。</p>
         <b>进入第 03 篇 →</b>
       </a>
 
       <a class="foundation-card" href="llm-and-inference.html">
-        <span>04 / LLM &amp; SERVING · 含部署显存与 KV 估算器</span>
+        <span>04 / 大模型与推理 · 含显存与 KV 估算器</span>
         <h2>大模型与推理系统基础</h2>
-        <p>BPE 分词与两类 Embedding、RoPE/GQA/MLA/MoE 现代架构、FlashAttention、后训练与 GRPO/LoRA、结构化解码、KV Cache 与 PagedAttention/PD 分离。</p>
+        <p>顺着“文字进 → 大脑算 → 一个字一个字往外吐”的真实流程，从零讲清分词、Transformer、注意力、KV 笔记缓存，以及线上推理引擎如何扛住几百并发。</p>
         <b>进入第 04 篇 →</b>
       </a>
 
       <a class="foundation-card" href="data-and-retrieval.html" style="grid-column: 1 / -1;">
-        <span>05 / DATA &amp; RETRIEVAL · 含检索索引与 ACL 过滤决策器</span>
+        <span>05 / 存储与检索 · 含索引与权限过滤决策器</span>
         <h2>数据存储与检索基础</h2>
-        <p>B+Tree vs LSM-Tree、MVCC 事务与 Event Sourcing、倒排索引与 BM25、HNSW/IVF-PQ/DiskANN 向量索引、Pre/Post-filter 权限陷阱、异步队列与语义缓存安全边界。</p>
+        <p>要在上千万份文档里毫秒级找准答案还不越权泄露，为什么必须把“书后关键词索引”和“语义地图索引”合着用？一次讲透数据库引擎、混合检索、权限过滤陷阱与异步队列。</p>
         <b>进入第 05 篇 →</b>
       </a>
     </section>
 
     <section class="foundation-map">
-      <h2>从硅片到 AI 系统的贯通主线</h2>
+      <h2>新手 80/20 推荐阅读顺序（按你的目标挑着看）</h2>
       <div class="foundation-chain">
-        <span>物理器件与算力</span><i>→</i>
-        <span>OS、并发与沙箱</span><i>→</i>
-        <span>数学、优化与表示</span><i>→</i>
-        <span>Transformer 与推理服务</span><i>→</i>
-        <span>存储、索引与队列</span><i>→</i>
-        <span>Agent 与知识系统</span>
+        <span>04 大模型怎么工作</span><i>→</i>
+        <span>01 为什么吃显卡与显存</span><i>→</i>
+        <span>05 知识库怎么精准搜</span><i>→</i>
+        <span>02 线上服务怎么不崩</span><i>→</i>
+        <span>03 数学直觉查漏补缺</span>
       </div>
-      <p>不必严格从头线性啃完：做部署调优时优先读 01 + 04，写 Agent 运行时与沙箱时优先读 02 + 05，调 RAG 召回与评测时优先读 03 + 05。</p>
+      <p><strong>建议从第 04 篇开始</strong>：如果你是零基础，先看 04 建立大模型全局观，再按需查 01（算力与部署）、05（RAG 与知识库）、02（Agent 运行时与沙箱）和 03（微调与评测数学）。</p>
     </section>
   </main>
 

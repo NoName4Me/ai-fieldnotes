@@ -18,7 +18,21 @@
       <div class="lesson-overline">CHAPTER 00 <span>模型原理深度剖析 · 约 35 分钟 · 架构全景</span></div>
       <h1>为什么需要 Flash：Agent 时代的算力账本与家族演进</h1>
       
-<p class="lead">要真正理解 DeepSeek Flash 为什么长成今天这样——<strong>几百 GB 的超大稀疏权重、非对称的编码-解码骨架、把 KV Cache 压到每 Token 不足 1 KB、甚至单独外挂 196B 条件记忆查找表</strong>——不能死背参数表，而要先算清现代 AI Agent 与长上下文工作负载的真实物理账本。</p>
+<p class="lead">为什么像 DeepSeek Flash 这样的新一代开源大模型，总参数量高达几百 B，跑起来却比几十 B 的传统模型还快、还省显存？别急着背缩写，先看懂 Agent 时代到底把传统大模型卡死在了哪里。</p>
+
+<div class="primer-card">
+  <span class="primer-tag">30 SECONDS INTUITION · 零基础先看懂</span>
+  <b>传统大模型像“全员加班的大公司”，DeepSeek Flash 改成了“按需叫人的专科医院”</b>
+  <p>以前我们和 AI 聊天，你问 50 个字、它答 300 个字；但到了自动写代码、查文档的 <strong>Agent 时代</strong>，流程彻底反过来了：每走一步都要把几万字的代码和历史记录塞给模型读，最后只让它吐出几十个字的工具指令——<strong>95% 的开销全花在了“反复读超长输入”和“存超长笔记”上</strong>。</p>
+  <p>如果为了提速硬把模型做小（比如做成 7B 小模型），它就会变笨；DeepSeek Flash 的解法是<strong>“大脑容量依然超大，但每次干活只叫醒极少数相关专家，同时把历史笔记压成原来的四分之一”</strong>。不懂前置概念可先花 5 分钟看 <a href="../../../foundations/llm-and-inference.html">04 · 大模型与推理系统基础（大白话版）</a>。</p>
+</div>
+
+<div class="glossary-strip">
+  <div><b>MoE（混合专家架构）</b><p>把大脑分成几百位专科医生，每次只叫醒最相关的几位（激活参数极小，算得快）。</p></div>
+  <div><b>CED（非对称编码-解码）</b><p>读超长输入时用更轻的网络（省一半算力），吐字回复时再动用更强解码能力。</p></div>
+  <div><b>CSA2 + FP4 KV（极致笔记压缩）</b><p>把历史对话的 KV 笔记跨层共享并压到 4 位精度，每字只占不到 1 KB，塞得下百万字。</p></div>
+  <div><b>Engram / DSpark</b><p>Engram 是外挂式静态知识查表（可放便宜的内存条里）；DSpark 是一次猜多个字的原生加速解码。</p></div>
+</div>
 
 <details class="concept-note"><summary>基础概念：Roofline 算术强度与 Prefill / Decode 二元矛盾</summary><p>Prefill 是矩阵乘矩阵（受 GPU FLOPS 限制），Decode 是矩阵乘向量并扫描历史 KV（受 HBM 显存带宽与容量限制）。</p><a href="../../../foundations/hardware-computing.html#memory" target="_blank" rel="noreferrer">补齐基础：01 · 硬件 Roofline 模型 ↗</a> · <a href="../../../foundations/llm-and-inference.html#kv" target="_blank" rel="noreferrer">04 · KV Cache 原理 ↗</a></details>
 

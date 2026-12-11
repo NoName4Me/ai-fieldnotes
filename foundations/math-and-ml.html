@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="theme-color" content="#f8f7f4">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="数学、算法与机器学习基础：线性代数与低秩分解、自动微分与反向传播、信息论与统计评测、优化器显存拆解、泛化与检索算法复杂度。">
+  <meta name="description" content="数学、算法与机器学习基础：把向量空间、梯度下降、概率与交叉熵、LoRA 低秩微调、评测指标与检索复杂度还原成一眼看懂的几何直觉。">
   <title>03 · 数学、算法与机器学习 · AI Fieldnotes</title>
   <link rel="stylesheet" href="../assets/style.css">
   <link rel="stylesheet" href="../assets/lesson.css">
@@ -38,38 +38,80 @@
     <article class="foundation-article">
       <h1>数学、算法与机器学习</h1>
       <p class="lead">
-        深度学习并不是魔法，它是<strong>高维线性变换 + 非线性激活 + 概率目标函数 + 梯度优化</strong>的工程组合。理解这些数学工具，才能准确判断 Embedding 相似度为什么失真、LoRA 为什么省显存、训练为什么震荡，以及评测结论到底有没有统计显著性。
+        做 AI 工程不需要背完大学数学证明，只需要把四个核心概念还原成<strong>一眼能看懂的画面</strong>：一句话怎么变成地图坐标、模型怎么靠“蒙眼下山”学会规律、为什么微调特别吃显存，以及怎么判断评测数据是不是在骗你。
       </p>
 
-      <div class="callout">
-        <b>核心心智模型</b>
-        <p>做 AI 工程不需要背完所有数学证明，但必须掌握四套直觉：<strong>线性代数（表示与矩阵维度）</strong>、<strong>微积分（梯度流与数值稳定性）</strong>、<strong>概率与信息论（交叉熵、采样与统计置信度）</strong>，以及<strong>数据结构复杂度（倒排与 ANN 检索）</strong>。</p>
+      <div class="primer-card">
+        <span class="primer-tag">30 SECONDS INTUITION · 零基础先看懂</span>
+        <b>深度学习的所有数学，其实只干了三件具体的事</b>
+        <p>
+          <strong>1. 把世间万物变成“地图坐标”（线性代数）</strong>：计算机不懂“苹果”和“香蕉”像不像，于是把每个词或每句话编码成一串数字坐标（<strong>向量 / Embedding</strong>）。意思相近的话，在地图上就挨得很近。
+        </p>
+        <p>
+          <strong>2. 用“猜错多少”给模型打分（概率与信息论）</strong>：模型每次预测下一个词的概率，猜中了扣分少，猜偏了重重扣分——这个扣分账单就叫<strong>损失函数（Loss / 交叉熵）</strong>。
+        </p>
+        <p>
+          <strong>3. 蒙着眼睛往低处走（微积分与优化）</strong>：把扣分高低想象成一座连绵山谷。模型蒙着眼，靠脚底感受“哪个方向是下坡”（<strong>梯度</strong>），然后朝下坡迈一小步（<strong>更新参数</strong>）。重复几百万次，就走到了错误率最低的谷底——这就是“训练”。
+        </p>
       </div>
 
-      <h2 id="linear">1. 线性代数：向量空间、相似度与低秩直觉</h2>
+      <div class="map-8020">
+        <div class="map-8020-head">
+          <b>全篇 80% 核心脉络：只要记住这 4 件事</b>
+          <span>把抽象公式变成直接指导工程的直觉</span>
+        </div>
+        <div class="map-8020-grid">
+          <div class="map-8020-item">
+            <small>INTUITION 01 · 向量与低秩</small>
+            <strong>距离度量要统一，微调可以抄近道</strong>
+            <p>向量不归一化会导致检索排序错乱；LoRA 用两个瘦长小矩阵代替大矩阵，把微调参数压掉 99%。</p>
+          </div>
+          <div class="map-8020-item">
+            <small>INTUITION 02 · 梯度与显存</small>
+            <strong>训练比推理贵 8 倍，全花在“记账”上</strong>
+            <p>推理只要存模型权重，训练还得额外存梯度和优化器状态，7B 模型全参微调至少吃掉 112 GB 显存。</p>
+          </div>
+          <div class="map-8020-item">
+            <small>INTUITION 03 · 概率与评测</small>
+            <strong>30 条测试集多对 2 题，很可能是瞎猫碰死耗子</strong>
+            <p>样本太少时准确率波动极大；且不同任务必须用对指标（不平衡分类看 F1，召回看 Recall@K）。</p>
+          </div>
+          <div class="map-8020-item">
+            <small>INTUITION 04 · 检索复杂度</small>
+            <strong>十万条暴力扫最快，亿级必须靠索引</strong>
+            <p>搞清暴力扫描、倒排索引、HNSW 图和 IVF 聚类的速度与内存权衡，才不会把小库搞成重架构。</p>
+          </div>
+        </div>
+      </div>
+
+      <h2 id="linear">1. 线性代数：向量坐标、相似度与 LoRA 低秩直觉</h2>
       <p>
-        神经网络的每一层都在做张量形状变换：把输入矩阵 <code>[Batch, SeqLen, d_in]</code> 乘以权重矩阵 <code>[d_in, d_out]</code>，投影到新的特征空间。记住三个最常用的工程概念：
+        <strong>先说人话</strong>：神经网络的每一层，本质上都是在做“把一批坐标旋转、拉伸，投影到新坐标系里”的矩阵乘法。你在日常 AI 开发里真正会撞上的，只有这三个直觉：
       </p>
       <ul>
-        <li><strong>三种距离度量的关系</strong>：点积 <code>u · v = ||u|| · ||v|| · cos(θ)</code> 同时受方向和向量长度影响；余弦相似度 <code>cos(u, v)</code> 只看夹角方向；欧氏距离 <code>||u - v||₂</code> 对归一化后的单位向量满足 <code>||u - v||₂² = 2(1 - u · v)</code>——也就是说<strong>当向量都做过 L2 归一化后，点积、余弦和 L2 产生的 Top-K 排序完全等价</strong>；未归一化时则会分歧。</li>
-        <li><strong>维度诅咒与 Matryoshka 表示</strong>：Embedding 维度越高（如 3072 vs 768），存储、内存带宽和距离计算开销线性上升，且高维空间中随机向量趋于正交。现代支持 MRL（Matryoshka Representation Learning）的模型允许截取前 256/512 维做粗排，兼顾召回与成本。</li>
-        <li><strong>低秩分解（SVD / LoRA 直觉）</strong>：微调大模型时权重变化量 <code>ΔW ∈ R^(d×k)</code> 往往具有很低的内在秩，可近似分解为两个瘦长矩阵乘积 <code>B · A</code>（其中 <code>r ≪ min(d, k)</code>），把可训练参数从 <code>d × k</code> 降到 <code>r × (d + k)</code>，减少 99%+ 可训练参数与优化器状态显存。</li>
+        <li><strong>三种算“两句话像不像”的尺子（点积、余弦、欧氏距离）</strong>：
+          (1) <strong>余弦相似度（Cosine）</strong>只看两个箭头的夹角方向，不管箭头长短；
+          (2) <strong>点积（Dot Product）</strong>等于 <code>箭头A长度 × 箭头B长度 × 夹角余弦</code>，既看方向又看长短；
+          (3) <strong>欧氏距离（L2）</strong>量两个箭头的直线距离。
+          <strong>关键结论</strong>：如果提前把所有向量都缩放到长度为 1（<strong>L2 归一化</strong>），这三种尺子排出来的 Top-K 结果<strong>100% 完全一致</strong>；如果没归一化，箭头特别长的文档会作弊霸榜（下面实验器一试就懂）。</li>
+        <li><strong>向量维度不是越高越好（Matryoshka 套娃表示）</strong>：向量从 768 维涨到 3072 维，内存和计算量直接翻 4 倍。现代支持 <strong>MRL（俄罗斯套娃表示）</strong> 的 Embedding 模型把最重要的信息排在前面，允许你只截前 256/512 维做快速初筛，省钱又省内存。</li>
+        <li><strong>LoRA 为什么能省 99% 微调显存（低秩分解）</strong>：微调一个大模型时，需要改动的大矩阵 <code>ΔW</code> 其实包含大量冗余信息。<strong>LoRA</strong> 把一个 <code>4096 × 4096</code>（1677 万参数）的大矩阵拆成两个极瘦的小矩阵相乘（<code>4096 × 16</code> 乘以 <code>16 × 4096</code>，仅 13 万参数），冻结原模型不动，只训这两个小旁路——参数量直降百倍，推理时还能直接合并回原矩阵，零额外延迟！</li>
       </ul>
 
       <!-- Interactive Lab: Vector Similarity Comparator -->
       <div class="lab" id="vec-lab">
         <div class="lab-head">
           <span>INTERACTIVE LAB · VECTOR METRICS</span>
-          <b>点积、余弦与 L2 排序差异实验器</b>
+          <b>动手试一试：点积、余弦与 L2 排序为什么会打架</b>
         </div>
-        <p style="margin-top:0;font-size:14px;">查询向量固定为 <code>q = (1.0, 0.2)</code>。试着调大文档 B 的模长（模拟未归一化向量），观察三种指标如何给出完全相反的排序。</p>
+        <p style="margin-top:0;font-size:14px;">文档 A 方向和查询几乎一致（夹角仅 5°），文档 B 偏了 42°。但只要把文档 B 的长度（模长）拉到 2.5，看看点积怎么把不相关的文档 B 排成第一名！</p>
         <div class="lab-grid-inputs">
           <label>
             文档 A 方向角（与查询非常接近，默认 5°）
             <input id="vec-a-deg" type="number" min="0" max="180" value="5">
           </label>
           <label>
-            文档 A 模长 ||A||
+            文档 A 长度 ||A||
             <input id="vec-a-norm" type="number" min="0.1" max="20" step="0.1" value="1.0">
           </label>
           <label>
@@ -77,7 +119,7 @@
             <input id="vec-b-deg" type="number" min="0" max="180" value="42">
           </label>
           <label>
-            文档 B 模长 ||B||（试着改成 2.5 或 4.0）
+            文档 B 长度 ||B||（试着改成 1.0 和 2.5 对比）
             <input id="vec-b-norm" type="number" min="0.1" max="20" step="0.1" value="2.5">
           </label>
         </div>
@@ -89,153 +131,156 @@
         <pre id="vec-out"></pre>
       </div>
 
-      
 <!-- FN03-BLUEPRINT -->
 <div class="arch-blueprint">
-  <div class="arch-title"><span>FULL FINE-TUNING vs LORA LOW-RANK DECOMPOSITION</span><span>用矩阵秩分解把优化器显存砍掉 90%+ 的几何直觉</span></div>
+  <div class="arch-title"><span>FULL FINE-TUNING vs LORA LOW-RANK DECOMPOSITION</span><span>LoRA 把微调显存砍掉 90%+ 的直观对比</span></div>
   <div class="arch-grid two">
     <div class="arch-zone">
-      <div class="arch-zone-label"><span>传统全参微调：直接更新稠密大矩阵 <code>W ∈ R^(4096×4096)</code></span></div>
-      <div class="arch-box"><strong>16,777,216 个可训练参数 / 单矩阵</strong><span>每个参数都需维护 FP32 主副本 + 梯度 + Adam 一阶/二阶动量（16 Bytes/param），显存瞬间爆炸。</span></div>
+      <div class="arch-zone-label"><span>传统全参微调：直接改整个大矩阵 <code>W (4096×4096)</code></span></div>
+      <div class="arch-box"><strong>16,777,216 个可训练参数 / 单个矩阵</strong><span>每个参数都要额外存梯度和优化器状态（16 字节/参数），显存瞬间爆炸。</span></div>
     </div>
     <div class="arch-zone highlight">
-      <div class="arch-zone-label"><span>LoRA 低秩旁路：冻结 <code>W₀</code>，仅训练 <code>ΔW = B · A (r = 16)</code></span></div>
-      <div class="arch-box"><strong>仅 131,072 个可训练参数（压缩 128×！）</strong><span>先经 <code>A (4096×16)</code> 降维到 16 维瓶颈空间，再经 <code>B (16×4096)</code> 升维加回主干；推理时更可直接合并回 <code>W₀ + BA</code> 零额外延迟！</span></div>
+      <div class="arch-zone-label"><span>LoRA 低秩旁路：冻结原权重，只训 <code>B · A (r = 16)</code></span></div>
+      <div class="arch-box"><strong>仅 131,072 个可训练参数（压缩 128 倍！）</strong><span>先用 <code>A (4096×16)</code> 压到 16 维，再用 <code>B (16×4096)</code> 还原加回主干；上线时直接合并回原权重，零额外耗时。</span></div>
     </div>
   </div>
 </div>
-<h2 id="calculus">2. 微积分、反向传播与数值稳定性</h2>
+
+      <h2 id="calculus">2. 微积分：反向传播与“深层网络怎么不训崩”</h2>
       <p>
-        反向传播（Backpropagation）本质上是把微积分的<strong>链式法则</strong>高效应用在计算图上：前向传播记录中间激活值，反向传播从 Loss 出发逐层把梯度回传给每个参数，时间复杂度与一次前向传播同量级。
+        <strong>先说人话</strong>：模型猜错答案后，怎么知道几十层里、几十亿个参数里，每个参数该往大调还是往小调？<strong>反向传播（Backpropagation）</strong>就是顺着刚才算过的路径倒推回去，用微积分的链式法则把“总错账”按责任比例分摊给每一个参数。
       </p>
       <div class="concept-grid two">
         <div>
-          <small>GRADIENT FLOW</small>
-          <b>为什么必须有残差连接与 Norm？</b>
-          <p>几十上百层矩阵连乘极易让梯度指数级衰减（消失）或爆炸。残差连接 <code>y = x + F(x)</code> 为梯度提供了无损高速公路（导数恒含 <code>+1</code>）；LayerNorm / RMSNorm 把激活值拉回稳定分布，保证深层网络可训练。</p>
+          <small>GRADIENT FLOW · 防失真</small>
+          <b>为什么必须有“残差连接”和“归一化”？</b>
+          <p>几十层连续相乘，梯度稍微小于 1 传回前面就衰减成 0（梯度消失，前几层根本学不动），稍微大于 1 就爆炸成无穷大。<strong>残差连接</strong> <code>y = x + F(x)</code> 相当于修了一条直通高速路，让梯度无损直达底层；<strong>LayerNorm / RMSNorm</strong> 像稳压器，每层都把数值拉回正常范围。</p>
         </div>
         <div>
-          <small>MEMORY VS COMPUTE</small>
+          <small>用时间换空间 · CHECKPOINTING</small>
           <b>激活检查点（Activation Checkpointing）</b>
-          <p>反向传播需要前向保存的所有中间激活张量，这是长上下文训练爆显存的主因。Checkpointing 丢弃部分中间激活，反向时按需重算——用约 +30% 计算时间换取数倍显存下降。</p>
+          <p>倒推算账时，必须用到正向算出来的全部中间草稿（激活值），长文本训练显存全爆在这里。开启检查点后，只存关键几层的草稿，反向用到时临时重算——多花约 30% 时间，换来显存暴降数倍。</p>
         </div>
       </div>
 
-      <h2 id="probability">3. 概率论、信息论与评测统计</h2>
+      <h2 id="probability">3. 概率与信息论：四个绕不开的高频词</h2>
       <p>
-        语言模型本质上是一个条件概率分布估计器：给定上文 <code>x₁…xₜ₋₁</code>，预测下一个 Token 的概率 <code>P(xₜ | x₁…xₜ₋₁)</code>。几个高频核心概念必须打通：
+        <strong>先说人话</strong>：大模型本质上是一个“猜词概率机器”。下面这四个词在论文和工程文档里天天见，用一句话就能彻底记住：
       </p>
       <ul>
-        <li><strong>Softmax 与数值安全</strong>：<code>softmax(zᵢ) = exp(zᵢ - max(z)) / Σ exp(zⱼ - max(z))</code> 把无界 Logits 映射成和为 1 的概率分布；减去最大值是防止 <code>exp()</code> 浮点上溢的标准工程技巧。</li>
-        <li><strong>交叉熵（Cross-Entropy）与困惑度（Perplexity）</strong>：交叉熵 <code>H = -log P(真实 Token)</code> 度量模型对真实答案的“惊讶程度”；<code>PPL = exp(平均交叉熵)</code> 可直观理解为模型每一步平均在多少个等概率候选词里犹豫。</li>
-        <li><strong>KL 散度（KL Divergence）</strong>：度量两个概率分布之间的偏离程度。在 RLHF / GRPO 对齐训练中，常加入 KL 惩罚项防止策略模型偏离基础参考模型太远而“奖励劫持（Reward Hacking）”。</li>
-        <li><strong>小样本评测陷阱</strong>：如果离线测试集只有 30 条样本，准确率从 70% 提到 76%（只多对了 2 条），95% 置信区间宽度可能高达 ±15%，完全可能只是随机波动。对于非确定性 Agent 任务，需要扩大样本量、固定随机种子或多次运行报告方差。</li>
+        <li><strong>Softmax（把乱七八糟的打分变成总和 100% 的概率）</strong>：模型出口给十几万个词打的原始分（Logits）有正有负，Softmax 把它们统一映射成 0–1 之间且总和为 1 的概率。工程里一定会先减去最大值（<code>zᵢ - max(z)</code>）防止指数运算溢出报错。</li>
+        <li><strong>交叉熵（Cross-Entropy）与困惑度（Perplexity）</strong>：交叉熵衡量“真实答案出现时，模型有多意外”——模型给正确答案打了 99% 概率，意外度（Loss）几乎为 0；只给了 1% 概率，意外度极高。<strong>困惑度（PPL）</strong>更直观：PPL = 5 相当于模型每一步平均在 5 个词之间犹豫不决，越低说明越胸有成竹。</li>
+        <li><strong>KL 散度（防模型“训歪”的牵引绳）</strong>：衡量两个概率分布差了多远。在强化学习对齐（RLHF / GRPO）时，如果只给模型发奖励，它可能会学会钻空子胡说八道（Reward Hacking）；加上 KL 惩罚项，相当于拴根绳子，不让它偏离原来的基础模型太远。</li>
+        <li><strong>小样本评测陷阱（别被随机波动骗了）</strong>：如果你的测试集只有 30 道题，改完 Prompt 准确率从 70% 涨到 76%——其实只多对了 2 道题，在统计学上完全可能是随机运气（95% 置信区间宽达 ±15%）。靠谱的评测需要足够样本量，或多次运行看方差。</li>
       </ul>
 
-      <h2 id="optimization">4. 损失函数、优化器与训练显存拆解</h2>
+      <h2 id="optimization">4. 训练循环与显存拆解：为什么训练比推理贵 8 倍？</h2>
+      <p>
+        所有大模型训练的底层代码，核心永远是这 6 行循环（正向猜词 → 算错账 → 反向分责 → 防步子太大 → 更新权重 → 清空账本）：
+      </p>
       <pre class="foundation-code"><code># 标准语言模型训练单步核心循环
-logits = model(input_ids)                                  # [B, T, Vocab]
-loss = cross_entropy(logits[:, :-1], input_ids[:, 1:])     # Next-token prediction
-loss.backward()                                            # 链式法则累积梯度
-clip_grad_norm_(model.parameters(), max_norm=1.0)          # 梯度裁剪防爆炸
-optimizer.step()                                           # AdamW 更新参数与一/二阶矩
-optimizer.zero_grad(set_to_none=True)                      # 清空梯度准备下一步</code></pre>
+logits = model(input_ids)                                  # 1. 正向猜词 [Batch, 长度, 词表]
+loss = cross_entropy(logits[:, :-1], input_ids[:, 1:])     # 2. 算预测错账（交叉熵）
+loss.backward()                                            # 3. 反向传播，算出每个参数的梯度
+clip_grad_norm_(model.parameters(), max_norm=1.0)          # 4. 梯度裁剪，防某一步迈太大训崩
+optimizer.step()                                           # 5. AdamW 优化器更新参数
+optimizer.zero_grad(set_to_none=True)                      # 6. 清空梯度准备下一批</code></pre>
 
       <div class="insight">
-        <b>为什么 7B 模型全参微调（AdamW 混合精度）至少需要 ~112 GB 显存，而不是 14 GB？</b>
-        <p>推理 BF16 权重只占 <code>2 × 7B = 14 GB</code>；但混合精度 AdamW 训练时，每个参数需要维护：BF16 权重（2B）+ BF16 梯度（2B）+ FP32 主权重副本（4B）+ FP32 一阶动量 m（4B）+ FP32 二阶动量 v（4B）= <strong>16 Bytes / 参数 = 112 GB</strong>（还没算激活张量！）。这就是 ZeRO 分片与 LoRA/QLoRA 成为刚需的根本原因。</p>
+        <b>一眼算明白：为什么 7B 模型推理只需 14 GB 显存，全参微调却要 112 GB+？</b>
+        <p>推理只用存一份 BF16 权重（每参数 2 字节 × 70 亿 = <strong>14 GB</strong>）。但用主流混合精度 AdamW 训练时，每个参数必须同时存 5 份账：BF16 权重（2B）+ BF16 梯度（2B）+ FP32 高精度主副本（4B）+ 一阶动量（4B）+ 二阶动量（4B）= <strong>整整 16 字节/参数 = 112 GB</strong>（这还没算激活草稿！）。这就是为什么生产里普遍用 ZeRO 多卡切分或 LoRA/QLoRA。</p>
       </div>
 
-      <h2 id="generalization">5. 泛化、过拟合与任务指标选择</h2>
+      <h2 id="generalization">5. 别看错指标：不同 AI 任务该用什么尺子量？</h2>
       <p>
-        训练集 Loss 持续下降不代表模型在真实线上变好了。必须警惕<strong>过拟合</strong>、<strong>训练/测试数据泄漏</strong>和<strong>线上分布偏移（Distribution Shift）</strong>。更重要的是，不同任务必须使用对应的评估指标，绝不能混用：
+        <strong>先说人话</strong>：训练集分数越来越高，不代表上线真变好了——模型可能只是“死记硬背了题库”（过拟合），或者测试题不小心混进了训练数据（数据泄漏）。更常见的是<strong>选错了衡量指标</strong>：
       </p>
       <table class="foundation-table">
         <thead>
           <tr>
-            <th>任务场景</th>
-            <th>核心指标</th>
-            <th>直觉含义与注意点</th>
+            <th>你在做什么任务</th>
+            <th>应该盯紧的指标</th>
+            <th>大白话解释（为什么不能乱用准确率）</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td>不平衡二分类（如安全风控/拒答）</td>
+            <td>风控 / 异常检测（99% 正常、1% 异常）</td>
             <td>Precision / Recall / F1 / PR-AUC</td>
-            <td>99% 负样本下“全猜负”也有 99% Accuracy，Accuracy 毫无意义</td>
+            <td>闭着眼睛全猜“正常”也有 99% 准确率（Accuracy），毫无意义；必须同时看“抓得全不全”和“有没有误杀”</td>
           </tr>
           <tr>
-            <td>RAG 召回阶段</td>
-            <td>Recall@K</td>
-            <td>正确证据有没有进入 Top-K 候选；漏召回则 Reranker 和 LLM 永远救不回来</td>
+            <td>知识库（RAG）第一步召回</td>
+            <td><strong>Recall@K</strong>（前 K 条里有没有正确答案）</td>
+            <td>如果正确证据根本没被搜进前 50 条，后面换再强的大模型和精排器也救不回来</td>
           </tr>
           <tr>
-            <td>搜索 / Rerank 排序阶段</td>
+            <td>搜索 / 精排（Rerank）</td>
             <td>MRR / nDCG@K</td>
-            <td>不仅看有没有召回，更惩罚“排在后面”的结果（对数位置折损）</td>
+            <td>不仅看有没有搜到，还看“排在第 1 位还是第 20 位”——排越靠前得分越高</td>
           </tr>
           <tr>
-            <td>生成与 Agent 任务</td>
-            <td>Faithfulness / 业务断言通过率</td>
-            <td>语义相似度（ROUGE/BLEU）无法检测事实幻觉或工具副作用是否正确</td>
+            <td>开放问答与 Agent 执行</td>
+            <td>忠实度（Faithfulness）/ 业务断言通过率</td>
+            <td>传统的文字重合度指标（ROUGE/BLEU）完全查不出“一本正经胡说八道”或工具调错参数</td>
           </tr>
         </tbody>
       </table>
 
-      <h2 id="algorithms">6. AI 工程高频算法与数据结构复杂度</h2>
+      <h2 id="algorithms">6. 检索算法复杂度：什么规模用什么索引？</h2>
       <p>
-        上层 RAG 延迟、上下文检索效率和多租户内存开销，底层都由数据结构复杂度与缓存局部性决定：
+        写知识库和记忆系统时，不需要自己手写索引算法，但必须记住这 4 种核心结构的规模边界：
       </p>
       <table class="foundation-table">
         <thead>
           <tr>
             <th>数据结构 / 算法</th>
-            <th>查询复杂度</th>
-            <th>内存与局部性特点</th>
-            <th>在 AI 系统中的角色</th>
+            <th>查询快慢（复杂度）</th>
+            <th>内存与精度特点</th>
+            <th>工程上什么时候选它</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <td><strong>暴力扫描（Flat）</strong></td>
-            <td><code>O(N · d)</code></td>
-            <td>连续内存顺读，SIMD 友好，100% 精确召回</td>
-            <td>十万级以下向量库，或小租户精确过滤</td>
+            <td><code>O(N · d)</code>（线性变慢）</td>
+            <td>100% 精确，连续内存对 CPU SIMD 极友好</td>
+            <td><strong>10 万条以内首选</strong>，简单、零调参、绝不漏召回</td>
           </tr>
           <tr>
             <td><strong>倒排索引（Inverted Index）</strong></td>
-            <td><code>O(命中倒排链长度)</code></td>
-            <td>压缩 Posting List + 跳表交集</td>
-            <td>全文搜索、BM25 关键词检索、元数据过滤</td>
+            <td><code>O(命中词的文档数)</code></td>
+            <td>像书后的关键词索引表，毫秒级精确匹配</td>
+            <td>全文搜索、错误码/专有名词精确检索（BM25）</td>
           </tr>
           <tr>
             <td><strong>HNSW（分层小世界图）</strong></td>
-            <td><code>O(log N · efSearch)</code></td>
-            <td>全内存随机图跳转，内存占用高（原向量 + 邻接表）</td>
-            <td>毫秒级高召回向量检索主力索引</td>
+            <td><code>O(log N)</code></td>
+            <td>毫秒级、高召回（95%+），但<strong>全内存开销很大</strong></td>
+            <td>百万到千万级高并发向量检索主力</td>
           </tr>
           <tr>
-            <td><strong>IVF + PQ（倒排聚类 + 乘积量化）</strong></td>
-            <td><code>O(nprobe/nlist · N)</code></td>
-            <td>向量压缩 4×–32×，显著省内存，但牺牲部分精度</td>
-            <td>亿级向量低成本粗排（通常配合重排恢复精度）</td>
+            <td><strong>IVF + PQ（先聚类再压缩）</strong></td>
+            <td>只扫最近几个簇</td>
+            <td>内存压小 4×–32×，但精度有损耗（常配精排补回）</td>
+            <td>亿级向量、内存预算吃紧的大规模粗排</td>
           </tr>
         </tbody>
       </table>
 
       <h2>7. 自测检查点</h2>
       <div class="checkpoint">
-        <p>1. 为什么文档向量和查询向量不做 L2 归一化时，点积（Dot Product）和余弦相似度（Cosine）会给出不同的 Top-K 排序？</p>
+        <p>1. 为什么文档向量和查询向量不做 L2 归一化时，点积（Dot Product）和余弦相似度（Cosine）会给出相反的排序？</p>
         <details>
           <summary>展开参考答案</summary>
-          <p>因为点积等于 <code>||u|| · ||v|| · cos(θ)</code>。若文档向量模长差异大，一个方向偏差较大但模长很长的向量，其点积可能超过方向更一致但模长较短的向量。只有当所有向量 L2 归一化为单位长度（模长为 1）后，点积才与余弦完全一致。</p>
+          <p>因为点积等于 <code>||u|| · ||v|| · cos(θ)</code>，同时受“方向夹角”和“向量长度”影响。一个意思偏离较大但长度很长的向量，点积可能超过方向更一致但长度较短的向量。只有把所有向量都统一缩放到长度为 1（L2 归一化）后，点积才与余弦完全等价。</p>
         </details>
       </div>
       <div class="checkpoint">
-        <p>2. 在 RAG 系统中，为什么说换更强的 Reranker 永远解决不了 Recall@K 偏低的问题？</p>
+        <p>2. 在知识库（RAG）里，为什么说“换更强的精排模型（Reranker）永远救不了召回率（Recall@K）太低的问题”？</p>
         <details>
           <summary>展开参考答案</summary>
-          <p>Reranker 只对第一阶段召回进来的有限候选集（比如 Top-50）做精排打分，它看不到候选集之外的任何文档。如果目标证据因为切分错误、关键词缺失或向量空间未命中而根本没进入 Top-50，Reranker 再强也无法凭空把它找回来。</p>
+          <p>精排模型只能在第一阶段召回进来的有限候选集（比如 Top-50）里重新排座次，它看不到库里的其他文档。如果正确答案压根没进入前 50，精排器再聪明也变不出这份证据。</p>
         </details>
       </div>
 
@@ -257,7 +302,7 @@ optimizer.zero_grad(set_to_none=True)                      # 清空梯度准备�
     (() => {
       const $ = id => document.getElementById(id);
       function run() {
-        const q = [1.0, 0.0]; // reference query along 0°
+        const q = [1.0, 0.0];
         const aDeg = parseFloat($('vec-a-deg').value) || 0;
         const aNorm = Math.max(0.05, parseFloat($('vec-a-norm').value) || 1);
         const bDeg = parseFloat($('vec-b-deg').value) || 0;
@@ -288,12 +333,12 @@ optimizer.zero_grad(set_to_none=True)                      # 清空梯度准备�
         $('vec-win-l2').textContent = winL2;
 
         const diverge = (winDot !== winCos || winL2 !== winCos)
-          ? '注意：由于文档向量未归一化（模长不等），三种度量给出了相互矛盾的 Top-1！建库和查询前务必与 Embedding 模型训练目标保持一致。'
-          : '当前配置下三种度量排序一致（当所有向量模长为 1 时必然恒定一致）。';
+          ? '注意：由于文档向量未归一化（长度不等），三种度量给出了相互矛盾的第一名！建库和查询前务必保持归一化方式与 Embedding 模型一致。'
+          : '当前配置下三种度量排序一致（当所有向量长度都为 1 时必然恒定一致）。';
 
         $('vec-out').textContent =
-          `文档 A (夹角 ${aDeg}°, 模长 ${aNorm.toFixed(1)}): Dot=${dotA.toFixed(3)} | Cosine=${cosA.toFixed(3)} | L2=${l2A.toFixed(3)}\n` +
-          `文档 B (夹角 ${bDeg}°, 模长 ${bNorm.toFixed(1)}): Dot=${dotB.toFixed(3)} | Cosine=${cosB.toFixed(3)} | L2=${l2B.toFixed(3)}\n` +
+          `文档 A (夹角 ${aDeg}°, 长度 ${aNorm.toFixed(1)}): Dot=${dotA.toFixed(3)} | Cosine=${cosA.toFixed(3)} | L2=${l2A.toFixed(3)}\n` +
+          `文档 B (夹角 ${bDeg}°, 长度 ${bNorm.toFixed(1)}): Dot=${dotB.toFixed(3)} | Cosine=${cosB.toFixed(3)} | L2=${l2B.toFixed(3)}\n` +
           `结论：${diverge}`;
       }
       ['vec-a-deg', 'vec-a-norm', 'vec-b-deg', 'vec-b-norm'].forEach(id => $(id).addEventListener('input', run));

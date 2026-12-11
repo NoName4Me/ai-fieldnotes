@@ -41,7 +41,20 @@
         <div class="onion-nodes"><a class="onion-node" href="01-hybrid-perception-som.html"><small>s01</small><b>s01 · AXTree 与 SoM 视觉接地</b></a><a class="onion-node" href="02-atomic-gui-action-space.html"><small>s02</small><b>s02 · 原子动作与坐标归一化</b></a><a class="onion-node" href="03-visual-context-budget.html"><small>s03</small><b>s03 · 视觉上下文预算治理</b></a><a class="onion-node" href="04-high-risk-action-guard.html"><small>s04</small><b>s04 · 防误点安全门禁与接管</b></a><a class="onion-node" href="05-async-wait-and-loop-breaker.html"><small>s05</small><b>s05 · 异步等待与死循环熔断</b></a><a class="onion-node" href="06-computer-use-landscape.html"><small>s06</small><b>s06 · 四大 Computer-Use 生态横评</b></a></div>
       </div>
       
-      <p class="lead">GUI 智能体是把经典 Agent 循环 <code>Observe → Think → Act</code> 从纯文本终端搬到了图形界面。与文本终端相比，GUI 面临三大全新挑战：<strong>视觉 Token 极度昂贵</strong>、<strong>坐标定位容错率低（偏 15 像素就点错按钮）</strong>，以及<strong>误点不可逆按钮（如“确认付款”）的巨大物理破坏力</strong>。</p>
+      <p class="lead">怎么让 AI 像真人一样“看懂屏幕、自己挪鼠标点按钮、敲键盘填表”？这就是 <strong>Computer-Use（图形界面智能体）</strong>。和纯文字聊天相比，操作真实屏幕面临三个全新难题：截图太贵、鼠标偏 15 像素就点错、点错“确认付款”会闯大祸。</p>
+
+      <div class="primer-card">
+        <span class="primer-tag">30 SECONDS INTUITION · 零基础先看懂</span>
+        <b>让 AI 操作电脑的黄金法则：能走后门接口，绝不硬看屏幕猜坐标</b>
+        <p>想象你要帮朋友在网页上订一张机票，有三种办法：<strong>第一层（最快最稳）</strong>直接调订票系统的后台 API，0.5 秒搞定；<strong>第二层（网页首选）</strong>看网页底层代码里的“无障碍控件清单”（上面清楚写着每个按钮的编号和文字，不用瞎猜位置）；<strong>第三层（兜底全能）</strong>直接截图用眼睛找按钮坐标再点鼠标——虽然啥软件都能操作，但最慢、最贵也最容易点偏。</p>
+      </div>
+
+      <div class="glossary-strip">
+        <div><b>GUI（图形用户界面）</b><p>我们平时用鼠标点击的网页、桌面软件界面（区别于纯文字命令行 CLI）。</p></div>
+        <div><b>DOM / AXTree（控件树）</b><p>网页或桌面软件暴露给读屏软件的结构化控件清单，能精准定位按钮。</p></div>
+        <div><b>SoM（Set-of-Marks 标号法）</b><p>在截图上自动给每个按钮贴上 1、2、3 数字标签，让模型直接报号点击。</p></div>
+        <div><b>Pixel Grounding（像素接地）</b><p>不依赖控件树，让视觉大模型直接看截图输出 <code>(x, y)</code> 屏幕坐标。</p></div>
+      </div>
       <details class="concept-note">
         <summary>底层原理与实战直达：多模态视觉编码器（ViT Patch Tokenization）</summary>
         <p>高分辨率截图会被切分为数百至上千个视觉 Patch Token，直接决定每一步推理延迟与费用。</p>

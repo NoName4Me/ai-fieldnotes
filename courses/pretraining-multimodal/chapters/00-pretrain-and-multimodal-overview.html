@@ -19,7 +19,21 @@
       <div class="lesson-header">
         <div class="lesson-kicker">TRACK 12 · CHAPTER 00 · OVERVIEW</div>
         <h1>预训练与生成式多模态全景：Scaling Laws、Data Mix 与表征统一</h1>
-        <p class="lesson-lead">如果说推理（Track 04/11）解决的是“算得快”，后训练（Track 07）解决的是“对齐与推理激发”，那么预训练（Pretraining）决定的就是模型世界知识与表征空间的绝对天花板。</p>
+        <p class="lesson-lead">如果说推理部署解决的是“怎么跑得快”，后训练解决的是“怎么听话懂规矩”，那么<strong>预训练（Pretraining）</strong>就是从零开始教一张白纸读完人类互联网知识、看懂图片和视频——它直接决定了模型智力的绝对天花板。</p>
+
+      <div class="primer-card">
+        <span class="primer-tag">30 SECONDS INTUITION · 零基础先看懂</span>
+        <b>预训练与多模态到底在解决哪两个大问题？</b>
+        <p><strong>问题一：手里有一笔固定算力预算，该造“大脑袋少读书”还是“小脑袋多读书”？</strong>早期的 <strong>Scaling Laws（缩放法则）</strong>算出“每 1 个参数配 20 个词”最省训练费；但后来大家发现模型上线后每天要被调用几亿次，不如刻意把一个小模型（比如 8B）拿海量数据（15 万亿词）反复“过度训练”，虽然训练多花了点钱，但上线推理便宜十倍！</p>
+        <p><strong>问题二：怎么让模型既懂文字、又能画图和生成视频？</strong>核心思路正在走向大一统——把图片和视频切成小块（Patch）当成“视觉词元”，和文字放进同一个 Transformer 架构里统一理解和去噪生成。</p>
+      </div>
+
+      <div class="glossary-strip">
+        <div><b>Scaling Laws（缩放法则）</b><p>用数学公式预测“多堆多少参数、多少数据、多少显卡”能把错误率降到多低。</p></div>
+        <div><b>Data Mix（数据配比）</b><p>网页、代码、数学、论文各占多大比例——喂什么粮直接决定模型偏科方向。</p></div>
+        <div><b>Early-Fusion（早期融合）</b><p>把文字、图片、音频直接编成统一序列交错输入同一个大模型，原生跨模态理解。</p></div>
+        <div><b>DiT + Flow Matching</b><p>现代画图/视频模型（如 FLUX、Sora）的主流引擎：用 Transformer 在压缩空间沿直线把噪点还原成高清画面。</p></div>
+      </div>
       </div>
 
       <h2>1. Scaling Laws 演进：从 Chinchilla 最优到推理侧“过度训练”</h2>

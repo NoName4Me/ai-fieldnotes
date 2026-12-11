@@ -41,7 +41,20 @@
         <div class="onion-nodes"><a class="onion-node" href="01-working-memory-budget.html"><small>s01</small><b>s01 · 工作记忆与前缀预算</b></a><a class="onion-node" href="02-episodic-fact-distillation.html"><small>s02</small><b>s02 · 原子事实提炼管线</b></a><a class="onion-node" href="03-conflict-resolution.html"><small>s03</small><b>s03 · 冲突覆写与防记忆腐化</b></a><a class="onion-node" href="04-bitemporal-memory-graph.html"><small>s04</small><b>s04 · 双时态知识图谱 Graphiti</b></a><a class="onion-node" href="05-os-paging-letta-memgpt.html"><small>s05</small><b>s05 · 虚拟内存分页 Letta/MemGPT</b></a><a class="onion-node" href="06-decay-privacy-and-landscape.html"><small>s06</small><b>s06 · 遗忘衰减与三大流派横评</b></a></div>
       </div>
       
-      <p class="lead">很多人以为模型支持 1M Token 后就不需要记忆工程了——但现实恰恰相反：把一个用户过去 3 个月 50 次对话的原始文本全部拼在前面，不仅每次提问要多花数美元，更致命的是 1 月份说的“我用 MySQL”和 3 月份说的“我们迁到 Postgres 了”会同时出现在上下文里互相打架。</p>
+      <p class="lead">很多人以为大模型支持“百万字超长上下文”后，就再也不用做记忆系统了——现实恰恰相反：把过去 3 个月 50 次聊天的原始流水账全塞进对话窗口，不仅每次提问贵得离谱，更致命的是 1 月份说的“我用 MySQL”和 3 月份说的“我们迁到 Postgres 了”会在窗口里互相打架。</p>
+
+      <div class="primer-card">
+        <span class="primer-tag">30 SECONDS INTUITION · 零基础先看懂</span>
+        <b>超长上下文只是“更大的书桌”，不是“整理好的档案柜”</b>
+        <p>人的大脑天生把记忆分成了四层，AI 记忆系统也一样：<strong>工作记忆（Working）</strong>是你书桌上摊开的几页草稿纸（当前对话）；<strong>情景记忆（Episodic）</strong>是日记本（上周发生了什么）；<strong>语义记忆（Semantic）</strong>是不断修订的个人档案卡（发现你换了数据库，就把旧记录划掉改新）；<strong>程序性记忆（Procedural）</strong>是沉淀下来的操作手册（Skills / 规则）。把这四层混成一锅粥，AI 就会越用越糊涂。</p>
+      </div>
+
+      <div class="glossary-strip">
+        <div><b>Working Memory（工作记忆）</b><p>当前这一次对话窗口里塞进去的内容，贵且有限，需要严格控预算。</p></div>
+        <div><b>Episodic / Semantic（情景与语义记忆）</b><p>前者记“哪天发生过什么事”，后者记“提炼去重后的稳定事实与偏好”。</p></div>
+        <div><b>Conflict Resolution（冲突覆写）</b><p>新事实覆盖旧事实（如换了城市、换了技术栈），防止记忆库自相矛盾。</p></div>
+        <div><b>Bi-temporal（双时态）</b><p>同时记录“事实真实生效的时间”和“系统录入的时间”，方便回溯历史。</p></div>
+      </div>
       <details class="concept-note">
         <summary>底层原理与实战直达：计算机存储金字塔（L1/RAM/SSD）类比</summary>
         <p>AI 记忆系统同样遵循容量与速度/成本的倒金字塔层级设计。</p>

@@ -25,7 +25,21 @@
       <div class="lesson-head">
         <div class="lesson-kicker">OVERVIEW · WHY DURABLE EXECUTION</div>
         <h1>为什么普通异步循环扛不住长周期 Agent？崩溃恢复与副作用不变量</h1>
-        <p class="lead">单轮对话只需几秒，进程重启大不了让用户重试；但当 Agent 负责跨小时代码迁移、跨天生产发布审批或多系统资金对账时，普通内存里的 while True 循环会在第一次 K8s 缩容或网络抖动中造成不可逆灾难。</p>
+        <p class="lead">单轮聊天只需几秒，服务器重启大不了让用户重新问一遍；但当 Agent 负责耗时几小时的代码重构、等老板审批两天的发版流程、或跨系统财务对账时，把进度只存在内存里，服务器一重启就会全盘失忆，重试还会酿成“重复扣款、连发三封邮件”的灾难。</p>
+
+      <div class="primer-card">
+        <span class="primer-tag">30 SECONDS INTUITION · 零基础先看懂</span>
+        <b>持久执行引擎（Durable Execution）就是给 Agent 装上“单机游戏自动存档”</b>
+        <p>打 Boss 打了 3 小时突然停电，如果没有存档，你得从头重打一遍。<strong>持久执行引擎</strong>的做法极其聪明：Agent 每完成一个关键步骤（比如查完数据库、发完一封审批单），立刻把结果写进硬盘的<strong>不可变事件日志</strong>里。</p>
+        <p>哪怕服务器下一秒宕机重启，新接手的机器只要按日志重放一遍：<strong>已经存档成功的步骤直接读存档跳过，绝不重复扣款或发信</strong>，直接从断掉的那一步接着往下跑！</p>
+      </div>
+
+      <div class="glossary-strip">
+        <div><b>Checkpointer / 事件溯源</b><p>把每一步的执行结果顺序记账落盘，崩溃后可精确恢复到断点。</p></div>
+        <div><b>幂等键（Idempotency Key）</b><p>给每次外部写操作贴上唯一防重编号，重试多次也最多生效一次。</p></div>
+        <div><b>HITL（人机协同审批）</b><p>遇到高危动作时把任务序列化休眠（不占内存线程），等人工点同意再唤醒。</p></div>
+        <div><b>Saga 逆序补偿</b><p>多步事务做到第 3 步失败时，按倒序自动撤回第 2 步和第 1 步的半成品。</p></div>
+      </div>
       </div>
       <h2 id="sec-1">一、长周期 Agent 的四大结构性失效模式</h2>
 <p>绝大多数原型期 Agent 框架只关注单次会话内的 Prompt 拼接与工具循环，一旦进入生产级长周期执行（Long-Running Workflows），以下四个问题会集中爆发：</p>

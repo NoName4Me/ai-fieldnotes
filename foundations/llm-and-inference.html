@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="theme-color" content="#f8f7f4">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="大模型与推理系统基础：Tokenizer、现代 Transformer（RoPE/GQA/MLA/MoE）、FlashAttention、后训练与对齐、采样解码、KV Cache 显存估算与现代推理引擎。">
+  <meta name="description" content="大模型与推理系统基础：从零基础直觉出发，循序渐进讲透 Token、Transformer、注意力与 FlashAttention、训练阶段、采样解码、KV Cache 显存估算与现代推理引擎。">
   <title>04 · 大模型与推理系统基础 · AI Fieldnotes</title>
   <link rel="stylesheet" href="../assets/style.css">
   <link rel="stylesheet" href="../assets/lesson.css">
@@ -38,132 +38,197 @@
     <article class="foundation-article">
       <h1>大模型与推理系统基础</h1>
       <p class="lead">
-        理解大语言模型必须同时站在<strong>算法结构</strong>与<strong>系统服务</strong>两个视角：模型如何把文本切成 Token、如何通过现代 Transformer（GQA / MLA / MoE）聚合上下文，以及推理引擎（vLLM / SGLang 等）如何在显存、首字延迟和总吞吐之间做极致权衡。
+        把大语言模型想象成一位读完整个互联网、但每次只能“一个词一个词往下接龙”的超级学者。这一篇不堆砌黑话，直接顺着<strong>「文字怎么进来 → 大脑怎么理解 → 怎么一个字一个字吐出来 → 怎么让几百人同时用还不卡」</strong>这条主线，带你一次性建立完整的底层认知。
       </p>
 
-      <div class="callout">
-        <b>核心心智模型</b>
-        <p>一次 LLM 推理被劈成两个物理特性完全相反的阶段：<strong>Prefill（吃进 Prompt，矩阵-矩阵乘法，算力密集，决定 TTFT）</strong> 与 <strong>Decode（逐个生成 Token，矩阵-向量乘法 + 扫 KV Cache，显存带宽密集，决定吐字速度 TPOT）</strong>。绝大多数推理优化技术都是在围绕这一对矛盾做文章。</p>
+      <div class="primer-card">
+        <span class="primer-tag">30 SECONDS INTUITION · 零基础先看懂</span>
+        <b>大模型回答你一个问题，本质上只分“两步走”</b>
+        <p>
+          假设你给一位作家递去 10 页背景资料，让他接着写一段总结。他会做两件节奏完全不同的事：
+        </p>
+        <p>
+          <strong>第一步：一口气通读全部资料，并记下笔记。</strong>这一步可以全部并行看，计算量很大，决定了你按下回车后“第一个字要等多久才蹦出来”。工程上叫 <strong>Prefill（预填充）</strong>，这个等待时间叫 <strong>TTFT（首字延迟）</strong>。
+        </p>
+        <p>
+          <strong>第二步：边翻笔记，边一个词一个词往下写。</strong>每写出一个新词，都要结合刚才记下的笔记再想下一个词，无法跳过。这一步受限于“翻笔记的速度”，决定了屏幕上的打字机吐字有多流畅。工程上叫 <strong>Decode（解码）</strong>，吐每个字的间隔叫 <strong>TPOT</strong>；而那本避免他每写一个字就重读 10 页资料的“笔记”，就是大名鼎鼎的 <strong>KV Cache（键值缓存）</strong>。
+        </p>
       </div>
 
-      <h2 id="token">1. Tokenization 与两类 Embedding 的本质区分</h2>
+      <div class="map-8020">
+        <div class="map-8020-head">
+          <b>全篇 80% 核心脉络：只要记住这 4 件事</b>
+          <span>顺着一条请求从进门到出门的完整生命周期</span>
+        </div>
+        <div class="map-8020-grid">
+          <div class="map-8020-item">
+            <small>STEP 01 · 进门先切块</small>
+            <strong>把文字变成数字编号（Token）</strong>
+            <p>计算机不认汉字，先用字典把句子切成小片段并编号，再查表变成数学向量。按 Token 计费就是从这里来的。</p>
+          </div>
+          <div class="map-8020-item">
+            <small>STEP 02 · 大脑看全局</small>
+            <strong>Transformer + 注意力 + 省显存笔记</strong>
+            <p>模型靠“注意力机制”搞清楚每个词和上下文的关系；现代架构（GQA/MLA/MoE）全是为了把笔记压小、把计算变快。</p>
+          </div>
+          <div class="map-8020-item">
+            <small>STEP 03 · 出门做接龙</small>
+            <strong>算概率、挑下词、循环直到句号</strong>
+            <p>模型输出词表里每个词的概率，按温度（Temperature）抽一个字吐出来，再塞回输入继续算下一个。</p>
+          </div>
+          <div class="map-8020-item">
+            <small>STEP 04 · 线上拼效率</small>
+            <strong>推理引擎把 GPU 压榨到极致</strong>
+            <p>一个人用很简单，几百人同时问不爆显存、不互相卡死，全靠分页显存、动态拼车与前缀复用。</p>
+          </div>
+        </div>
+      </div>
+
+      <h2 id="token">1. 进门第一步：分词（Tokenization）与两类向量</h2>
       <p>
-        模型看不到字符，只看到由 Tokenizer（主流为字节级 BPE，Byte-level BPE）切分后的整数序列（Token ID）。词表大小常见 100k–150k（更大的词表对中文和代码压缩率更高，同样语义占更少 Token，直接省推理成本与上下文预算）。
+        <strong>先说人话</strong>：神经网络本质上是个巨大的计算器，只能算数字，看不懂汉字或英文字母。所以你的提问进门前，必须先经过一个叫 <strong>Tokenizer（分词器）</strong> 的翻译官：它手里有一本 10 万到 15 万条目的固定词表，把句子拆成最常见的词块（称为 <strong>Token</strong>），每个词块对应一个整数编号（Token ID）。
+      </p>
+      <p>
+        主流大模型用的是 <strong>字节级 BPE（Byte-level BPE）</strong> 算法——简单说就是把语料里最常一起出现的字/词合并成一个编号（例如常见英文单词 <code>apple</code> 是 1 个 Token，常见中文词可能 1–2 个汉字占 1 个 Token，生僻字或复杂符号可能拆成 2–3 个）。词表越大，同样一段中文占用的 Token 越少，推理越省钱、上下文装得越多。
       </p>
       <ul>
-        <li><strong>易踩的工程细节</strong>：不同模型的 Tokenizer 不可通用；大量 JSON 空格、无意义缩进和特殊数字切分会悄悄吃掉大量 Token；上下文窗口与计费一律按 Token 数而非字符数结算。</li>
-        <li><strong>区分两种 Embedding</strong>：LLM 第一层的 <strong>Token Embedding</strong> 是一张查表矩阵（把单个 Token ID 映射成向量），脱离上下文没有完整句义；而 RAG 里用的 <strong>语义 Embedding 模型</strong>（如 BGE、Qwen-Embedding）是经过对比学习训练的编码器，输出整段文本在语义空间里的坐标。</li>
+        <li><strong>新手最常踩的坑</strong>：不同家模型的词表不通用；代码和 JSON 里大量的空格、缩进、特殊数字会悄悄吃掉大量 Token；API 计费和“上下文窗口上限（比如 128K）”一律按 <strong>Token 数</strong> 算，不是按字数算。</li>
+        <li><strong>千万别混淆两种 Embedding（向量表示）</strong>：
+          (1) 大模型第一层的 <strong>Token Embedding</strong> 就像一本查表字典，把单个编号变成一串数字，离开上下文没有完整句义；
+          (2) 知识库（RAG）里用的 <strong>语义 Embedding 模型</strong>（如 BGE、Qwen-Embedding）是专门训练的编码器，能把一整段话压缩成一个“语义坐标”，方便拿去算两段话意思近不近。</li>
       </ul>
 
-      <h2 id="transformer">2. 现代 Decoder-only Transformer 解剖</h2>
+      <h2 id="transformer">2. 大脑长什么样：现代 Transformer 架构拆解</h2>
       <p>
-        今天的主流开源大模型（Llama、Qwen、DeepSeek 等）在 2017 年原版 Transformer 基础上做了多项关键工程演进：
+        <strong>先说人话</strong>：文字变成数字序列后，会连续穿过几十层结构几乎一样的“加工车间”——这就是 <strong>Transformer</strong>（目前 Llama、Qwen、DeepSeek 等几乎所有主流大语言模型都采用只负责往下接龙的 <strong>Decoder-only</strong> 形态）。
+      </p>
+      <p>
+        每一层车间只干两件事：<strong>前半场“互相串门”</strong>（让句子里每个词看看前后文，弄懂“它”指代谁，这叫注意力层），<strong>后半场“各自消化”</strong>（每个词独立做一次非线性特征变换，调用模型背下来的知识，这叫前馈网络 FFN）。今天开源模型在 2017 年原版基础上做的 4 项核心升级，其实都只为解决<strong>更稳、更长、更省显存、更快</strong>这四个工程痛点：
       </p>
       <div class="concept-grid two">
         <div>
-          <small>PRE-NORM + RMSNORM + SWIGLU</small>
-          <b>更稳的骨干块</b>
-          <p>归一化移到子层之前（Pre-Norm）并用计算更轻的 <strong>RMSNorm</strong>；前馈网络从 ReLU 换为门控激活 <strong>SwiGLU</strong>，相同参数量下收敛更好。</p>
+          <small>升级 1 · 训练更稳</small>
+          <b>Pre-Norm + RMSNorm + SwiGLU</b>
+          <p>几十层网络叠加很容易数值爆炸。现代模型把“拉齐数值范围”的步骤（<strong>RMSNorm</strong>，比传统归一化更省算力）放到每个子层之前（Pre-Norm），并把前馈网络的激活函数换成带门控开关的 <strong>SwiGLU</strong>，同样参数量下更聪明、更好训。</p>
         </div>
         <div>
-          <small>POSITIONAL ENCODING</small>
+          <small>升级 2 · 记住词序</small>
           <b>RoPE（旋转位置编码）</b>
-          <p>把相对位置编码进 Query/Key 的旋转角度中，天然保留相对距离信息，并可通过 YaRN 等频域插值把上下文窗口扩展到 128K–1M。</p>
+          <p>“猫追狗”和“狗追猫”字一样但意思相反。<strong>RoPE</strong> 用旋转向量角度的方式给每个词打上位置记号，天然保留两个词之间的“相对距离”，而且可以通过频域插值（如 YaRN）把上下文窗口轻松拉长到 128K 甚至 1M。</p>
         </div>
         <div>
-          <small>KV COMPRESSION</small>
+          <small>升级 3 · 狂省笔记显存</small>
           <b>MHA → GQA → MLA</b>
-          <p>标准 MHA 每个头都有独立 K/V，显存爆炸；<strong>GQA</strong> 让多个 Query 头共享一组 K/V；DeepSeek 提出的 <strong>MLA（Multi-head Latent Attention）</strong> 把 K/V 联合压缩到低维潜在向量再缓存，把 KV Cache 砍低一个数量级。</p>
+          <p>原版多头注意力（MHA）让每个“观察视角（头）”都单独抄一份笔记，显存很快爆炸。<strong>GQA（分组查询注意力）</strong>让多个视角共享同一份笔记；DeepSeek 提出的 <strong>MLA（多头潜在注意力）</strong>更进一步，先把笔记压缩成极短的摘要再存显存，把笔记体积砍掉一个数量级。</p>
         </div>
         <div>
-          <small>SPARSE CAPACITY</small>
-          <b>Dense vs MoE（混合专家）</b>
-          <p>Dense 模型每个 Token 激活全部参数；<strong>MoE 模型</strong>（如 DeepSeek 系列）每层把 FFN 拆成几十上百个专家，路由器每次只激活 Top-K 个专家——<strong>总参数大（知识容量大、需多卡存权重），激活参数小（单步计算快、成本低）</strong>。</p>
+          <small>升级 4 · 脑容量大但算得快</small>
+          <b>Dense（稠密）vs MoE（混合专家）</b>
+          <p>传统 Dense 模型每吐一个字都要调动全部脑细胞；<strong>MoE 模型</strong>（如 DeepSeek V3/R1）把每一层拆成几十上百位“专科医生（专家）”，门卫（路由器）看一眼当前词，每次只叫醒最相关的几位专家干活——<strong>总知识量极大（需要多卡装权重），但单次激活参数少（算得快、价格低）</strong>。</p>
         </div>
       </div>
 
-      <h2 id="attention">3. Self-Attention 与 FlashAttention</h2>
+      <h2 id="attention">3. 核心引擎：Self-Attention（自注意力）与 FlashAttention</h2>
       <p>
-        每个位置把隐状态投影出 Query（我在找什么）、Key（我有什么特征）、Value（我携带的内容）：
+        <strong>先说人话</strong>：读到句子“小明把杯子放在桌上，因为<strong>它</strong>太烫了”时，你怎么知道“它”指的是杯子而不是桌子？你潜意识里拿“它”去和前面的每个词做了一次相关性打分，发现“杯子”最匹配，于是把“杯子”的信息提取过来。<strong>Self-Attention（自注意力）</strong>就是把这个过程数学化。
+      </p>
+      <p>
+        为了算出谁和谁相关，模型给每个词生成三个角色向量：<strong>Q（Query，我在找什么线索）</strong>、<strong>K（Key，我身上贴着什么标签）</strong>、<strong>V（Value，如果选中我，我能提供什么内容）</strong>。拿当前的 Q 去和所有历史词的 K 做点积打分，归一化成权重，再把对应的 V 加权求和：
       </p>
       <div class="foundation-formula">Attention(Q, K, V) = softmax(Q · Kᵀ / √d_k + CausalMask) · V</div>
       <p>
-        标准实现必须把大小为 <code>N × N</code> 的注意力分数矩阵完整写回慢速 HBM 显存，再读出来做 Softmax——显存占用与 HBM 访存都是 <code>O(N²)</code>。<strong>FlashAttention</strong> 利用“分块计算 + Online Softmax”，把 Q/K/V 切成小块放进极快的 GPU 片上 <strong>SRAM</strong> 中一次算完，绝不把巨大的 <code>N × N</code> 中间矩阵落盘到 HBM。它在<strong>数学结果完全等价</strong>的前提下，把注意力显存降到 <code>O(N)</code> 并获得数倍加速。
+        公式里的 <code>CausalMask（因果掩码）</code> 很直白：做文字接龙时不能偷看未来的词，所以把后面词的分数直接屏蔽掉。
+      </p>
+      <p>
+        <strong>那为什么又需要 FlashAttention？</strong>如果句子有 <code>N</code> 个词，两两打分会产出一张 <code>N × N</code> 的巨型分数表（长度翻 10 倍，表体积涨 100 倍！）。传统做法把这张巨表反复写回相对较慢的 GPU 主显存（<strong>HBM</strong>）再读出来，速度全被搬运数据拖垮。<strong>FlashAttention</strong> 的天才之处在于“化整为零”：把 Q/K/V 切成小块，放进 GPU 核心旁边极快但极小的片上缓存（<strong>SRAM</strong>）里一口气算完，绝不把 <code>N × N</code> 中间巨表落盘到主显存。它在<strong>数学结果 100% 等价</strong>的前提下，把显存占用从平方级 <code>O(N²)</code> 降到线性 <code>O(N)</code>，速度提升数倍。
       </p>
 
-      
 <!-- FN04-BLUEPRINT -->
 <div class="arch-blueprint">
-  <div class="arch-title"><span>MODERN TRANSFORMER BLOCK &amp; PREFILL-DECODE DICHOTOMY</span><span>单层内部数据流与推理两阶段差异</span></div>
+  <div class="arch-title"><span>MODERN TRANSFORMER BLOCK · ONE LAYER DATAFLOW</span><span>一个词穿过单层 Transformer 的完整路线图</span></div>
   <div class="pipeline">
-    <div><b>Input <code>x</code></b><small>残差主干流</small></div>
+    <div><b>输入向量 <code>x</code></b><small>带着前面各层积累的上下文信息</small></div>
     <i>→</i>
-    <div><b>RMSNorm + RoPE</b><small>预归一化与旋转相对位置编码</small></div>
+    <div><b>RMSNorm + RoPE</b><small>先拉齐数值范围，再打上位置旋转记号</small></div>
     <i>→</i>
-    <div><b>GQA / MLA / CSA2</b><small>FlashAttention 片上 SRAM 分块聚合 + 写/读 KV Cache</small></div>
+    <div><b>注意力层（GQA / MLA）</b><small>FlashAttention 片上分块聚合上下文 + 读写 KV 笔记</small></div>
     <i>→</i>
-    <div><b>Residual + RMSNorm</b><small>第一次残差相加（或 mHC 多流混合）</small></div>
+    <div><b>残差相加 + RMSNorm</b><small>把新信息叠加回主干，防止深层遗忘</small></div>
     <i>→</i>
-    <div class="pipeline-final"><b>SwiGLU / Sparse MoE</b><small>门控非线性变换或 Top-K 专家路由输出</small></div>
+    <div class="pipeline-final"><b>SwiGLU / 稀疏 MoE</b><small>激活知识网络（或按路由叫醒 Top-K 专家）</small></div>
   </div>
 </div>
-<h2 id="training">4. 预训练、后训练与推理模型范式</h2>
+
+      <h2 id="training">4. 模型是怎么炼成的：预训练、微调与推理对齐</h2>
+      <p>
+        <strong>先说人话</strong>：刚造好的大模型就像一个刚读完图书馆却没上过沟通课的书呆子——让它续写文章很强，但直接问它问题，它可能会顺着你的问题继续编出十个新问题。把它变成好用的智能助手，需要经历三个循序渐进的培养阶段：
+      </p>
       <table class="foundation-table">
         <thead>
           <tr>
-            <th>阶段</th>
-            <th>核心目标</th>
-            <th>典型方法</th>
-            <th>工程意义</th>
+            <th>培养阶段</th>
+            <th>大白话目标</th>
+            <th>核心技术手段</th>
+            <th>工程上决定什么</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td><strong>Pre-training（预训练）</strong></td>
-            <td>在万亿级语料上做 Next-token Prediction，压缩世界知识与语言规律</td>
-            <td>Scaling Laws、长上下文续训（Mid-training）</td>
-            <td>决定模型能力天花板与知识广度</td>
+            <td><strong>1. 预训练（Pre-training）</strong></td>
+            <td>读完万亿字互联网语料，只练一件事：猜下一个词（Next-token Prediction）</td>
+            <td>Scaling Laws（堆数据与算力）、长上下文续训（Mid-training）</td>
+            <td>决定模型的<strong>知识广度与智力天花板</strong>，最烧钱</td>
           </tr>
           <tr>
-            <td><strong>SFT（监督微调）</strong></td>
-            <td>激活对话、指令遵循、工具调用格式与领域风格</td>
-            <td>全参微调或 LoRA / QLoRA</td>
-            <td>高质量少量示范往往远胜海量低质数据</td>
+            <td><strong>2. 监督微调（SFT）</strong></td>
+            <td>教书呆子怎么一问一答、遵守格式、调用工具</td>
+            <td>高质量问答示范数据；全参微调或低成本 <strong>LoRA / QLoRA</strong></td>
+            <td>少量极高质量示范往往远胜海量垃圾数据</td>
           </tr>
           <tr>
-            <td><strong>偏好对齐 &amp; 强化学习</strong></td>
-            <td>对齐人类偏好，或通过可验证奖励（代码/数学测试）激发长思维链推理能力</td>
-            <td>RLHF (PPO)、DPO、<strong>GRPO / RLVR</strong></td>
-            <td>决定拒答边界、安全性和复杂推理上限（Test-time Compute）</td>
+            <td><strong>3. 偏好对齐与强化学习</strong></td>
+            <td>教它分清好坏、学会拒答危险问题；或在数学/代码里靠“做对题给奖励”练出深度思考链</td>
+            <td>RLHF (PPO)、DPO、<strong>GRPO / RLVR</strong>（可验证奖励强化学习）</td>
+            <td>决定安全性、风格上限，以及<strong>复杂推理能力</strong>（思考越久越准）</td>
           </tr>
         </tbody>
       </table>
 
-      <h2 id="decoding">5. 自回归解码与结构化输出约束</h2>
+      <h2 id="decoding">5. 出门怎么选下一个字：采样解码与结构化约束</h2>
       <p>
-        前向传播输出词表维度的 Logits 后，解码器按顺序执行：<code>Temperature 缩放 → Top-k / Top-p（核采样）截断 → 重复惩罚 → 采样或贪心（Greedy）选出下一个 Token</code>。
+        <strong>先说人话</strong>：输入穿过几十层 Transformer 后，模型在出口处给词表里的十几万个词各打了一个原始分数（<strong>Logits</strong>），再用 Softmax 转成概率（比如“北京” 65%、“上海” 20%、“东京” 5%……）。接下来怎么从这堆概率里挑出一个字吐给你，就是<strong>解码策略（Decoding）</strong>：
+      </p>
+      <p>
+        标准流水线是：<code>温度（Temperature）缩放 → Top-k / Top-p 剪枝（砍掉极低概率的胡言乱语） → 重复惩罚 → 抽签或直接选最高分（Greedy 贪心）</code>。
       </p>
       <ul>
-        <li><strong>Temperature 的真实作用</strong>：<code>T → 0</code> 趋近确定性贪心，适合代码提取、工具参数生成与评估基线；<code>T &gt; 1</code> 拉平概率分布增加多样性，但也会放大幻觉风险。它改变的是采样随机性，不提升模型本身智力。</li>
-        <li><strong>结构化输出（Constrained Decoding）</strong>：为了让 Agent 工具调用 100% 输出合法 JSON Schema，现代推理引擎（Outlines / xgrammar / SGLang）把正则或 JSON Schema 编译成有限状态机（FSM），在每一步采样前直接把违反语法的 Token Logit 置为 <code>-∞</code>。</li>
+        <li><strong>温度（Temperature）的真实作用</strong>：<code>T = 0</code> 相当于永远死板地选概率最高的那个词，结果稳定、可复现，最适合写代码、抽字段、Agent 填工具参数；<code>T &gt; 1</code> 会把原本很小的概率拉平放大，写故事更有创意，但胡说八道（幻觉）的概率也同步飙升。记住：<strong>调温度只改随机性，不会让模型变聪明</strong>。</li>
+        <li><strong>怎么保证 100% 输出合法 JSON（结构化输出 / Constrained Decoding）</strong>：早期写 Prompt 求模型“请务必只输出 JSON”总会翻车。现代推理引擎（Outlines / xgrammar / SGLang）把你的 JSON Schema 提前编译成状态机，每吐一个字前，直接把所有“拼上去会破坏 JSON 语法”的候选词概率强行归零（把分数置为 <code>-∞</code>），从物理上杜绝格式错误。</li>
       </ul>
 
-      <h2 id="kv">6. KV Cache 与 Prefix Caching</h2>
+      <h2 id="kv">6. 为什么显存总不够用：KV Cache 与前缀缓存</h2>
       <p>
-        自回归生成第 <code>t</code> 个 Token 时，只需要拿当前第 <code>t</code> 个位置的 <code>Q_t</code> 去点乘历史上 <code>1…t</code> 所有位置的 <code>K</code> 和 <code>V</code>。把历史每一层的 <code>K</code> 和 <code>V</code> 缓存在显存里，就避免了每吐一个字都重算整段历史：
+        <strong>先说人话</strong>：回到开头的作家类比。模型每吐出第 100 个字，都需要回头参考前 99 个字的 K（标签）和 V（内容）。如果不把前面算好的 K 和 V 存下来，每吐一个新字就要把整篇历史重算一遍，速度会慢到不可用。把每一层历史词的 K 和 V 留在显存里，就是 <strong>KV Cache</strong>。
       </p>
-      <div class="foundation-formula">KV Cache (Bytes) ≈ 2 × Layers × SeqLen × KV_Heads × HeadDim × Bytes_per_Element × BatchSize</div>
       <p>
-        <strong>Prefix Caching（前缀缓存 / RadixAttention）</strong>是 Agent 与多轮对话的巨大成本杠杆：当多个请求共享完全相同的 System Prompt + Tool Schemas + 历史前几轮前缀时，推理引擎直接复用已算好的 KV 块，跳过重复 Prefill。<strong>工程警示</strong>：如果在 System Prompt 开头插入实时变动的时间戳或随机数，会导致整条前缀缓存全部失效！
+        但代价也很直接：<strong>对话越长、同时在线的人越多，这张“笔记”占用的显存就会线性暴涨，甚至超过模型权重本身</strong>。它的精确估算公式如下：
       </p>
+      <div class="foundation-formula">KV Cache (字节) ≈ 2 (存K和V) × 网络层数 × 上下文长度 × KV头数 × 单头维度 × 单数字节数 × 并发请求数</div>
+      <p>
+        <strong>省钱又提速的大杀器：Prefix Caching（前缀缓存 / RadixAttention）</strong>。在 Agent 和多轮对话里，每次请求最前面往往都带着同一大段系统提示词（System Prompt）和几十个工具定义。如果多个请求的“开头一字不差”，推理引擎就可以直接把之前算好的 KV 笔记复用过来，彻底跳过漫长的 Prefill！
+      </p>
+      <div class="insight">
+        <b>一条值钱的工程铁律：永远别把变动的内容塞在 Prompt 最开头</b>
+        <p>前缀缓存依赖从第 0 个 Token 开始的严格逐字匹配。如果你在 System Prompt 第一行塞了一个每秒都在变的 <code>current_time</code> 或随机 UUID，后面几千个字的系统指令和工具定义会<strong>瞬间全部失效</strong>，每次都要花全额时间和费用重算！变动信息请一律放在最后。</p>
+      </div>
 
       <!-- Interactive Lab: LLM VRAM & KV Cache Estimator -->
       <div class="lab" id="vram-lab">
         <div class="lab-head">
           <span>INTERACTIVE LAB · DEPLOYMENT VRAM ESTIMATOR</span>
-          <b>开源大模型部署：显存与 KV Cache 估算器</b>
+          <b>动手试一试：大模型显存与 KV Cache 估算器</b>
         </div>
-        <p style="margin-top:0;font-size:14px;">为后续开源模型部署建立直觉：选择模型形态、量化精度、上下文长度与并发数，实时拆解显存占用与所需 GPU 数量。</p>
+        <p style="margin-top:0;font-size:14px;">光看公式没有体感——试着把“上下文长度”从 8192 拉到 65536，或把“并发数”调大，亲眼看看 KV 笔记是如何反超模型权重把显卡撑爆的。</p>
         <div class="lab-grid-inputs">
           <label>
             快速预设（可直接修改下方参数）
@@ -175,7 +240,7 @@
             </select>
           </label>
           <label>
-            权重量化精度
+            权重量化精度（单个参数占几字节）
             <select id="vm-wbytes">
               <option value="2">BF16 / FP16 (2 Bytes/param)</option>
               <option value="1" selected>FP8 / INT8 (1 Byte/param)</option>
@@ -183,15 +248,15 @@
             </select>
           </label>
           <label>
-            单请求上下文长度（Input + Output Tokens）
+            单请求上下文长度（输入 + 输出总 Token）
             <input id="vm-seq" type="number" min="512" max="131072" step="512" value="8192">
           </label>
           <label>
-            并发活跃请求数（Batch Size）
+            并发活跃请求数（同时在跑几个人）
             <input id="vm-batch" type="number" min="1" max="512" value="16">
           </label>
           <label>
-            KV Cache 精度
+            KV Cache 笔记精度
             <select id="vm-kvbytes">
               <option value="2" selected>BF16 / FP16 (2 Bytes)</option>
               <option value="1">FP8 KV Cache (1 Byte)</option>
@@ -215,65 +280,68 @@
         <pre id="vm-out"></pre>
       </div>
 
-      <h2 id="serving">7. 现代推理引擎核心机制与 SLO 指标</h2>
+      <h2 id="serving">7. 线上服务为什么能扛几百并发：现代推理引擎五大绝招</h2>
       <p>
-        线上评估一个 LLM 服务是否健康，核心盯 4 个指标：<strong>TTFT</strong>（首 Token 延迟，主要看 Prefill + 排队）、<strong>TPOT / ITL</strong>（每个输出 Token 间隔，决定肉眼流畅度）、<strong>E2E 延迟</strong> 与 <strong>总输出吞吐（Tokens/s）</strong>。现代引擎（vLLM、SGLang、TensorRT-LLM）靠以下机制同时推高吞吐并压低延迟：
+        <strong>先说人话</strong>：你用 PyTorch 写个 <code>model.generate()</code> 自己玩没问题，但一上线给几百个用户同时用，马上就会卡成 PPT 或显存爆掉。线上盯紧 4 个健康指标：<strong>TTFT</strong>（首字要等多久）、<strong>TPOT / ITL</strong>（每吐一个字间隔多久，决定流畅度）、<strong>E2E 总耗时</strong>、以及 <strong>系统总吞吐（每秒全服共吐多少字）</strong>。
+      </p>
+      <p>
+        像 <strong>vLLM、SGLang、TensorRT-LLM</strong> 这些现代推理引擎，核心就靠下面 5 招把一块 GPU 压榨出十倍吞吐：
       </p>
       <table class="foundation-table">
         <thead>
           <tr>
-            <th>优化技术</th>
-            <th>解决的痛点</th>
-            <th>核心思路与代价</th>
+            <th>优化绝招</th>
+            <th>先看痛点（没它之前有多惨）</th>
+            <th>大白话原理与工程代价</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td><strong>PagedAttention</strong></td>
-            <td>传统预分配最大长度 KV Cache 导致 60%+ 显存碎片浪费</td>
-            <td>借鉴 OS 虚拟内存分页，把 KV 切成固定 Block 按需动态分配与跨请求共享</td>
+            <td><strong>1. PagedAttention（分页注意力）</strong></td>
+            <td>以前不知道用户会聊多长，只能提前按最大长度占一整块连续显存，导致 60% 以上显存白白浪费</td>
+            <td>照搬操作系统的“虚拟内存分页”，把 KV 笔记切成固定小页，用一页领一页，用完立刻还，还能跨请求共享</td>
           </tr>
           <tr>
-            <td><strong>Continuous Batching</strong></td>
-            <td>静态 Batch 必须等最慢的长请求结束才能进新请求，GPU 大量空转</td>
-            <td>迭代级调度（Iteration-level Scheduling），每生成 1 个 Token 就踢出已完成请求并塞入新请求</td>
+            <td><strong>2. Continuous Batching（连续批处理）</strong></td>
+            <td>传统拼车必须等车上话最多的那个人说完，整辆车才能放下一批人上车，显卡大量空转</td>
+            <td>改成“每吐 1 个字就开关一次门”：谁刚说完立刻下车，新请求马上补位上车，并发利用率飙升</td>
           </tr>
           <tr>
-            <td><strong>Chunked Prefill &amp; PD 分离</strong></td>
-            <td>超长 Prompt 的 Prefill 会把正在 Decode 的所有用户卡住几秒（队头阻塞）</td>
-            <td>把长 Prefill 切块与 Decode 混跑，或在集群里拆成独立 Prefill 节点与 Decode 节点（经 RDMA 传 KV）</td>
+            <td><strong>3. Chunked Prefill &amp; PD 分离</strong></td>
+            <td>突然来了个 5 万字的超长文档做 Prefill，把卡算满了 3 秒，同一张卡上其他正在聊天的用户全被冻住</td>
+            <td>要么把长文档切小块插空算（Chunked Prefill），要么干脆把集群拆成专门读文档的 <strong>P 节点</strong> 和专门吐字的 <strong>D 节点</strong>（用高速网络传 KV 笔记）</td>
           </tr>
           <tr>
-            <td><strong>Speculative Decoding</strong></td>
-            <td>Decode 单步受内存带宽卡死，SM 算力大量闲置</td>
-            <td>用极小草稿模型或 MTP 头一次猜多个 Token，主模型一次前向并行验证，无损加速吐字</td>
+            <td><strong>4. Speculative Decoding（投机解码）</strong></td>
+            <td>Decode 吐字时显卡算力其实 90% 都在发呆，光顾着从显存搬权重了</td>
+            <td>找个极快的小模型当“草稿员”一口气盲猜 5 个字，大模型一次前向并行批改——猜对全收、猜错重写，<strong>质量 100% 无损但速度翻倍</strong></td>
           </tr>
           <tr>
-            <td><strong>TP / PP / EP 并行</strong></td>
-            <td>单卡装不下超大权重或无法满足低延迟 SLO</td>
-            <td>TP 切层内矩阵降延迟（需 NVLink）；PP 按层切分省通信；EP 专用于把 MoE 专家分散到多卡</td>
+            <td><strong>5. TP / PP / EP 多卡并行</strong></td>
+            <td>一张显卡装不下超大模型（比如 70B 或 671B），或者单卡太慢</td>
+            <td><strong>TP（张量并行）</strong>把同一层矩阵切开多卡同算，降延迟但极吃卡间高速互联；<strong>PP（流水线并行）</strong>按层分给不同卡；<strong>EP（专家并行）</strong>专把 MoE 的不同专家分摊到多卡</td>
           </tr>
         </tbody>
       </table>
 
       <div class="foundation-callout">
-        <b>如何衔接到上层 Agent（DSH）与知识系统？</b>
-        <p>Agent Harness 层的 Prompt 组装顺序决定 Prefix Cache 命中率；Compaction 策略决定上下文长度与 KV Cache 成本；流式取消（Abort）若不及时释放推理引擎中的请求，会白白占满 KV 显存拖垮其他并发用户。</p>
+        <b>学完这一篇，它怎么连到后面的 Agent 与知识库？</b>
+        <p>写 Agent 时，Prompt 的拼接顺序直接决定 Prefix Cache 能不能命中（省 50%+ 延迟与账单）；上下文压缩（Compaction）直接决定 KV Cache 会不会撑爆；用户点“停止生成”如果没把取消信号传到推理引擎，后台白跑的请求会一直霸占显存拖垮别人。</p>
       </div>
 
-      <h2>8. 自测检查点</h2>
+      <h2>8. 自测检查点（检验是否真懂了 80%）</h2>
       <div class="checkpoint">
-        <p>1. 为什么在 System Prompt 最前面放一个每秒变化的 <code>current_time</code> 会显著拉高 Agent 的 TTFT 和 Token 费用？</p>
+        <p>1. 为什么在 System Prompt 最前面放一个每秒变化的 <code>current_time</code> 会显著拉高 Agent 的首字延迟（TTFT）和 Token 费用？</p>
         <details>
           <summary>展开参考答案</summary>
-          <p>Prefix Caching / Prompt Caching 依赖从第 0 个 Token 开始的严格前缀匹配。最前面一旦变化，后面整段几千 Token 的系统指令、工具定义和历史对话全部无法命中 KV 缓存，每次请求都必须重新完整执行 Prefill。</p>
+          <p>前缀缓存（Prefix Caching / Prompt Caching）必须从第 0 个 Token 开始一字不差地匹配才能复用 KV 笔记。最前面一变，后面几千字的系统指令、工具定义和历史对话全部失效，每次请求都被迫重新完整做一遍 Prefill。</p>
         </details>
       </div>
       <div class="checkpoint">
-        <p>2. 为什么大型推理集群开始流行 Prefill/Decode 分离（PD Disaggregation）架构？</p>
+        <p>2. 为什么大型推理集群开始流行 Prefill/Decode 分离（PD 分离）架构？</p>
         <details>
           <summary>展开参考答案</summary>
-          <p>Prefill 是算力密集型，容易卡住同一张卡上正在 Decode 的用户导致尾延迟飙升；Decode 是显存带宽与容量密集型，需要大并发 Batch 吃满带宽。拆分成独立节点后，两边可各自独立扩缩容、选配不同并行策略，互不干扰。</p>
+          <p>因为两个阶段的物理瓶颈完全相反：Prefill 是吃算力的，一跑超长文档就会卡死同一张卡上所有正在 Decode 的用户；Decode 是吃显存带宽和容量的，需要大并发拼车才划算。拆成独立节点后，两边互不打架，还能各自独立扩容。</p>
         </details>
       </div>
 
@@ -310,12 +378,11 @@
         const gpuGB = parseFloat($('vm-gpu').value);
 
         const weightGB = (p.paramsB * 1e9 * wBytes) / (1024 ** 3);
-        // MLA caches compressed latent vector (approx 1x headDim per layer rather than 2x K&V)
         const kvPerTokenBytes = 2 * p.layers * p.kvHeads * p.headDim * kvBytes * p.mlaFactor;
         const kvGB = (kvPerTokenBytes * seq * batch) / (1024 ** 3);
-        const overheadGB = Math.max(2.0, weightGB * 0.08 + 1.5); // activations, CUDA graph, allocator headroom
+        const overheadGB = Math.max(2.0, weightGB * 0.08 + 1.5);
         const totalGB = weightGB + kvGB + overheadGB;
-        const minGpus = Math.max(1, Math.ceil(totalGB / (gpuGB * 0.9))); // keep 10% safety margin
+        const minGpus = Math.max(1, Math.ceil(totalGB / (gpuGB * 0.9)));
 
         $('vm-weight').textContent = weightGB.toFixed(1) + ' GB';
         $('vm-kv').textContent = kvGB.toFixed(1) + ' GB';

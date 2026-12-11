@@ -55,7 +55,14 @@
 <div class="lesson-overline">CHAPTER 00 <span>FOUNDATION / 约 12 分钟</span></div>
 
 <h1>Harness 到底是什么？</h1>
-<p class="lead">LLM 提供智能，Agent Loop 提供行动循环，而 Harness 把行动所需的工具、状态、安全、运行环境与扩展机制组织成一个可运行的系统。</p>
+<p class="lead">大模型本身只是个“会说话的大脑”，既不能读你的文件，也不能跑命令行。<strong>Agent Harness（智能体运行时框架）</strong>就是给这个大脑装上手脚、记忆、安全门禁和插拔接口的完整躯干。</p>
+
+<div class="primer-card">
+  <span class="primer-tag">30 SECONDS INTUITION · 零基础先看懂</span>
+  <b>用“自动驾驶汽车”一秒分清 Model、Loop 和 Harness</b>
+  <p><strong>大模型（Model）</strong>是坐在驾驶座上的司机大脑，只负责看路况做决定；<strong>Agent Loop（执行循环）</strong>是“看路况 → 打方向盘 → 看新路况”的不断循环；而 <strong>Harness（整车底盘与安全系统）</strong>则是方向盘、油门、刹车、行车记录仪（Session 日志）和碰撞自动急刹（权限审批与沙箱）。</p>
+  <p>很多人以为写个 <code>while True</code> 调模型接口就是 Agent 了，真正上线后，80% 的工程难度都在 Harness 这套底盘上。</p>
+</div>
 <div class="callout"><b>本章目标</b>
 <p>建立一套不容易混淆的词汇：Model、Agent、Loop、Harness、Runtime、Application。看完后，你应该能解释 DSH 为什么不等于“套了工具的聊天机器人”。</p></div>
 

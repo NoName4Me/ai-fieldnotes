@@ -41,7 +41,21 @@
         <div class="onion-nodes"><a class="onion-node" href="01-webrtc-and-latency-budget.html"><small>s01</small><b>s01 · WebRTC 与 500ms 延迟预算</b></a><a class="onion-node" href="02-vad-and-semantic-turn-detection.html"><small>s02</small><b>s02 · VAD 与语义轮次检测</b></a><a class="onion-node" href="03-barge-in-and-state-rollback.html"><small>s03</small><b>s03 · 全双工打断与状态回滚</b></a><a class="onion-node" href="04-streaming-tts-and-tool-fillers.html"><small>s04</small><b>s04 · 句首流式 TTS 与异步工具过渡</b></a><a class="onion-node" href="05-edge-inference-mlx-llamacpp.html"><small>s05</small><b>s05 · 端侧推理 MLX 与 llama.cpp</b></a><a class="onion-node" href="06-voice-edge-landscape.html"><small>s06</small><b>s06 · 四大语音与端侧生态横评</b></a></div>
       </div>
       
-      <p class="lead">人类日常对话的平均轮换间隙（Turn-taking Gap）只有 <strong>200–350 毫秒</strong>。当把 Agent 从文本对话框搬进电话、车载或桌面实时语音时，整个系统立刻变成了一台严苛的<strong>硬实时流式状态机</strong>。</p>
+      <p class="lead">打字聊天等 2 秒觉得挺快，但打电话时对方停顿 1.2 秒不说话，你就会以为信号断了。人类日常对话的接话间隔只有 <strong>200–350 毫秒</strong>——把 AI 搬进实时语音和手机/电脑端侧，最核心的挑战就是打赢这场 <strong>500 毫秒生死线</strong>。</p>
+
+      <div class="primer-card">
+        <span class="primer-tag">30 SECONDS INTUITION · 零基础先看懂</span>
+        <b>实时语音 AI 有两种造法：“接力赛流水线” vs “直接用耳朵听、用嘴说”</b>
+        <p><strong>做法一：级联流水线（语音转文字 STT → 大模型思考 LLM → 文字转语音 TTS）</strong>。像三棒接力赛，为了让延迟压进 600 毫秒，绝不能等上一棒彻底说完才交棒，必须“边说边转、吐出前 5 个字就开始念”。它最便宜、最好接入查订单/查知识库工具，是企业客服主力。</p>
+        <p><strong>做法二：原生语音大模型（Speech-to-Speech）</strong>。跳过文字中转，声音直接进、声音直接出，能听出你的叹气和笑声，延迟低至 300 毫秒，适合口语陪练和情感陪伴，但更贵、工具控制较弱。</p>
+      </div>
+
+      <div class="glossary-strip">
+        <div><b>VAD（语音活动检测）</b><p>实时判断麦克风里传来的到底是“人说话了”还是“背景噪音”，以及你是不是刚说完。</p></div>
+        <div><b>Barge-in（全双工打断）</b><p>AI 正在说话时你随时插嘴，系统必须在百毫秒内立刻闭嘴并截断未说出口的历史记忆。</p></div>
+        <div><b>WebRTC（超低延迟传输）</b><p>视频会议和语音通话专用的底层网络协议，自带回声消除（AEC），避免 AI 录到自己的声音。</p></div>
+        <div><b>MLX / llama.cpp（端侧推理）</b><p>把量化后的小模型直接跑在 Mac、手机本地芯片上，零网费、零隐私外泄、离线可用。</p></div>
+      </div>
       <details class="concept-note">
         <summary>底层原理与实战直达：流式并发流水线与端到端延迟（TTFT/TTFB）</summary>
         <p>通过帧级重叠流水线（Pipeline Overlap）让 STT、LLM 与 TTS 并行流动而非串行死等。</p>

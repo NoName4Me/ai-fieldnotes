@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="theme-color" content="#f8f7f4">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="数据存储、索引与检索底层基础：B+Tree 与 LSM-Tree、MVCC 事务、BM25 倒排、HNSW/IVF-PQ/DiskANN 向量索引、ACL 过滤陷阱与消息队列缓存。">
+  <meta name="description" content="数据存储与检索基础：用通俗类比讲透 B+Tree 与 LSM-Tree、MVCC 事务、倒排与 BM25、HNSW/IVF/DiskANN 向量索引、权限过滤陷阱与异步队列。">
   <title>05 · 数据存储与检索基础 · AI Fieldnotes</title>
   <link rel="stylesheet" href="../assets/style.css">
   <link rel="stylesheet" href="../assets/lesson.css">
@@ -38,102 +38,149 @@
     <article class="foundation-article">
       <h1>数据存储与检索基础</h1>
       <p class="lead">
-        无论是知识库（RAG / 向量检索 / 权限过滤 / 增量同步），还是 Agent 的 Session Event Store 与异步任务队列，底层都离不开存储引擎、索引结构、事务隔离与异步消息。掌握这一层，才能在做架构选型和线上排障时不盲从黑盒产品。
+        知识库（RAG）的核心难题其实很朴素：<strong>怎么在上千万份企业文档里，花不到 0.1 秒精准找出最相关的 5 段话，同时绝不把老板的机密泄露给实习生？</strong>这一篇从最底层的存储与索引出发，把数据存哪、怎么搜、怎么控权一次性讲透。
       </p>
 
-      <div class="callout">
-        <b>核心心智模型</b>
-        <p>所有存储与索引设计都在围绕<strong>读放大、写放大、空间放大（RUM 权衡）</strong>以及<strong>召回率 vs 延迟 vs 内存成本</strong>之间做交换。没有“全能数据库”，只有最匹配你读写模式与过滤条件的索引组合。</p>
+      <div class="primer-card">
+        <span class="primer-tag">30 SECONDS INTUITION · 零基础先看懂</span>
+        <b>找资料为什么必须同时配“书后目录”和“语义地图”？</b>
+        <p>
+          想象你走进一座藏有 1000 万页文档的图书馆，要立刻找一段资料，需要两套互补的工具：
+        </p>
+        <p>
+          <strong>工具 1：书后的关键词索引（倒排索引 / BM25）</strong>——查精确编号（比如错误码 <code>ERR_4092</code>、合同号、人名）百发百中，但你搜“电脑开不了机”，它找不到只写了“设备无法启动”的文档。
+        </p>
+        <p>
+          <strong>工具 2：语义地图（向量索引 / ANN）</strong>——把每段话的意思画在地图上，搜“电脑开不了机”能轻松找到附近的“设备无法启动”，但它对精确数字和生僻代号天生脸盲。所以生产级知识库几乎永远是<strong>“两者一起搜，再把结果融合”</strong>。
+        </p>
       </div>
 
-      <h2 id="engines">1. 存储引擎核心：B+Tree vs LSM-Tree</h2>
+      <div class="map-8020">
+        <div class="map-8020-head">
+          <b>全篇 80% 核心脉络：只要记住这 4 件事</b>
+          <span>所有数据库和搜索引擎都逃不出这四个权衡</span>
+        </div>
+        <div class="map-8020-grid">
+          <div class="map-8020-item">
+            <small>IDEA 01 · 存数据两大流派</small>
+            <strong>读得稳用 B+Tree，写得猛用 LSM-Tree</strong>
+            <p>没有万能数据库：关系表/权限表用 B+Tree（PG/MySQL）；海量追加日志和搜索段文件用 LSM-Tree。</p>
+          </div>
+          <div class="map-8020-item">
+            <small>IDEA 02 · 搜文档两条腿走路</small>
+            <strong>关键词（BM25）+ 语义向量（HNSW/IVF）</strong>
+            <p>关键词保“精确命中”，向量保“同义理解”；亿级向量装不下内存时改用压缩量化或硬盘索引。</p>
+          </div>
+          <div class="map-8020-item">
+            <small>IDEA 03 · 企业检索头号大坑</small>
+            <strong>先搜再滤权限（Post-filter）会把结果滤空</strong>
+            <p>用户只有 1% 文档权限时，先全库搜 Top-20 再剔除无权文档，大概率剩 0 条！必须租户分区 + 边搜边验权。</p>
+          </div>
+          <div class="map-8020-item">
+            <small>IDEA 04 · 慢任务与缓存底线</small>
+            <strong>文档解析走异步队列，语义缓存必绑权限</strong>
+            <p>解析 PDF 不能卡住用户请求；复用相似问题的缓存答案时，不绑租户与权限键会直接引发泄密事故。</p>
+          </div>
+        </div>
+      </div>
+
+      <h2 id="engines">1. 数据怎么存在硬盘上：B+Tree vs LSM-Tree</h2>
       <p>
-        绝大多数业务数据库和本地持久化引擎（PostgreSQL、MySQL、SQLite、RocksDB）底层都属于这两大流派之一：
+        <strong>先说人话</strong>：所有存储引擎都在做同一个不可能三角权衡（<strong>RUM 权衡</strong>）——<strong>读得快、写得快、占硬盘小</strong>，最多占两头。市面上绝大多数数据库底层，就分这两大流派：
       </p>
       <table class="foundation-table">
         <thead>
           <tr>
             <th>维度</th>
-            <th>B+Tree（PostgreSQL / SQLite / InnoDB）</th>
-            <th>LSM-Tree（RocksDB / Cassandra / 多数搜索引擎段文件）</th>
+            <th>B+Tree（PostgreSQL / SQLite / MySQL）</th>
+            <th>LSM-Tree（RocksDB / 多数搜索引擎底层）</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td><strong>写入路径</strong></td>
-            <td>写 WAL + 原地更新内存数据页（可能触发页分裂和随机刷盘）</td>
-            <td>写 WAL + 追加进内存 MemTable，满后顺序刷成不可变 SSTable</td>
+            <td><strong>大白话类比</strong></td>
+            <td>像一本严格按页码排好的<strong>字典</strong>：查字极快，但往中间插新页很费劲</td>
+            <td>像一本只管往后记的<strong>流水账</strong>：记账飞快，每隔一阵再后台整理归档</td>
           </tr>
           <tr>
-            <td><strong>读取路径</strong></td>
-            <td>固定 3–4 层树跳转定位数据页，点查与范围查延迟极稳</td>
-            <td>需合并查询 MemTable 与多层 SSTable（靠 Bloom Filter 加速跳过）</td>
+            <td><strong>写入特点</strong></td>
+            <td>写日志 + 原地修改数据页（随机写硬盘，写太猛会慢）</td>
+            <td>先写内存，攒满后顺序刷成不可变大文件（写入吞吐极高）</td>
           </tr>
           <tr>
-            <td><strong>后台代价</strong></td>
-            <td>页碎片与 Vacuum（PG 清理死元组）</td>
-            <td>Compaction（后台合并压缩文件，可能抢占磁盘 I/O 引发尾延迟抖动）</td>
+            <td><strong>读取特点</strong></td>
+            <td>固定 3–4 层树直达，点查和范围查速度极其稳定</td>
+            <td>要合并查内存和多层文件（靠布隆过滤器跳过不含目标的文件）</td>
           </tr>
           <tr>
-            <td><strong>AI 系统常见用途</strong></td>
-            <td>租户/权限元数据、文档版本表、Session 事务与状态表</td>
-            <td>高频追加日志、倒排段文件（Lucene）、高写吞吐追踪存储（Trace）</td>
+            <td><strong>后台维护代价</strong></td>
+            <td>页碎片与垃圾清理（如 PG 的 Vacuum）</td>
+            <td>后台文件合并（Compaction），偶尔会抢占磁盘导致查询抖动</td>
+          </tr>
+          <tr>
+            <td><strong>AI 系统里放什么</strong></td>
+            <td>租户/权限表、文档元数据、Agent 会话状态表</td>
+            <td>高频追加日志、全文倒排段文件、海量链路追踪（Trace）</td>
           </tr>
         </tbody>
       </table>
 
-      <h2 id="transactions">2. 事务、MVCC 与事件溯源</h2>
+      <h2 id="transactions">2. 多人同时读写怎么不乱：事务、MVCC 与事件溯源</h2>
       <p>
-        当多个并发请求同时读写同一份文档状态或同一个 Agent Session 时，<strong>MVCC（多版本并发控制）</strong>通过为每行数据保存版本号，实现了“读不阻塞写、写不阻塞读”的快照隔离（Snapshot Isolation）。
+        <strong>先说人话</strong>：如果 A 正在修改一份文档，同时 B 正在读它，怎么防止 B 读到一半旧内容一半新内容？现代数据库靠 <strong>MVCC（多版本并发控制）</strong>——给每条数据悄悄留个“历史快照版本”，写的人写新版本，读的人看旧快照，双方互不阻塞。
       </p>
       <ul>
-        <li><strong>隔离级别的工程直觉</strong>：<code>Read Committed</code> 避免脏读，但同一事务内两次查询可能看到不同数据；<code>Repeatable Read / Snapshot</code> 保证读取一致快照，但并发更新同一行需处理写冲突重试或用悲观锁（<code>SELECT FOR UPDATE</code>）。</li>
-        <li><strong>Event Sourcing + Projection（CQRS）</strong>：在 DSH 的 Session 或知识库文档血缘中，把“追加不可变事实日志”作为唯一真相源（Source of Truth），再异步构建查询视图（模型历史、全文索引、向量索引）。好处是可审计、可重建；代价是主存与搜索索引之间存在<strong>最终一致性窗口</strong>（刚删完文档，搜索里可能还会短暂出现几百毫秒）。</li>
+        <li><strong>隔离级别一句话区分</strong>：<code>Read Committed</code>（读已提交）保证不读到半成品，但同一事务里查两次可能变了；<code>Repeatable Read / Snapshot</code>（快照隔离）保证一次事务全程看到同一瞬间的静止画面，但两人同时改同一行时要重试或加行锁（<code>SELECT FOR UPDATE</code>）。</li>
+        <li><strong>事件溯源与读写分离（Event Sourcing + CQRS）</strong>：在 Agent 会话和企业知识库里，通常把“只追加、不篡改的事实日志”当成唯一真相源，再在后台异步同步到全文索引和向量索引里。好处是可审计、随时能重建；唯一要注意的是存在几百毫秒的<strong>最终一致性窗口</strong>（刚删掉的文档，搜索里可能还会闪现半秒）。</li>
       </ul>
 
-      <h2 id="lexical">3. 词法检索底层：倒排索引与 BM25</h2>
+      <h2 id="lexical">3. 关键词怎么秒搜：倒排索引与 BM25 打分</h2>
       <p>
-        向量检索擅长同义词与语义泛化，但对<strong>精确专有名词、错误码（如 <code>ERR_4092</code>）、函数名、合同编号</strong>天生迟钝。因此工业级知识系统几乎必配倒排索引（Elasticsearch / OpenSearch / PG FTS / Tantivy）：
+        <strong>先说人话</strong>：向量搜索对人名、报错代码（如 <code>ERR_4092</code>）、函数名、合同编号天然迟钝，所以生产知识库必配传统全文引擎（Elasticsearch / OpenSearch / PG 全文检索 / Tantivy）。
       </p>
       <ul>
-        <li><strong>倒排索引结构</strong>：把文档分词后，按 <code>Term → [DocID 列表 + 词频 TF + 位置]</code> 组织，查询时快速求交集/并集。中文分词器（结巴 / IK / N-gram）的粒度直接影响精确召回。</li>
-        <li><strong>BM25 打分直觉</strong>：核心看三件事——词在当前文档里出现越多越重要（但<strong>词频饱和</strong>，出现 50 次不比 10 次强 5 倍）、词在全库越稀有权重越高（<strong>IDF 逆文档频率</strong>）、以及<strong>文档长度归一化</strong>（避免超长灌水文档占便宜）。</li>
+        <li><strong>倒排索引（Inverted Index）</strong>：正常是“文章 → 包含哪些词”；倒过来建成“<strong>词 → 出现在哪些文章的第几行</strong>”，就像书最后的术语索引表，查“报销 + 差旅”只要把两个词的文档编号表一交集，毫秒级出结果。中文场景要注意分词器（IK / 结巴 / N-gram）切词粒度。</li>
+        <li><strong>BM25 打分直觉</strong>：为什么某篇文档排第一？BM25 只看三个朴素道理——
+          (1) 词出现越多越相关，但有上限（出现 50 次不比出现 10 次强 5 倍，防关键词堆砌）；
+          (2) 越稀有的词权重越高（搜“的”没意义，搜“FlashAttention”一锤定音，叫 <strong>IDF 逆文档频率</strong>）；
+          (3) 惩罚注水长文（文档长度归一化）。</li>
       </ul>
 
-      <h2 id="ann">4. 向量检索底层：ANN 索引与过滤陷阱</h2>
+      <h2 id="ann">4. 向量怎么在千万文档里秒搜：ANN 索引与权限大坑</h2>
       <p>
-        亿级高维向量做暴力精确近邻（Flat）太慢，于是采用<strong>近似最近邻（ANN）</strong>以微小召回损失换取百倍加速：
+        <strong>先说人话</strong>：如果在 1000 万条向量里一条条算距离（暴力精确搜索），每次查询都要几秒钟。于是工程上改用<strong>近似最近邻（ANN）</strong>——牺牲 1%–3% 的极致精确度，换来快上百倍的毫秒级查询。主流就这三种结构：
       </p>
       <div class="concept-grid">
         <div>
-          <small>GRAPH INDEX</small>
+          <small>图索引 · 速度与召回王者</small>
           <b>HNSW（分层小世界图）</b>
-          <p>类似跳表的多层邻接图：上层稀疏做长距离跳跃，下层稠密做精细搜索。毫秒级延迟、高召回（95%+），但<strong>全内存开销极大</strong>（向量 + 图边约原始体积 1.5–2×）且逻辑删除难回收。</p>
+          <p>像查全国地图：顶层只有省会城市（一步跨千里），中层是地级市，底层是街道门牌，逐层缩圈秒级定位。召回率极高（95%+），但缺点是<strong>必须全放进内存</strong>（占原向量 1.5–2 倍空间）且删除数据难回收。</p>
         </div>
         <div>
-          <small>PARTITION + COMPRESS</small>
+          <small>分区 + 压缩 · 省内存主力</small>
           <b>IVF + PQ / SQ</b>
-          <p>先用聚类（K-means）划分 Voronoi 桶（IVF），查时只扫最近的 <code>nprobe</code> 个桶；配合标量量化（SQ8）或乘积量化（PQ）把向量压小 4×–16×，适合内存吃紧的大规模场景，通常需用原向量做精排。</p>
+          <p>先把全库向量按主题聚成几千个“小区（IVF）”，查的时候只逛离你最近的几个小区；再把向量数字压缩变短（标量量化 SQ8 或乘积量化 PQ），内存省 4–16 倍，最后把挑出来的 200 条拿原向量精排一次补回精度。</p>
         </div>
         <div>
-          <small>SSD-NATIVE</small>
+          <small>硬盘级索引 · 亿级省钱方案</small>
           <b>DiskANN（Vamana 图）</b>
-          <p>内存中只放极小压缩向量用于路由，把全量向量与图邻接表放在高速 NVMe SSD 上，用极少随机读完成十亿级低成本检索。</p>
+          <p>内存里只放一份极小的“导航简图”，把庞大完整的向量和邻接表留在高速 NVMe 固态硬盘上，用极少次硬盘随机读就能扛住十亿级向量，大幅降低服务器成本。</p>
         </div>
       </div>
 
       <div class="insight">
-        <b>企业 RAG 头号性能/召回杀手：ACL 权限过滤（Pre-filter vs Post-filter）</b>
-        <p><strong>Post-filter（先搜向量 Top-K，再按租户/权限过滤）</strong>在用户只拥有 1% 文档权限时会导致结果集直接变空！<strong>Pre-filter（先按权限筛出允许的 DocID 位图，再搜向量）</strong>如果直接套在 HNSW 上，当允许节点极稀疏时图会“断路”，搜索陷入局部死胡同。现代向量库靠<strong>迭代图遍历（Iterative Filtering）</strong>、<strong>按租户物理分片/分区</strong>或<strong>过滤选择度极低时自动回退暴力扫描（Brute-force Fallback）</strong>来解决。</p>
+        <b>企业知识库头号踩坑：权限过滤（Pre-filter vs Post-filter）</b>
+        <p><strong>Post-filter（先全库搜 Top-20，再把没权限的删掉）</strong>：如果全公司 100 万份文档里，你只有 1% 权限，Top-20 里极可能一条都不属于你，删完直接返回 0 条！</p>
+        <p><strong>Pre-filter（先按权限圈出允许的文档，再搜向量）</strong>：如果直接套在 HNSW 图上，允许的节点太稀疏会导致“路断了”，搜不到真正最像的文档。正确解法是：<strong>按租户/部门物理分片 + 边遍历图边验权（Iterative Filtering）</strong>；当允许的候选文档很少（比如少于 2 万条）时，直接自动切回暴力精确扫描，又快又准！</p>
       </div>
 
       <!-- Interactive Lab: Index & Filter Strategy Advisor -->
       <div class="lab" id="idx-lab">
         <div class="lab-head">
           <span>INTERACTIVE LAB · RETRIEVAL INDEX ADVISOR</span>
-          <b>向量索引与权限过滤策略决策器</b>
+          <b>动手试一试：向量索引与权限过滤策略决策器</b>
         </div>
-        <p style="margin-top:0;font-size:14px;">输入知识库规模、权限过滤比例与内存约束，推演最合适的索引结构与潜在风险。</p>
+        <p style="margin-top:0;font-size:14px;">选定你的文档规模、用户权限比例与内存预算，直接看推荐的索引组合与避坑提醒。</p>
         <div class="lab-grid-inputs">
           <label>
             Chunk 向量总规模
@@ -144,11 +191,11 @@
             </select>
           </label>
           <label>
-            单次查询 ACL/元数据过滤命中比例（选择度）
+            单次查询用户有权限看到的文档比例（选择度）
             <select id="idx-sel">
-              <option value="high">高（> 30%，如全员公开知识库）</option>
+              <option value="high">高（&gt; 30%，如全员公开知识库）</option>
               <option value="mid" selected>中（5% ~ 30%，部门级权限）</option>
-              <option value="low">极低（< 1%，细粒度文档/单用户私有）</option>
+              <option value="low">极低（&lt; 1%，细粒度文档/单用户私有）</option>
             </select>
           </label>
           <label>
@@ -159,7 +206,7 @@
             </select>
           </label>
           <label>
-            更新与删除频率
+            文档更新与删除频率
             <select id="idx-mut">
               <option value="low">低（按天/按周批量更新）</option>
               <option value="high" selected>高（文档实时增删改 + 权限常变）</option>
@@ -169,43 +216,46 @@
         <pre id="idx-out"></pre>
       </div>
 
-      
 <!-- FN05-BLUEPRINT -->
 <div class="arch-blueprint">
-  <div class="arch-title"><span>FILTERED VECTOR SEARCH ANATOMY · WHY POST-FILTER FAILS</span><span>当用户仅拥有 1% 文档权限时的真实检索行为对比</span></div>
+  <div class="arch-title"><span>FILTERED VECTOR SEARCH ANATOMY · WHY POST-FILTER FAILS</span><span>当用户仅拥有 1% 文档权限时的真实检索对比</span></div>
   <div class="arch-grid two">
     <div class="arch-zone warn">
-      <div class="arch-zone-label"><span>[拦截] Post-Filter（先全局搜向量 Top-20 → 再验权限）</span></div>
-      <div class="arch-box"><strong>极高概率返回 0 条结果！</strong><span>全局最相似的 20 条有 99% 概率属于其他部门无权文档，后置剔除后候选集直接清空，造成“明明库里有文档却答不出”。</span></div>
+      <div class="arch-zone-label"><span>[反例] Post-Filter（先全局搜 Top-20 → 再验权限）</span></div>
+      <div class="arch-box"><strong>极高概率返回 0 条结果！</strong><span>全局最相似的 20 条有 99% 概率属于其他部门的无权文档，后置剔除后候选集直接清空，造成“明明库里有文档却答不出”。</span></div>
     </div>
     <div class="arch-zone highlight">
-      <div class="arch-zone-label"><span>✓ Partition + Bitmap Iterative Filter（分区 + 边遍历边验权）</span></div>
-      <div class="arch-box"><strong>稳定保住高召回与零越权</strong><span>先按 <code>tenant_id</code> 锁定物理分片，再将当前用户 ACL 编译为 Roaring Bitmap 下推至 HNSW 图遍历（若候选 &lt; 2万条直接自动切换 SIMD 精确扫描）。</span></div>
+      <div class="arch-zone-label"><span>[正解] 分区 + 位图迭代过滤（Partition + Iterative Filter）</span></div>
+      <div class="arch-box"><strong>稳定保住高召回与零越权</strong><span>先按 <code>tenant_id</code> 锁定物理分片，再把用户权限编成位图下推到 HNSW 遍历中（若允许文档 &lt; 2 万条则自动切回精确扫描）。</span></div>
     </div>
   </div>
 </div>
-<h2 id="queue-cache">5. 异步队列、缓存与多级一致性</h2>
+
+      <h2 id="queue-cache">5. 异步队列与缓存：解析不卡顿、缓存不泄密</h2>
       <p>
-        文档解析（OCR/PDF 切分/Embedding）动辄几十秒，绝不能放在同步 HTTP 请求里，必须用异步消息队列解耦：
+        <strong>先说人话</strong>：用户上传一份 200 页的 PDF，做 OCR、切片、算向量可能要 1 分钟，绝不能让网页转圈死等，必须丢进<strong>异步消息队列</strong>由后台 Worker 慢慢消化：
       </p>
       <ul>
-        <li><strong>队列关键设计</strong>：任务必须具备<strong>幂等性</strong>（重复消费同一版本文档不能产生两份重复 Chunk）、<strong>可见性超时（Visibility Timeout / Lease）</strong>防止 Worker 崩溃任务永久挂死、以及<strong>死信队列（DLQ）</strong>隔离毒丸文档（如损坏 PDF）避免反复重试堵死整条管线。</li>
-        <li><strong>缓存与失效</strong>：普通接口缓存（Redis）要防缓存穿透/雪崩；在 RAG 中若引入<strong>语义缓存（Semantic Cache）</strong>复用相似问题的答案，必须把<strong>用户权限/租户 ID + 知识库版本号</strong>拼进缓存键，否则会造成严重的跨权限信息泄露或返回过期政策！</li>
+        <li><strong>异步队列三条底线</strong>：
+          (1) <strong>消费幂等</strong>（同一份文档万一被重复消费，不能在库里插出两份重复切片）；
+          (2) <strong>可见性超时（租约）</strong>（Worker 算到一半崩了，超时后任务自动重新放回队列让别人接手）；
+          (3) <strong>死信队列（DLQ）</strong>（遇到一份损坏的“毒丸 PDF”重试 3 次失败后立刻挪进隔离区，绝不能堵死后面几千份正常文档）。</li>
+        <li><strong>语义缓存（Semantic Cache）的安全红线</strong>：普通接口缓存只按一字不差的 Key 命中；语义缓存会复用“意思相近问题”的历史回答。<strong>如果缓存键里没有强制拼上租户 ID、用户权限组和知识库版本号</strong>，实习生问“今年年终奖怎么发”，就可能直接命中高管刚问过的缓存答案——这是极其严重的跨权限泄密事故！</li>
       </ul>
 
       <h2>6. 自测检查点</h2>
       <div class="checkpoint">
-        <p>1. 为什么在多租户细粒度权限场景下，单纯使用 Post-filter 做向量检索非常危险？</p>
+        <p>1. 为什么在多租户细粒度权限场景下，单纯使用 Post-filter（先搜向量再滤权限）非常危险？</p>
         <details>
           <summary>展开参考答案</summary>
-          <p>Post-filter 先全库召回 Top-K（如 Top-20），再把用户无权查看的文档剔除。如果用户只对全库 1% 的文档有权限，Top-20 里大概率一条都没有，导致明明有相关文档却返回空结果（召回崩溃）。应使用租户物理分区 + 带位图感知的迭代过滤，极低选择度时自动回退精确扫描。</p>
+          <p>Post-filter 先全库搜出 Top-K（比如 20 条），再剔除无权查看的文档。如果用户只对全库 1% 的文档有权限，Top-20 里大概率一条都没有，导致明明库里有相关资料却返回空结果（召回崩溃）。应使用租户物理分区 + 边遍历边验权，极低选择度时自动回退精确扫描。</p>
         </details>
       </div>
       <div class="checkpoint">
         <p>2. 在知识库里，为什么语义缓存（Semantic Cache）比普通数据库缓存更容易引发安全事故？</p>
         <details>
           <summary>展开参考答案</summary>
-          <p>两个不同角色的用户问出语义几乎相同的问题（如“今年年终奖方案是什么”），但他们能看到的文档权限和适用地区可能完全不同。如果缓存只按问题向量相似度命中而不绑定租户、权限组和文档版本，就会把高管或某部门的机密回答直接返回给无权用户。</p>
+          <p>不同职级或部门的人会问出意思几乎相同的问题（比如“今年年终奖方案是什么”），但他们有权看到的文档范围和适用政策完全不同。如果语义缓存只看问题相似度而不强绑定租户、权限组和文档版本，就会把机密回答泄露给无权用户。</p>
         </details>
       </div>
 

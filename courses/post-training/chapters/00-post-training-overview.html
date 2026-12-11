@@ -41,7 +41,21 @@
         <div class="onion-nodes"><a class="onion-node" href="01-trajectory-rejection-sampling.html"><small>s01</small><b>s01 · 轨迹拒绝采样（RFT）</b></a><a class="onion-node" href="02-sft-lora-qlora-vram.html"><small>s02</small><b>s02 · SFT 与 LoRA 显存预算</b></a><a class="onion-node" href="03-dpo-simpo-alignment.html"><small>s03</small><b>s03 · DPO / SimPO 偏好对齐</b></a><a class="onion-node" href="04-rlvr-and-grpo-math.html"><small>s04</small><b>s04 · RLVR 与 GRPO 组内优势</b></a><a class="onion-node" href="05-agentic-rl-reward-hacking.html"><small>s05</small><b>s05 · 多轮 Agentic RL 与防作弊</b></a><a class="onion-node" href="06-post-training-frameworks.html"><small>s06</small><b>s06 · 四大训练框架横评</b></a></div>
       </div>
       
-      <p class="lead">很多团队一上来就想“拿公司全部文档微调一个大模型”，结果花了数万元算力训出一个既会胡说八道、又记不住最新价格表的残次品。现代后训练的铁律非常清晰：<strong>知识检索交给 RAG，行为模式与专精推理才交给后训练</strong>。</p>
+      <p class="lead">很多团队一上来就想“拿公司全部文档微调一个大模型”，结果花了数万元算力训出一个既会胡说八道、又记不住最新价格表的残次品。现代后训练的铁律非常清晰：<strong>动态变化的资料交给知识库（RAG）去查，固定的说话风格、工具格式和解题套路才交给后训练微调</strong>。</p>
+
+      <div class="primer-card">
+        <span class="primer-tag">30 SECONDS INTUITION · 零基础先看懂</span>
+        <b>把“后训练与微调”想象成给高材生做“三步岗前培训”</b>
+        <p>刚预训练好的大模型就像刚毕业的通才：书读得极多，但不知道你们公司的汇报格式、也不懂怎么调用内部工具。<strong>后训练（Post-training）</strong>就是三步岗前培训：</p>
+        <p><strong>第一步：照着范例学规矩（SFT 监督微调）</strong>——给几千份优秀工单/代码示范，先学会说话和填表；<strong>第二步：对比好坏学分寸（DPO / SimPO 偏好对齐）</strong>——把“好答案”和“差答案”成对摆一起，教它什么该说、什么该拒答；<strong>第三步：做题对答案拿奖励（RLVR 强化学习）</strong>——在写代码、写 SQL 这种有客观对错的任务里，跑通测试就给奖励，让模型自己悟出超越示范的推理能力。</p>
+      </div>
+
+      <div class="glossary-strip">
+        <div><b>SFT（监督微调）</b><p>拿高质量“问题 → 标准答案”教模型模仿，适合冷启动学格式。</p></div>
+        <div><b>LoRA / QLoRA（低成本微调）</b><p>冻结原模型不动，只外挂两个极小矩阵来训，显存需求直降 90%。</p></div>
+        <div><b>DPO / SimPO（偏好对齐）</b><p>直接喂“好答案 vs 差答案”成对数据，拉大好回答的概率、压低差回答。</p></div>
+        <div><b>RLVR / GRPO（可验证强化学习）</b><p>用编译器、单元测试等客观规则自动打分给奖励，激发强推理。</p></div>
+      </div>
       <details class="concept-note">
         <summary>底层原理与实战直达：监督学习、KL 散度约束与策略梯度</summary>
         <p>后训练本质是在不破坏预训练通用语言能力（KL 惩罚）的前提下，重塑输出概率分布。</p>

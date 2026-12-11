@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="theme-color" content="#f8f7f4">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="系统软件与计算基础：操作系统内核边界、进程线程协程与异步取消、虚拟内存与显存域、fsync/WAL、网络协议、容器沙箱与分布式原语。">
+  <meta name="description" content="系统软件与分布式基础：从生活类比讲透操作系统内核、进程线程协程与取消、虚拟内存与持久化、流式网络、安全沙箱与分布式幂等。">
   <title>02 · 系统软件与分布式基础 · AI Fieldnotes</title>
   <link rel="stylesheet" href="../assets/style.css">
   <link rel="stylesheet" href="../assets/lesson.css">
@@ -38,186 +38,224 @@
     <article class="foundation-article">
       <h1>系统软件与分布式基础</h1>
       <p class="lead">
-        Agent 运行时、模型网关、工具沙箱与异步文档解析流水线，本质上都是运行在操作系统与网络之上的并发/分布式程序。理解系统软件，才能在超时、取消、进程泄漏、沙箱逃逸与重复副作用面前写出可靠的工程代码。
+        大模型只是“大脑”，真正让 AI 跑起来干活的（Agent 运行时、文档解析服务、代码执行沙箱、模型网关）全都是普通的后台软件。这一篇用最直白的方式讲清楚：<strong>为什么程序会卡死、数据会丢、沙箱会被攻破、以及为什么网络超时绝不能随便重试</strong>。
       </p>
 
-      <div class="callout">
-        <b>核心心智模型</b>
-        <p>操作系统提供三项核心抽象：<strong>虚拟化（让每个程序以为独占 CPU 和内存）</strong>、<strong>并发调度</strong>与<strong>持久/网络 I/O</strong>。而一旦跨越进程或网络边界，就进入“部分失败、消息可能重复或丢失、状态无法原子回滚”的分布式世界。</p>
+      <div class="primer-card">
+        <span class="primer-tag">30 SECONDS INTUITION · 零基础先看懂</span>
+        <b>把操作系统想象成“写字楼物业”，把网络想象成“不靠谱的快递”</b>
+        <p>
+          <strong>在单台电脑里（操作系统）</strong>：每个运行的软件就像写字楼里的租户。物业（<strong>内核 Kernel</strong>）手握总水电闸和所有房间钥匙——租户想读写硬盘、发网络请求，必须向物业打申请（<strong>系统调用</strong>），绝不允许租户直接翻墙去偷看隔壁房间的内存。
+        </p>
+        <p>
+          <strong>一旦跨出这台电脑（网络与分布式）</strong>：就像给外地合作方寄快递。快递可能丢件、可能迟到、可能对方已经签收办完了事但回执寄丢了。所以分布式系统的第一条铁律是：<strong>永远假设网络随时会断、消息可能重复送达，任何“发邮件/扣款/改库”的动作都必须防重。</strong>
+        </p>
       </div>
 
-      <h2 id="os">1. 操作系统内核态与系统调用边界</h2>
+      <div class="map-8020">
+        <div class="map-8020-head">
+          <b>全篇 80% 核心脉络：只要记住这 4 件事</b>
+          <span>写稳健 Agent 与 AI 后台服务的四道防线</span>
+        </div>
+        <div class="map-8020-grid">
+          <div class="map-8020-item">
+            <small>PILLAR 01 · 并发不卡死</small>
+            <strong>分清“等 I/O”还是“埋头算”</strong>
+            <p>AI 服务 90% 时间在等大模型回包（适合事件循环/协程）；一旦把重计算塞进单线程事件循环，所有用户瞬间假死。</p>
+          </div>
+          <div class="map-8020-item">
+            <small>PILLAR 02 · 断电不丢账</small>
+            <strong>写进内存不算落盘，追加日志最安全</strong>
+            <p>调用 <code>write()</code> 只是先记在内存缓存里，真正防崩溃靠刷盘（fsync）与先写日志（WAL）。</p>
+          </div>
+          <div class="map-8020-item">
+            <small>PILLAR 03 · 跑代码不翻车</small>
+            <strong>容器只是“打包盒”，微虚拟机才是“防弹屋”</strong>
+            <p>让 Agent 执行未知代码或 Shell 命令时，普通 Docker 共享宿主机内核，高危场景必须上独立内核沙箱（MicroVM）。</p>
+          </div>
+          <div class="map-8020-item">
+            <small>PILLAR 04 · 网络超时不重做</small>
+            <strong>幂等键 + 分层超时 + 协作式取消</strong>
+            <p>超时不等于失败；没带“防重编号（幂等键）”的写操作，盲目重试会导致发两封邮件、扣两次钱。</p>
+          </div>
+        </div>
+      </div>
+
+      <h2 id="os">1. 操作系统防线：内核态与系统调用</h2>
       <p>
-        内核拥有最高特权级，负责进程调度、页表管理、设备驱动、中断处理与文件系统。用户态程序必须通过<strong>系统调用（Syscall）</strong>向内核请求文件读写、网络收发或进程创建。
+        <strong>先说人话</strong>：你写的 Python / Node.js / Go 代码跑在权限很低的<strong>用户态</strong>，而管理 CPU、内存、硬盘和网卡的超级管理员叫<strong>内核态（Kernel）</strong>。每当程序要读一个文件、发一个 HTTP 请求、起一个子进程，都必须停下来敲门向内核提交申请——这个过程叫<strong>系统调用（Syscall）</strong>。
       </p>
       <ul>
-        <li><strong>边界的双重意义</strong>：既是<strong>安全保护边界</strong>（用户程序无法直接读写别的进程内存或物理磁盘），也是<strong>性能开销边界</strong>（频繁 syscall 会引发上下文切换与 TLB/Cache 抖动）。</li>
-        <li><strong>高并发 I/O 演进</strong>：从一连接一线程 → <code>epoll</code> / <code>kqueue</code> 事件多路复用（Node.js、Go runtime、Nginx、vLLM API Server 的核心）→ <code>io_uring</code> 异步共享环形队列，大幅减少系统调用次数与内存拷贝。</li>
+        <li><strong>它既是安全门，也是性能关</strong>：没有这道门，一个写崩的脚本就能直接覆盖整个系统的内存；但频繁敲门（每秒几十万次系统调用）会消耗大量 CPU 上下文切换时间。</li>
+        <li><strong>为什么高并发服务能同时扛几万连接</strong>：早期服务器来一个用户就开一条独立线程，内存很快被撑爆。现代后台（Node.js、Go、Nginx、vLLM API Server）改用 <code>epoll</code> / <code>kqueue</code> <strong>事件多路复用</strong>——相当于由 1 个前台统一盯着一万个门铃，哪个连接有数据来了才去处理哪个；最新的 Linux <code>io_uring</code> 更用共享队列把敲门次数进一步压到极致。</li>
       </ul>
 
-      <h2 id="process">2. 进程、线程、事件循环与协作式取消</h2>
+      <h2 id="process">2. 同时处理几百个请求：进程、线程、协程与取消</h2>
       <p>
-        <strong>并发（Concurrency）</strong>是逻辑上同时处理多件事（结构问题），<strong>并行（Parallelism）</strong>是物理上同一时刻多个核同时执行（执行问题）。在 Agent 与 AI 服务开发中，必须清楚自己所处运行时的并发模型：
+        <strong>先说人话</strong>：先分清两个常被混用的词——<strong>并发（Concurrency）</strong>是“一个人同时照看三口锅，哪口开了先掀哪口”（任务调度结构）；<strong>并行（Parallelism）</strong>是“三个厨师同时炒三道菜”（多核物理同时算）。写 AI 服务前，先看清你手头语言用的是哪一种：
       </p>
       <table class="foundation-table">
         <thead>
           <tr>
-            <th>模型</th>
-            <th>代表运行时</th>
-            <th>擅长场景</th>
-            <th>常见坑与 AI 工程注意点</th>
+            <th>并发模型</th>
+            <th>常见代表</th>
+            <th>最擅长干什么</th>
+            <th>AI 工程最容易踩的坑</th>
           </tr>
         </thead>
         <tbody>
           <tr>
             <td><strong>单线程事件循环</strong></td>
             <td>Node.js / Python <code>asyncio</code></td>
-            <td>高并发网络 I/O（LLM 流式请求、工具 API、Webhook）</td>
-            <td>任何同步 CPU 重活（如大正则、PDF 解析、大 JSON 序列化）都会卡死整个事件循环</td>
+            <td>同时等几千个网络回复（调大模型流式接口、调外部工具 API）</td>
+            <td>只要在主线程里写了一段耗时的同步计算（如解析大 PDF、跑复杂正则），<strong>所有在线用户会瞬间全部卡死</strong></td>
           </tr>
           <tr>
-            <td><strong>M:N 轻量协程</strong></td>
-            <td>Go Goroutine / Tokio</td>
-            <td>高并发网络 + 多核 CPU 混合服务（如 WeKnora Go 主服务）</td>
-            <td>忘记传递 <code>context.Context</code> 取消信号会导致 Goroutine 泄漏</td>
+            <td><strong>轻量协程（M:N）</strong></td>
+            <td>Go Goroutine / Rust Tokio</td>
+            <td>既扛高并发网络，又能自动铺满多核 CPU</td>
+            <td>开出去的协程如果忘了传取消信号（<code>context.Context</code>），会永远留在内存里造成“协程泄漏”</td>
           </tr>
           <tr>
-            <td><strong>OS 线程池</strong></td>
+            <td><strong>操作系统线程池</strong></td>
             <td>Java / C++ / Python ThreadPool</td>
-            <td>阻塞 I/O 或无 GIL 的多核并行计算</td>
-            <td>共享可变状态需加锁，易死锁；Python 受 GIL 限制（CPU 密集需用多进程或 C 扩展）</td>
+            <td>传统阻塞式接口、多核并行计算</td>
+            <td>多线程改同一份数据要加锁（容易死锁）；Python 有全局解释器锁（GIL），多线程算纯 CPU 任务并不会变快</td>
           </tr>
           <tr>
             <td><strong>多进程</strong></td>
-            <td>Python Multiprocessing / 子进程工具</td>
-            <td>CPU 密集、故障隔离、工具命令执行</td>
-            <td>进程间通信（IPC）有序列化开销；必须管理进程组（PGID），避免父进程退出留下孤儿进程</td>
+            <td>Python Multiprocessing / 执行子命令</td>
+            <td>吃满多核 CPU、隔离崩溃、跑外部命令行工具</td>
+            <td>跨进程传数据开销大；强杀父进程时要连带清理整个进程组（PGID），否则会留下一直占资源的“孤儿进程”</td>
           </tr>
         </tbody>
       </table>
 
       <div class="insight">
-        <b>协作式取消（Cooperative Cancellation）的铁律</b>
-        <p>JS 的 <code>AbortSignal</code>、Go 的 <code>context.Context</code>、Python 的 <code>Task.cancel()</code> 都是<strong>协作协议</strong>：它们只是发出“请停止”的信号，而不是强行杀死代码。如果下游 I/O、第三方库或子进程不监听取消信号，调用方只能停止等待，绝不能假定远端副作用已经终止或回滚。</p>
+        <b>“点停止生成”背后的铁律：协作式取消（Cooperative Cancellation）</b>
+        <p>JS 的 <code>AbortSignal</code>、Go 的 <code>context.Context</code>、Python 的 <code>Task.cancel()</code> <strong>都不是“一键枪毙”</strong>，而只是发出一张“请你自己停下来”的通知单。如果下游的数据库查询、第三方 SDK 或子进程压根不理这张通知单，你顶多自己不再等结果，<strong>绝不能以为远端操作已经自动撤销或回滚</strong>。</p>
       </div>
 
-      <h2 id="memory">3. 虚拟内存、mmap 与主机/显存域</h2>
+      <h2 id="memory">3. 内存与显存：为什么大模型能秒级加载？</h2>
       <p>
-        每个进程看到的是连续独立的虚拟地址空间，由 MMU 与页表动态映射到物理页帧。缺页异常（Page Fault）实现按需加载与写时复制（Copy-on-Write，<code>fork</code> 快照的关键）；<code>mmap</code> 把文件直接映射到地址空间，由 OS Page Cache 按需换入换出——这也是 <code>safetensors</code> 和 <code>llama.cpp</code> 秒级加载大模型权重的底层基础。
+        <strong>先说人话</strong>：操作系统给每个程序都造了一个“你独占整台电脑内存”的幻觉（<strong>虚拟内存</strong>），背后由硬件页表（MMU）按需把虚拟地址映射到真实的物理内存条上。
       </p>
       <p>
-        在 GPU 机器上存在两个独立内存域：<strong>Host RAM</strong> 与 <strong>Device VRAM</strong>。通过 PCIe 搬运数据时，使用<strong>页锁定内存（Pinned Memory）</strong>可绕过一次 CPU 临时拷贝直接做 DMA 传输；而在多路 CPU 服务器上，还需注意 <strong>NUMA 亲和性</strong>，让进程、网卡和 GPU 尽量位于同一颗 CPU Socket 下。
+        这里有一个 AI 工程神器叫 <strong><code>mmap</code>（内存映射）</strong>：传统加载一个 100 GB 的模型文件，得先把 100 GB 全部读进内存再拷贝给程序；用 <code>mmap</code> 后，操作系统直接把硬盘文件“挂”进程序的虚拟地址空间，用到哪一页才瞬间加载哪一页——这就是 <code>safetensors</code> 和 <code>llama.cpp</code> 秒级冷启动的秘密。
+      </p>
+      <p>
+        到了带 GPU 的服务器上，电脑里其实有两块独立地盘：<strong>主机内存（Host RAM）</strong>和<strong>显卡显存（Device VRAM）</strong>。两者之间通过 PCIe 传数据时，使用<strong>页锁定内存（Pinned Memory）</strong>可以让硬件直接直传（DMA），省掉一次 CPU 中转拷贝。
       </p>
 
-      <h2 id="io">4. 文件系统、fsync、WAL 与崩溃一致性</h2>
+      <h2 id="io">4. 数据怎么才算真正存稳了：fsync 与 WAL 日志</h2>
       <p>
-        程序调用 <code>write()</code> 返回成功，数据通常只是进了内核的 <strong>Page Cache</strong>，并未真正写入磁盘介质。若此时断电或宿主机宕机，数据会丢失或留下半截损坏记录。
+        <strong>先说人话</strong>：你在代码里写完文件并收到“写入成功”，其实数据大概率只躺在了操作系统的内存缓存（<strong>Page Cache</strong>）里，根本还没落到物理硬盘上。如果这一秒突然断电，文件就会消失或只剩半截乱码。
       </p>
       <ul>
-        <li><strong>持久性保证链</strong>：写入数据 → 调用 <code>fsync()</code> 刷盘 → 若涉及新文件或原子替换，采用“写临时文件 → <code>fsync</code> 临时文件 → 原子 <code>rename</code> → <code>fsync</code> 父目录”协议。</li>
-        <li><strong>WAL（Write-Ahead Log）</strong>：SQLite（WAL 模式）、PostgreSQL 和 Session Event Store 都依赖顺序追加日志。崩溃恢复时从最后一个完整校验和（Checksum）的记录截断不完整尾写入，再重放日志重建状态。</li>
-        <li><strong>三种存储语义</strong>：对象存储（S3/OSS，吞吐高、不可原地修改，适合原始文档与 Checkpoint）、块存储（EBS/NVMe，低延迟随机读写，给数据库用）、文件存储（NFS/EFS，共享目录，但锁与一致性语义复杂）。</li>
+        <li><strong>真正不丢数据的落盘姿势</strong>：写入数据 → 强制刷盘（<code>fsync()</code>）；如果要安全替换一个配置文件，必须“先写临时文件 → 刷盘临时文件 → 原子重命名覆盖旧文件 → 刷盘父目录”。</li>
+        <li><strong>先写日志（WAL，Write-Ahead Log）</strong>：SQLite、PostgreSQL 和 Agent 对话事件库，都不会直接原地改大文件，而是先把每条变动按顺序追加到一条流水账日志里。哪怕中途断电，重启时只要从最后一条完整的校验记录往回重放，就能 100% 还原状态。</li>
+        <li><strong>三种云存储别用混</strong>：<strong>对象存储（S3/OSS）</strong>像仓库，容量无限、便宜，但不能原地改一半，适合存原始 PDF 和模型权重；<strong>块存储（NVMe/EBS）</strong>像本地高速硬盘，适合跑数据库；<strong>文件存储（NFS）</strong>像共享网盘，多机能同时看，但并发加锁极易出坑。</li>
       </ul>
 
-      <h2 id="network">5. 网络协议、流式传输与背压</h2>
+      <h2 id="network">5. 流式对话不断线：网络协议、分层超时与背压</h2>
       <p>
-        AI 应用高度依赖长耗时流式响应（LLM Token Stream、MCP 工具通信、多跳检索）。理解网络层行为能解释大量诡异线上故障：
+        <strong>先说人话</strong>：普通网页点一下 0.1 秒就返回了，但大模型思考加吐字经常要 30 秒到 3 分钟。长耗时流式交互必须管好三件事：
       </p>
       <div class="concept-grid">
         <div>
-          <small>STREAMING PROTOCOLS</small>
+          <small>怎么传 · STREAMING</small>
           <b>SSE vs WebSocket vs gRPC</b>
-          <p>SSE 基于单向 HTTP 长连接，天然过代理/网关，适合 LLM 文本流；WebSocket 双向全双工，适合语音/实时协作；gRPC 基于 HTTP/2 二进制多路复用，适合内部微服务（如 WeKnora Go → Python DocReader）。</p>
+          <p><strong>SSE</strong> 是单向文字流（服务器往前端吐字），走普通 HTTP，过防火墙和网关最省心，是 LLM 对话首选；<strong>WebSocket</strong> 双向实时互通，适合语音通话；<strong>gRPC</strong> 走二进制高速通道，适合内部微服务互调。</p>
         </div>
         <div>
-          <small>TIMEOUT BUDGET</small>
-          <b>分层超时与首字超时</b>
-          <p>LLM 请求不能只设一个总超时：需要分别设<strong>连接超时</strong>、<strong>首 Token 超时（TTFT）</strong>、<strong>流式空闲超时（Chunk Idle）</strong>与<strong>总预算截止时间（Deadline）</strong>。</p>
+          <small>等多久 · TIMEOUT BUDGET</small>
+          <b>千万别只设一个“总超时”</b>
+          <p>总超时设 10 秒，长回答全被砍断；设 5 分钟，对方死机你白等 5 分钟。正确做法是拆成 4 段：<strong>建连超时</strong>（3s）+ <strong>首字超时 TTFT</strong>（15s）+ <strong>吐字停顿超时</strong>（20s 无新字即断）+ <strong>总预算上限</strong>。</p>
         </div>
         <div>
-          <small>BACKPRESSURE</small>
-          <b>背压与连接池</b>
-          <p>上游生产速度大于下游消费速度时，如果没有有界队列和背压机制，内存会被无限缓冲打爆。复用 HTTP Keep-Alive 连接池可避免频繁 TCP + TLS 握手开销。</p>
+          <small>防撑爆 · BACKPRESSURE</small>
+          <b>背压（Backpressure）与连接池</b>
+          <p>如果上游一秒生产 1000 条消息、下游只能消费 10 条，中间队列不设上限的话内存很快被撑爆。给队列加容量上限、慢了就通知上游减速，就是<strong>背压</strong>；同时复用 HTTP 连接池，避免每次请求都重做耗时的握手。</p>
         </div>
       </div>
 
-      <h2 id="runtime">6. 容器、命名空间与安全沙箱边界</h2>
+      <h2 id="runtime">6. Agent 跑代码怎么防被黑：容器与安全沙箱</h2>
       <p>
-        当 Agent 拥有 <code>bash</code>、代码解释器或文件操作工具时，隔离级别直接决定系统安全底线。必须区分<strong>资源打包（容器）</strong>与<strong>强安全隔离（沙箱）</strong>：
+        <strong>先说人话</strong>：一旦你给了 Agent <code>bash</code> 或 Python 代码执行工具，用户一句恶意提示词（Prompt Injection）就可能诱导它执行 <code>rm -rf</code> 或把你的 API Key 发到外网。<strong>普通 Docker 容器主要是为了方便打包部署，不是铜墙铁壁的防弹屋</strong>——不同隔离级别的安全强度天差地别：
       </p>
       <table class="foundation-table">
         <thead>
           <tr>
-            <th>隔离层级</th>
-            <th>底层机制</th>
-            <th>隔离强度</th>
-            <th>典型用途</th>
+            <th>隔离层级（从弱到强）</th>
+            <th>大白话原理</th>
+            <th>安全强度</th>
+            <th>什么时候够用</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td><strong>应用内约束</strong></td>
-            <td>路径白名单、命令黑名单</td>
-            <td>弱（极易被符号链接/Shell 注入绕过）</td>
-            <td>仅能作为辅助防线，不能替代 OS 隔离</td>
+            <td><strong>1. 代码里写白名单/黑名单</strong></td>
+            <td>用正则拦住 <code>rm</code> 等危险词</td>
+            <td>很弱（换种写法或软链接轻松绕过）</td>
+            <td>只能做最外层提示，绝不能当安全边界</td>
           </tr>
           <tr>
-            <td><strong>Linux 容器（Docker）</strong></td>
-            <td>Namespaces（视图隔离）+ Cgroups（资源配额）</td>
-            <td>中（共享宿主机内核，存在内核提权风险）</td>
-            <td>普通业务部署；若跑不可信代码需叠加只读根文件系统 + 禁网 + Seccomp/AppArmor + 非 root</td>
+            <td><strong>2. 普通 Docker 容器</strong></td>
+            <td>用隔板（Namespace/Cgroup）挡住视线和配额，但<strong>共享同一颗宿主机内核</strong></td>
+            <td>中等（内核有漏洞就能逃逸到宿主机）</td>
+            <td>跑自己可信的业务代码；跑未知代码必须叠加只读盘 + 断网 + 非 root + Seccomp</td>
           </tr>
           <tr>
-            <td><strong>用户态内核沙箱</strong></td>
-            <td>gVisor（拦截并模拟大部分 Syscall）</td>
-            <td>较强（显著缩小宿主机内核攻击面）</td>
-            <td>多租户代码执行、中等风险 Agent Sandbox</td>
+            <td><strong>3. 用户态内核沙箱（gVisor）</strong></td>
+            <td>在进程和宿主机之间加一层“安检翻译官”，拦下并模拟绝大部分系统调用</td>
+            <td>较强（极大缩小内核攻击面）</td>
+            <td>多租户中等风险代码沙箱</td>
           </tr>
           <tr>
-            <td><strong>轻量微虚拟机（MicroVM）</strong></td>
-            <td>Firecracker / Kata Containers（独立 Guest Kernel）</td>
-            <td>强（硬件虚拟化边界，百毫秒级启动）</td>
-            <td>面向公网/多租户的不可信代码与 Shell 工具执行（E2B、Modal 等模式）</td>
+            <td><strong>4. 轻量微虚拟机（Firecracker）</strong></td>
+            <td>给每个任务配一颗独立的迷你内核与硬件虚拟化隔离墙，百毫秒级启动</td>
+            <td><strong>极强（公网多租户黄金标准）</strong></td>
+            <td>对外开放的 Agent 代码解释器与终端沙箱（如 E2B、Modal）</td>
           </tr>
         </tbody>
       </table>
 
-      
 <!-- FN02-BLUEPRINT -->
 <div class="arch-blueprint">
-  <div class="arch-title"><span>ISOLATION BOUNDARY SPECTRUM · CONTAINER vs GVISOR vs MICROVM</span><span>为什么不可信 Agent 代码不能只靠普通容器隔离</span></div>
+  <div class="arch-title"><span>ISOLATION BOUNDARY SPECTRUM · CONTAINER vs GVISOR vs MICROVM</span><span>为什么跑 Agent 不可信代码不能只靠普通 Docker</span></div>
   <div class="arch-grid three">
     <div class="arch-box">
       <strong>普通容器（Docker / runc）</strong>
-      <span>应用进程 → <strong>直接调用宿主机 Linux 内核（300+ Syscalls）</strong>。<br>仅靠 Namespace/Cgroup 隔离视图，一旦触发内核漏洞即宿主机沦陷。</span>
+      <span>应用进程 → <strong>直接调用宿主机内核（300+ 系统调用）</strong>。<br>只隔离了视图，一旦触发内核漏洞整台宿主机沦陷。</span>
     </div>
     <div class="arch-box">
       <strong>用户态内核（gVisor / runsc）</strong>
-      <span>应用进程 → <strong>Sentry 用户态拦截并模拟 Syscall</strong> → 仅极少受限调用落宿主机内核。<br>大幅收敛内核攻击面，启动轻量。</span>
+      <span>应用进程 → <strong>安检层拦截并模拟系统调用</strong> → 仅极少受限调用落宿主机。<br>大幅收敛攻击面，启动轻量。</span>
     </div>
     <div class="arch-box">
       <strong>硬件微虚拟机（Firecracker MicroVM）</strong>
-      <span>应用进程 → <strong>独立精简 Guest Kernel</strong> → KVM 硬件虚拟化边界 → 宿主机。<br>多租户公网执行不可信代码与 Shell 的黄金安全标准。</span>
+      <span>应用进程 → <strong>独立精简 Guest 内核</strong> → 硬件虚拟化边界 → 宿主机。<br>公网执行不可信代码与 Shell 的安全底线。</span>
     </div>
   </div>
 </div>
-<h2 id="distributed">7. 分布式系统核心原语</h2>
+
+      <h2 id="distributed">7. 分布式三板斧：幂等、租约与退避重试</h2>
       <p>
-        一旦涉及外部 API、消息队列、异步文档解析 Worker 或多节点 Agent 调度，就必须按“随时会失败、重发、乱序”来设计：
+        <strong>先说人话</strong>：当你的系统拆成多个服务、消息队列和异步 Worker 后，只需要记住三条能救命的工程原语：
       </p>
       <ul>
-        <li><strong>投递语义</strong>：真实网络里几乎不存在免费的“恰好一次（Exactly-once）”，工程上普遍采用<strong>“至少一次投递（At-least-once） + 消费端幂等（Idempotency Key）”</strong>实现等价效果。</li>
-        <li><strong>单写者与租约（Lease）</strong>：同一个 Session 或同一个文档解析任务，若两个 Worker 同时写会产生状态错乱。通过带过期时间的 Lease 与单调递增的 <strong>Fencing Token</strong> 防止僵尸节点覆盖新写入。</li>
-        <li><strong>重试纪律</strong>：只对可重试错误（429/502/503/网络瞬断）配合<strong>指数退避 + 随机抖动（Exponential Backoff with Jitter）</strong>与<strong>重试预算</strong>，避免故障恢复瞬间引发重试风暴把下游二次打垮。</li>
+        <li><strong>幂等性（Idempotency）——同一件事做两遍，结果跟做一遍一样</strong>：真实网络里几乎没有免费的“恰好投递一次”，工程上永远是用<strong>“至少投递一次 + 携带唯一防重编号（Idempotency Key）”</strong>来实现安全去重。</li>
+        <li><strong>租约（Lease）与单写者</strong>：如果两个后台 Worker 同时抢着解析同一份文档并写库，数据必然乱套。给抢到任务的 Worker 发一张带过期时间的“临时通行证（租约）”和递增版本号（Fencing Token），旧卡过期自动作废，杜绝僵尸进程覆盖新数据。</li>
+        <li><strong>重试纪律（退避 + 抖动）</strong>：只对临时故障（如 429 限流、503 过载、网络瞬断）重试，且每次等待时间翻倍并加一点随机错峰（<strong>Exponential Backoff with Jitter</strong>），防止几千台客户端在同一毫秒齐刷刷重连把刚恢复的下游再次打死。</li>
       </ul>
 
       <!-- Interactive Lab: Retry, Timeout & Isolation Simulator -->
       <div class="lab" id="sys-lab">
         <div class="lab-head">
           <span>INTERACTIVE LAB · SYSTEMS BOUNDARY</span>
-          <b>重试语义与沙箱隔离推演器</b>
+          <b>动手试一试：重试语义与沙箱隔离推演器</b>
         </div>
-        <p style="margin-top:0;font-size:14px;">模拟 Agent 调用外部工具时发生超时或执行不可信脚本，检查安全与一致性边界。</p>
+        <p style="margin-top:0;font-size:14px;">切换不同的工具动作、故障现象和隔离环境，立刻看到什么情况可以自动重试、什么情况必须拦截。</p>
         <div class="lab-grid-inputs">
           <label>
             工具动作性质
@@ -230,7 +268,7 @@
           <label>
             观察到的故障现象
             <select id="sys-err">
-              <option value="connrefused">TCP Connection Refused（未到达服务端）</option>
+              <option value="connrefused">TCP Connection Refused（连接被拒，未到达服务端）</option>
               <option value="timeout">客户端读响应超时（Client Read Timeout）</option>
               <option value="429">HTTP 429 限流（附 Retry-After）</option>
             </select>
@@ -249,17 +287,17 @@
 
       <h2>8. 自测检查点</h2>
       <div class="checkpoint">
-        <p>1. 客户端调用支付或创建工单 API 时遇到 Read Timeout，为什么不能简单自动重试？正确做法是什么？</p>
+        <p>1. 客户端调用支付或创建工单接口时遇到“读响应超时（Read Timeout）”，为什么绝不能直接自动重试？正确做法是什么？</p>
         <details>
           <summary>展开参考答案</summary>
-          <p>Read Timeout 只表示客户端在规定时间内没收到响应，服务端可能根本没收到请求，也可能已经执行成功只是回包丢了。盲目重试会造成重复扣款或重复建单。正确做法是：写操作必须携带客户端生成的幂等键（Idempotency Key），或超时后先查询业务状态对账，再决定是否重试。</p>
+          <p>读超时只说明“我在规定时间内没收到回信”，对方可能根本没收到，也可能已经扣完款只是回包丢在路上了。直接重试极易造成重复扣款或重复建单。正确做法是：写操作必须携带客户端生成的唯一幂等键（Idempotency Key），或者超时后先查询业务状态对账再决定是否重试。</p>
         </details>
       </div>
       <div class="checkpoint">
         <p>2. 为什么不能把默认配置的 Docker 容器直接当成执行 Agent 不可信代码的强安全沙箱？</p>
         <details>
           <summary>展开参考答案</summary>
-          <p>容器与宿主机共享同一个 Linux 内核，且默认常以容器内 root 运行并拥有出站网络（易发起内网 SSRF 或外泄环境变量密钥）。高风险工具执行需要最小权限、禁网或白名单出口、只读挂载、资源配额，多租户场景应使用 gVisor 或 Firecracker MicroVM 等独立内核边界。</p>
+          <p>普通 Docker 与宿主机共享同一颗 Linux 内核，且默认常以容器内 root 运行并能自由访问内外网（极易发生内网探测 SSRF 或外泄环境变量密钥）。高风险代码执行需要最小权限、断网或出口白名单、只读挂载，多租户公网场景应上 gVisor 或 Firecracker MicroVM 等独立内核边界。</p>
         </details>
       </div>
 

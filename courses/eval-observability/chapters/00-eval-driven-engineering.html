@@ -41,7 +41,21 @@
         <div class="onion-nodes"><a class="onion-node" href="01-otel-genai-tracing.html"><small>s01</small><b>s01 · OTel 全链路 Trace 树</b></a><a class="onion-node" href="02-deterministic-golden-evals.html"><small>s02</small><b>s02 · 确定性断言与 Golden 集</b></a><a class="onion-node" href="03-llm-as-a-judge-calibration.html"><small>s03</small><b>s03 · Judge 偏见校准与 Kappa</b></a><a class="onion-node" href="04-automated-red-teaming.html"><small>s04</small><b>s04 · 自动化红队攻防体系</b></a><a class="onion-node" href="05-agent-trajectory-evals.html"><small>s05</small><b>s05 · Agent 轨迹评测与故障回放</b></a><a class="onion-node" href="06-open-source-eval-landscape.html"><small>s06</small><b>s06 · 四大开源评测生态横评</b></a></div>
       </div>
       
-      <p class="lead">绝大多数团队优化 Prompt 或换底层模型时，习惯手动试 3 个例子觉得“看起来变聪明了”就直接上线——结果上线后修好了 3 个例子，却悄悄弄坏了另外 40 个高频边界场景。<strong>评测驱动开发（Eval-Driven Development）</strong>是把 AI 项目从玄学变成工程的分水岭。</p>
+      <p class="lead">绝大多数团队改提示词或换大模型时，习惯手动试 3 个例子觉得“好像变聪明了”就直接上线——结果修好了这 3 个例子，却悄悄弄坏了另外 40 个老场景。<strong>评测驱动开发（EDD）</strong>就是给 AI 装上“自动考场”和“行车记录仪”，把调 Prompt 从玄学变成可量化的工程。</p>
+
+      <div class="primer-card">
+        <span class="primer-tag">30 SECONDS INTUITION · 零基础先看懂</span>
+        <b>为什么 AI 不能像普通代码那样“测一遍通过就完事”？</b>
+        <p>普通代码是确定性的：<code>1 + 1</code> 跑一万次都等于 2。但大模型是<strong>概率掷骰子</strong>的：哪怕单次成功率高达 90%，如果一个复杂任务要连续走 5 步，全部成功的概率就会暴跌到 <code>0.9⁵ = 59%</code>！</p>
+        <p>所以靠谱的 AI 评测必须搭成三层考场：<strong>底层用廉价代码自动批改</strong>（查 JSON 格式、跑单元测试，0 成本秒出结果）；<strong>中层用校准过的裁判模型打分</strong>（查有没有胡说八道）；<strong>顶层用自动化红队模拟黑客攻击</strong>，并把线上真实报错不断沉淀进题库（Golden 集）。</p>
+      </div>
+
+      <div class="glossary-strip">
+        <div><b>Golden 集（黄金题库）</b><p>由真实线上难题沉淀下来的标准测试集，每次改代码/改提示词必考。</p></div>
+        <div><b>Pass^k（连续通关率）</b><p>同一道题连考 k 次全部答对的概率，用来衡量 AI 的真实稳定性。</p></div>
+        <div><b>LLM-as-a-Judge（大模型裁判）</b><p>用更强的模型按评分细则给开放式回答打分，必须与人工打分对齐校准。</p></div>
+        <div><b>OTel Trace（全链路追踪）</b><p>记录一次 Agent 请求里每一步调模型、调工具的耗时与输入输出，方便排障。</p></div>
+      </div>
       <details class="concept-note">
         <summary>底层原理与实战直达：概率采样、置信区间与 Pass^k 复利衰减</summary>
         <p>单次评测受温度采样波动影响显著，需结合样本量与多次重复运行评估真实稳定性。</p>

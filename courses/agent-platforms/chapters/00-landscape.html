@@ -18,7 +18,13 @@
       <div class="lesson-overline">CHAPTER 00 <span>全局与分层 · 约 25 分钟</span></div>
       <h1>智能体平台全景：Runtime、Framework 与 Platform</h1>
       
-<p class="lead">“智能体平台”不是大号聊天框，也不是把 Prompt 拖成流程图就完事。它是把模型路由、编排引擎、工具生态、记忆知识、沙箱执行、多租户治理和发布观测打包成可规模化生产交付的软件底座。</p>
+<p class="lead">“智能体平台”不是大号聊天框，也不是把提示词拖成流程图就完事。当你只需要 1 个 AI 脚本时自己写代码最快；但当公司要同时管 30 个客服、研发、法务机器人时，必须有一套统一底座来管账号权限、模型账单、知识库和发布上线。</p>
+
+<div class="primer-card">
+  <span class="primer-tag">30 SECONDS INTUITION · 零基础先看懂</span>
+  <b>用“造房子”一秒分清 Runtime、Framework 和 Platform</b>
+  <p>行业里最容易把这三个词混为一谈：<strong>Runtime / Harness（如 DSH）</strong>是单间房子的水电和承重结构，决定单个 Agent 跑得稳不稳；<strong>Framework（如 LangGraph）</strong>是给工程师画施工图的代码积木，适合写复杂分支与循环；<strong>Platform（如 Dify / Coze Studio）</strong>则是带物业、水电表、门禁卡和精装修样板间的整座写字楼，让产品和运营也能直接拎包拖拽上线。</p>
+</div>
 <div class="callout"><b>本章核心心智模型</b><p>先区分三个常被混为一谈的抽象层：<strong>Agent Runtime / Harness（如 DSH）</strong>解决单个智能体如何可靠循环与执行；<strong>Orchestration Framework（如 LangGraph）</strong>提供代码级图编排与状态持久化；<strong>Agent Platform（如 Coze Studio / Dify / FastGPT）</strong>则在此之上补齐可视化画布、插件市场、多租户权限、知识库、API 发布和 LLMOps 运营台。</p></div>
 
 <h2>1. 三层抽象与职责边界</h2>

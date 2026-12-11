@@ -617,3 +617,131 @@ main.lesson-layout > .lesson-toc { grid-column: 3; grid-row: 1; }
   .onion-nodes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .delta-card { grid-template-columns: 1fr; }
 }
+
+
+/* ==========================================================================
+   80/20 Progressive Pedagogy Components (Zero-Jargon Primer, Map & Glossary)
+   ========================================================================== */
+.primer-card {
+  margin: 22px 0 26px;
+  padding: 20px 24px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--accent-border);
+  border-left: 3.5px solid var(--accent);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.primer-card .primer-tag {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-ink);
+  margin-bottom: 8px;
+}
+.primer-card > b {
+  display: block;
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 8px;
+  line-height: 1.45;
+}
+.primer-card p {
+  margin: 0 0 10px;
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--ink-secondary);
+}
+.primer-card p:last-child { margin-bottom: 0; }
+
+.map-8020 {
+  margin: 22px 0 28px;
+  padding: 18px 20px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-strong);
+  background: var(--bg-subtle);
+}
+.map-8020-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.map-8020-head b {
+  font-family: var(--display);
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.map-8020-head span {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+.map-8020-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.map-8020-item {
+  padding: 13px 15px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.map-8020-item small {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-ink);
+  margin-bottom: 4px;
+}
+.map-8020-item strong {
+  display: block;
+  font-size: 14.5px;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+.map-8020-item p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ink-secondary);
+}
+
+.glossary-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 18px 0 26px;
+}
+.glossary-strip > div {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.glossary-strip dt, .glossary-strip b {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+.glossary-strip dd, .glossary-strip p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ink-secondary);
+}
+
+@media (max-width: 720px) {
+  .map-8020-grid, .glossary-strip { grid-template-columns: 1fr; }
+}
