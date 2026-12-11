@@ -439,8 +439,10 @@ footer b { color: var(--accent); }
 .foundation-chain i { color: var(--accent); font-style: normal; font-weight: 700; }
 
 .foundation-doc { max-width: 1360px; margin: 0 auto; display: grid; grid-template-columns: 236px minmax(0, var(--reading-measure)) 210px; justify-content: center; gap: 46px; padding: 40px 24px 104px; }
-.foundation-sidebar { position: sticky; top: calc(var(--topbar-h) + 26px); align-self: start; max-height: calc(100vh - var(--topbar-h) - 48px); overflow-y: auto; display: flex; flex-direction: column; gap: 3px; padding-right: 12px; }
-.foundation-sidebar a { color: var(--ink-secondary); font-size: 13.5px; text-decoration: none; padding: 7px 10px; border-radius: var(--radius-sm); transition: background 140ms var(--ease), color 140ms var(--ease); }
+.foundation-sidebar { position: sticky; top: calc(var(--topbar-h) + 26px); align-self: start; max-height: calc(100vh - var(--topbar-h) - 48px); overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 3px; padding-right: 12px; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.foundation-sidebar::-webkit-scrollbar { width: 4px; }
+.foundation-sidebar::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 999px; }
+.foundation-sidebar a { color: var(--ink-secondary); font-size: 13.5px; text-decoration: none; padding: 7px 10px; border-radius: var(--radius-sm); overflow-wrap: anywhere; transition: background 140ms var(--ease), color 140ms var(--ease); }
 .foundation-sidebar a:hover { background: var(--surface); color: var(--ink); }
 .foundation-sidebar a.selected { background: var(--accent-soft); color: var(--accent-ink); font-weight: 650; }
 .foundation-sidebar a.is-done::after { content: ' ✓'; color: var(--success); }
@@ -454,10 +456,11 @@ footer b { color: var(--accent); }
 .foundation-article p { margin: 0 0 16px; }
 .foundation-article ul, .foundation-article ol { padding-left: 22px; margin: 0 0 18px; }
 .foundation-article li { margin-bottom: 6px; }
-.foundation-table { width: 100%; border-collapse: collapse; margin: 22px 0 28px; font-size: 14.5px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; font-variant-numeric: tabular-nums; }
-.foundation-table th, .foundation-table td { border-bottom: 1px solid var(--line); padding: 12px 14px; text-align: left; vertical-align: top; }
+.foundation-table { width: 100%; border-collapse: collapse; margin: 22px 0 28px; font-size: 14.5px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-md); overflow: hidden; font-variant-numeric: tabular-nums; box-shadow: var(--shadow-sm); }
+.foundation-table th, .foundation-table td { border-bottom: 1px solid var(--line); padding: 12px 15px; text-align: left; vertical-align: top; }
 .foundation-table th { background: var(--bg-subtle); color: var(--ink); font-size: 13px; font-weight: 650; }
-.foundation-table td { color: var(--ink-secondary); line-height: 1.65; }
+.foundation-table td { color: var(--ink-secondary); line-height: 1.68; }
+.foundation-table tbody tr:hover td { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
 .foundation-table tr:last-child td { border-bottom: 0; }
 .foundation-callout { margin: 24px 0; padding: 18px 22px; border-radius: var(--radius-md); background: var(--accent-soft); border: 1px solid var(--accent-border); border-left: 3.5px solid var(--accent); }
 .foundation-callout b { display: block; font-size: 14px; font-weight: 700; color: var(--accent-ink); margin-bottom: 6px; }
@@ -494,11 +497,13 @@ dialog.cmd-dialog::backdrop { background: rgba(13, 19, 33, 0.48); backdrop-filte
 .cmd-mark { background: color-mix(in srgb, var(--accent) 22%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; font-weight: 700; }
 
 /* Right TOC, Study Bar & Floating Reading Dock */
-.lesson-toc { position: sticky; top: calc(var(--topbar-h) + 26px); align-self: start; max-height: calc(100vh - var(--topbar-h) - 48px); overflow-y: auto; padding-left: 16px; border-left: 1px solid var(--line); }
-.lesson-toc-title { font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px; }
-.lesson-toc a { display: block; font-size: 12.5px; line-height: 1.5; color: var(--muted); text-decoration: none; padding: 5px 0; transition: color 140ms var(--ease), transform 140ms var(--ease); }
+.lesson-toc { position: sticky; top: calc(var(--topbar-h) + 26px); align-self: start; max-height: calc(100vh - var(--topbar-h) - 48px); overflow-y: auto; overflow-x: hidden; padding: 2px 6px 8px 0; border-left: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.lesson-toc::-webkit-scrollbar { width: 4px; }
+.lesson-toc::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 999px; }
+.lesson-toc-title { font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 10px 14px; }
+.lesson-toc a { display: block; font-size: 12.5px; line-height: 1.52; color: var(--muted); text-decoration: none; padding: 5px 6px 5px 14px; margin-left: -1px; border-left: 2px solid transparent; overflow-wrap: anywhere; word-break: break-word; transition: color 140ms var(--ease), border-color 140ms var(--ease), background 140ms var(--ease); }
 .lesson-toc a:hover { color: var(--ink); }
-.lesson-toc a.active { color: var(--accent-ink); font-weight: 650; transform: translateX(3px); }
+.lesson-toc a.active { color: var(--accent-ink); font-weight: 650; border-left-color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 55%, transparent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
 
 .study-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .study-breadcrumb { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -764,9 +769,10 @@ article h2:hover .h2-anchor, .h2-anchor:focus-visible { opacity: 1; }
    Motion Diagrams (Looping Animated Pedagogical Figures — Kyoto Blueprint v5)
    ========================================================================== */
 .motion-card {
-  margin: 26px 0 30px;
+  margin: 30px 0 34px;
   background: var(--surface);
   border: 1px solid var(--line-strong);
+  border-top: 3px solid var(--accent-2);
   border-radius: var(--radius-lg);
   overflow: hidden;
   box-shadow: var(--shadow-md);
@@ -777,22 +783,23 @@ article h2:hover .h2-anchor, .h2-anchor:focus-visible { opacity: 1; }
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  padding: 12px 18px;
+  padding: 13px 20px;
   background: var(--bg-subtle);
   border-bottom: 1px solid var(--line);
 }
 .motion-title {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
+  flex-wrap: wrap;
   min-width: 0;
 }
 .motion-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  background: var(--accent-2);
+  box-shadow: 0 0 0 3px var(--info-soft);
   flex-shrink: 0;
   animation: motion-pulse 2s ease-in-out infinite;
 }
@@ -807,16 +814,23 @@ article h2:hover .h2-anchor, .h2-anchor:focus-visible { opacity: 1; }
 }
 .motion-title b {
   font-family: var(--display);
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--ink);
+  line-height: 1.35;
 }
-.motion-title span {
+.motion-title .motion-tag {
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 10.5px;
+  font-weight: 600;
   color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 2px 8px;
+  border-radius: 999px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 .motion-controls {
   display: flex;
@@ -824,28 +838,38 @@ article h2:hover .h2-anchor, .h2-anchor:focus-visible { opacity: 1; }
   gap: 6px;
   flex-wrap: wrap;
 }
-.motion-controls button {
+.motion-card .motion-controls button.motion-btn,
+.foundation-article .motion-card .motion-controls button.motion-btn,
+.lesson .motion-card .motion-controls button.motion-btn {
   cursor: pointer;
-  padding: 4px 10px !important;
+  padding: 4px 11px !important;
+  font-family: var(--sans) !important;
   font-size: 12px !important;
   font-weight: 600 !important;
-  border-radius: var(--radius-sm) !important;
+  line-height: 1.4 !important;
+  border-radius: 999px !important;
   border: 1px solid var(--line-strong) !important;
   background: var(--surface) !important;
   color: var(--ink-secondary) !important;
+  box-shadow: var(--shadow-sm);
   transition: all 140ms var(--ease);
 }
-.motion-controls button:hover {
+.motion-card .motion-controls button.motion-btn:hover,
+.foundation-article .motion-card .motion-controls button.motion-btn:hover,
+.lesson .motion-card .motion-controls button.motion-btn:hover {
   border-color: var(--accent-border) !important;
   color: var(--ink) !important;
+  background: var(--surface-hover) !important;
 }
-.motion-controls button.active {
+.motion-card .motion-controls button.motion-btn.active,
+.foundation-article .motion-card .motion-controls button.motion-btn.active,
+.lesson .motion-card .motion-controls button.motion-btn.active {
   background: var(--accent) !important;
   color: var(--accent-on) !important;
   border-color: transparent !important;
 }
 .motion-stage {
-  padding: 16px 18px 10px;
+  padding: 18px 20px 14px;
   background: var(--surface);
 }
 .motion-stage svg {
@@ -855,11 +879,11 @@ article h2:hover .h2-anchor, .h2-anchor:focus-visible { opacity: 1; }
   overflow: visible;
 }
 .motion-caption {
-  padding: 10px 18px 14px;
+  padding: 12px 20px 15px;
   font-size: 13.5px;
-  line-height: 1.65;
+  line-height: 1.7;
   color: var(--ink-secondary);
   border-top: 1px solid var(--line);
   background: var(--bg);
 }
-.motion-caption strong { color: var(--ink); }
+.motion-caption strong, .motion-caption b { color: var(--ink); }

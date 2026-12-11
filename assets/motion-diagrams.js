@@ -13,14 +13,75 @@
     return node;
   };
 
+  function ensureStyles() {
+    if (document.getElementById('wb-motion-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'wb-motion-styles';
+    style.textContent = `
+      .motion-card {
+        margin: 30px 0 34px;
+        background: var(--surface, #fff);
+        border: 1px solid var(--line-strong, rgba(13,19,33,.165));
+        border-top: 3px solid var(--accent-2, #0e7c6b);
+        border-radius: var(--radius-lg, 14px);
+        overflow: hidden;
+        box-shadow: var(--shadow-md, 0 10px 28px rgba(13,19,33,.065));
+      }
+      .motion-head {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 12px; flex-wrap: wrap; padding: 13px 20px;
+        background: var(--bg-subtle, #ebeff5);
+        border-bottom: 1px solid var(--line, rgba(13,19,33,.09));
+      }
+      .motion-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+      .motion-dot {
+        width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+        background: var(--accent-2, #0e7c6b);
+        box-shadow: 0 0 0 3px var(--info-soft, rgba(14,124,107,.12));
+        animation: wb-motion-pulse 2s ease-in-out infinite;
+      }
+      .motion-card.is-paused .motion-dot { animation: none; background: var(--muted, #6c778b); box-shadow: none; }
+      @keyframes wb-motion-pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.45;transform:scale(.85)} }
+      .motion-title b { font-family: var(--display); font-size: 15px; font-weight: 700; color: var(--ink); line-height: 1.35; }
+      .motion-title .motion-tag {
+        font-family: var(--mono); font-size: 10.5px; font-weight: 600; color: var(--muted);
+        background: var(--surface, #fff); border: 1px solid var(--line, rgba(13,19,33,.09));
+        padding: 2px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap;
+      }
+      .motion-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+      .motion-card .motion-controls button.motion-btn {
+        cursor: pointer; padding: 4px 11px !important; font-family: var(--sans) !important;
+        font-size: 12px !important; font-weight: 600 !important; line-height: 1.4 !important;
+        border-radius: 999px !important; border: 1px solid var(--line-strong) !important;
+        background: var(--surface) !important; color: var(--ink-secondary) !important;
+        box-shadow: var(--shadow-sm); transition: all 140ms var(--ease);
+      }
+      .motion-card .motion-controls button.motion-btn:hover {
+        border-color: var(--accent-border) !important; color: var(--ink) !important; background: var(--surface-hover) !important;
+      }
+      .motion-card .motion-controls button.motion-btn.active {
+        background: var(--accent) !important; color: var(--accent-on) !important; border-color: transparent !important;
+      }
+      .motion-stage { padding: 18px 20px 14px; background: var(--surface, #fff); }
+      .motion-stage svg { display: block; width: 100%; height: auto; overflow: visible; }
+      .motion-caption {
+        padding: 12px 20px 15px; font-size: 13.5px; line-height: 1.7; color: var(--ink-secondary);
+        border-top: 1px solid var(--line, rgba(13,19,33,.09)); background: var(--bg, #f5f7fa);
+      }
+      .motion-caption strong, .motion-caption b { color: var(--ink); }
+    `;
+    document.head.appendChild(style);
+  }
+
   function setupCard(container, { title, tag, modes, caption, build }) {
+    ensureStyles();
     container.innerHTML = '';
     const head = document.createElement('div');
     head.className = 'motion-head';
 
     const titleWrap = document.createElement('div');
     titleWrap.className = 'motion-title';
-    titleWrap.innerHTML = `<span class="motion-dot"></span><b>${title}</b><span>${tag}</span>`;
+    titleWrap.innerHTML = `<span class="motion-dot"></span><b>${title}</b><span class="motion-tag">${tag}</span>`;
 
     const controls = document.createElement('div');
     controls.className = 'motion-controls';
@@ -31,6 +92,7 @@
       modes.forEach((m, i) => {
         const b = document.createElement('button');
         b.type = 'button';
+        b.className = 'motion-btn';
         b.textContent = m.label;
         if (i === 0) b.classList.add('active');
         b.addEventListener('click', () => {
@@ -47,6 +109,7 @@
     let inView = true;
     const toggleBtn = document.createElement('button');
     toggleBtn.type = 'button';
+    toggleBtn.className = 'motion-btn';
     toggleBtn.textContent = '暂停';
     toggleBtn.addEventListener('click', () => {
       paused = !paused;

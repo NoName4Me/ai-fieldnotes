@@ -24,6 +24,7 @@ main.lesson-layout > .lesson-toc { grid-column: 3; grid-row: 1; }
   align-self: start;
   max-height: calc(100vh - var(--topbar-h) - 48px);
   overflow-y: auto;
+  overflow-x: hidden;
   padding-right: 12px;
   display: flex;
   flex-direction: column;
@@ -322,8 +323,8 @@ main.lesson-layout > .lesson-toc { grid-column: 3; grid-row: 1; }
 .feedback { font-size: 14px !important; font-weight: 600; color: var(--accent-ink) !important; min-height: 22px; margin: 10px 0 4px; }
 .score { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 8px; font-family: var(--mono); font-size: 13px; color: var(--accent-ink); }
 
-.lesson button:not(.master-btn):not(.focus-btn):not(.cmd-trigger):not(.theme-toggle):not(.wb-dock-btn),
-.foundation-article button:not(.master-btn):not(.focus-btn):not(.cmd-trigger):not(.theme-toggle):not(.wb-dock-btn) {
+.lesson button:not(.master-btn):not(.focus-btn):not(.cmd-trigger):not(.theme-toggle):not(.wb-dock-btn):not(.motion-btn),
+.foundation-article button:not(.master-btn):not(.focus-btn):not(.cmd-trigger):not(.theme-toggle):not(.wb-dock-btn):not(.motion-btn) {
   cursor: pointer;
   background: var(--accent);
   color: var(--accent-on);
@@ -336,8 +337,8 @@ main.lesson-layout > .lesson-toc { grid-column: 3; grid-row: 1; }
   transition: background 140ms var(--ease), transform 140ms var(--ease);
 }
 
-.lesson button:not(.master-btn):not(.focus-btn):not(.cmd-trigger):not(.theme-toggle):not(.wb-dock-btn):hover,
-.foundation-article button:not(.master-btn):not(.focus-btn):not(.cmd-trigger):not(.theme-toggle):not(.wb-dock-btn):hover {
+.lesson button:not(.master-btn):not(.focus-btn):not(.cmd-trigger):not(.theme-toggle):not(.wb-dock-btn):not(.motion-btn):hover,
+.foundation-article button:not(.master-btn):not(.focus-btn):not(.cmd-trigger):not(.theme-toggle):not(.wb-dock-btn):not(.motion-btn):hover {
   background: var(--accent-hover);
 }
 
