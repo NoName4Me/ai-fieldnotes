@@ -168,6 +168,8 @@
         </div>
       </div>
 
+      <div class="motion-card" data-motion="hnsw-search"></div>
+
       <div class="insight">
         <b>企业知识库头号踩坑：权限过滤（Pre-filter vs Post-filter）</b>
         <p><strong>Post-filter（先全库搜 Top-20，再把没权限的删掉）</strong>：如果全公司 100 万份文档里，你只有 1% 权限，Top-20 里极可能一条都不属于你，删完直接返回 0 条！</p>
@@ -273,6 +275,7 @@
 
   <script src="../assets/catalog.js"></script>
   <script src="../assets/workbench.js"></script>
+  <script src="../assets/motion-diagrams.js"></script>
   <script>
     (() => {
       const $ = id => document.getElementById(id);

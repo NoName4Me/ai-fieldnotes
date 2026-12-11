@@ -55,6 +55,8 @@
         </p>
       </div>
 
+      <div class="motion-card" data-motion="prefill-decode"></div>
+
       <div class="map-8020">
         <div class="map-8020-head">
           <b>全篇 80% 核心脉络：只要记住这 4 件事</b>
@@ -142,6 +144,8 @@
       <p>
         <strong>那为什么又需要 FlashAttention？</strong>如果句子有 <code>N</code> 个词，两两打分会产出一张 <code>N × N</code> 的巨型分数表（长度翻 10 倍，表体积涨 100 倍！）。传统做法把这张巨表反复写回相对较慢的 GPU 主显存（<strong>HBM</strong>）再读出来，速度全被搬运数据拖垮。<strong>FlashAttention</strong> 的天才之处在于“化整为零”：把 Q/K/V 切成小块，放进 GPU 核心旁边极快但极小的片上缓存（<strong>SRAM</strong>）里一口气算完，绝不把 <code>N × N</code> 中间巨表落盘到主显存。它在<strong>数学结果 100% 等价</strong>的前提下，把显存占用从平方级 <code>O(N²)</code> 降到线性 <code>O(N)</code>，速度提升数倍。
       </p>
+
+      <div class="motion-card" data-motion="flash-attention"></div>
 
 <!-- FN04-BLUEPRINT -->
 <div class="arch-blueprint">
@@ -359,6 +363,7 @@
 
   <script src="../assets/catalog.js"></script>
   <script src="../assets/workbench.js"></script>
+  <script src="../assets/motion-diagrams.js"></script>
   <script>
     (() => {
       // Simplified architectural presets for deployment intuition

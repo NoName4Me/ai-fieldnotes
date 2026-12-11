@@ -150,6 +150,8 @@
       <p>
         <strong>先说人话</strong>：模型猜错答案后，怎么知道几十层里、几十亿个参数里，每个参数该往大调还是往小调？<strong>反向传播（Backpropagation）</strong>就是顺着刚才算过的路径倒推回去，用微积分的链式法则把“总错账”按责任比例分摊给每一个参数。
       </p>
+      <div class="motion-card" data-motion="gradient-descent"></div>
+
       <div class="concept-grid two">
         <div>
           <small>GRADIENT FLOW · 防失真</small>
@@ -298,6 +300,7 @@ optimizer.zero_grad(set_to_none=True)                      # 6. 清空梯度准�
 
   <script src="../assets/catalog.js"></script>
   <script src="../assets/workbench.js"></script>
+  <script src="../assets/motion-diagrams.js"></script>
   <script>
     (() => {
       const $ = id => document.getElementById(id);

@@ -208,6 +208,8 @@
       <p>
         <strong>先说人话</strong>：GPU 放弃了 CPU 那套复杂的“单人聪明调度”，把几乎整块芯片铺满了成百上千个小型计算车间（<strong>SM，流式多处理器</strong>）和专算矩阵乘法的 <strong>Tensor Core</strong>，再配上超宽的显存高速路。它靠同时塞进几万个轻量线程来掩盖等数据的时间——<strong>追求的是全队总产量（吞吐），而不是单个人的反应速度</strong>。
       </p>
+      <div class="motion-card" data-motion="cpu-vs-gpu"></div>
+
       <div class="concept-grid">
         <div>
           <small>32 人方阵 · WARP</small>
@@ -394,6 +396,7 @@
 
   <script src="../assets/catalog.js"></script>
   <script src="../assets/workbench.js"></script>
+  <script src="../assets/motion-diagrams.js"></script>
   <script>
     (() => {
       const HW = {
